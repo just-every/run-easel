@@ -1,6 +1,6 @@
 {
-  "version": "0.2.1",
-  "previousVersion": "0.2.0",
-  "publicReleaseNotes": "Easel 0.2.1 moves to rer 0.2.140, whose hosted demo build accepts the switchable MAIL_PROVIDER setting, so the hosted demo can deploy from a release. No migrations are added.",
+  "version": "0.2.2",
+  "previousVersion": "0.2.1",
+  "publicReleaseNotes": "Release carries the site bundle for the Run Edit Run catalogue.",
   "migrations": []
 }

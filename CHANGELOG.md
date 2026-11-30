@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 — 2026-11-30
+
+Release carries the site bundle for the Run Edit Run catalogue.
+
 ## 0.2.1 — 2026-11-26
 
 - **Hosted demo deploys from the release.** Easel now pins rer 0.2.140. On 0.2.134 the hosted demo build refused Easel's switchable `MAIL_PROVIDER` setting ("Secret declared as an image variable"), so demo.run-easel.com could not be deployed from 0.2.0.
