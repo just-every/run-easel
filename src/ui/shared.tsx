@@ -35,7 +35,7 @@ export function money(minor: number | null | undefined, currency = 'USD') {
 export const decimalText = (n: number | undefined | null) => (n === undefined || n === null ? '' : `${n < 0 ? '-' : ''}${Math.floor(Math.abs(n) / 100)}.${String(Math.abs(n) % 100).padStart(2, '0')}`)
 
 export type Option = { value: string; label: string }
-export function Field({ label, name, defaultValue, type = 'text', required = true, options, hint, multiple }: { label: string; name: string; defaultValue?: any; type?: string; required?: boolean; options?: { value: string; label: string }[]; hint?: string; multiple?: boolean }) {
+export function Field({ label, name, defaultValue, type = 'text', required = true, options, hint, multiple }: { label: string; name: string; defaultValue?: any; type?: string; required?: boolean; options?: readonly Option[]; hint?: string; multiple?: boolean }) {
  const initial = defaultValue ?? (multiple ? [] : '')
  const [monthValue, setMonthValue] = useState(String(initial))
  const control = options
@@ -102,5 +102,5 @@ export function useDate() { const format = useContext(DateFormatContext); return
 
 export const COMPANY_TIME_ZONES = ['UTC', ...Intl.supportedValuesOf('timeZone')].map(value => ({ value, label: value.replaceAll('_', ' ') }))
 
-export const ENGLISH_LOCALES = [{value:'en-US',label:'English (United States)'},{value:'en-GB',label:'English (United Kingdom)'},{value:'en-AU',label:'English (Australia)'}]
+export { ENGLISH_LOCALES } from '../easel/date-format'
 export const DATE_FORMATS = ['MM/DD/YYYY','DD/MM/YYYY','YYYY-MM-DD'].map(value => ({value,label:value}))

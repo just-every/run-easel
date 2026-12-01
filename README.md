@@ -19,9 +19,9 @@ Already have Node 22 or later? Use this alternative:
 npx -y @runeditrun/rer dev just-every/run-easel
 ```
 
-Already in a Git checkout? Run `rer dev` from its root. It installs dependencies and sets up a local owner on the first run. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install` and run `~/.local/bin/rer dev` if the executable is outside your PATH. See [pinned tool recovery](RUN-LOCALLY.md#recover-pinned-tools) if the automatic downloads fail.
+Already in a Git checkout? Run `rer dev` from its root. It installs dependencies and sets up a local owner on the first run. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install` and run `~/.local/bin/rer dev` if the executable is outside your PATH. See [pinned tool recovery](RUN-LOCALLY.md#recover-pinned-tools) if the automatic downloads fail, or [minimal Linux containers](RUN-LOCALLY.md#run-in-a-minimal-linux-container) if setup stalls after claiming the owner.
 
-To choose the owner mailbox yourself before the first start, use the installed command:
+Use the installed command to choose the owner mailbox before the first start.
 
 ```sh
 rer install just-every/run-easel
@@ -30,7 +30,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-`dev` prints `RER_READY` with the local address and `RER_OPEN` with a private sign-in link. Open the link on this computer, complete **Finish setup**, then create the first plan. Keep the sign-in link out of logs, chats and screenshots. `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Dev detaches by default. Stop it with `rer dev --stop`, or use `rer dev --foreground` if you want Ctrl-C to stop it.
+`dev` prints `RER_READY` with the local address and `RER_OPEN` with a private sign-in link. Open the link on this computer and complete **Finish setup** if prompted. Then create the first plan. Keep the sign-in link out of logs, chats and screenshots. Use `dev --as sales`, `--as engineering`, `--as board` or `--as finance` to sign in as a dev persona. Local dev and demo use one-click sign-in and silently suppress mail. Dev detaches by default. Stop it with `rer dev --stop`, or use `rer dev --foreground` if you want Ctrl-C to stop it.
 
 ```sh
 rer verify                       # build, typecheck, flow tests, emitted Worker checks
@@ -44,6 +44,10 @@ rer describe                     # every command, flag and effect
 A pre-upgrade export restores only with the release that made it. Keep a private export and that release before upgrading. To recover, restore into an empty installation of that release, upgrade that installation in place with `rer install` and `rer setup`, then export again with the upgraded release. Do not import a pre-upgrade export directly into a newer release.
 
 Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md` describe every flag; `OPERATIONS.md` the effects.
+
+## Adapt Easel for a business
+
+Use the [adaptation guide](ADAPTING.md) to set the app's branding, add a reporting category and configure a budget review. The [Juniper Legal example](examples/juniper-legal/README.md) walks through all three in a Canadian employment-law practice.
 
 ## What Easel is
 

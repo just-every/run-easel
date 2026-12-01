@@ -1,3 +1,10 @@
+export const ENGLISH_LOCALES = [
+ { value: 'en-US', label: 'English (United States)' },
+ { value: 'en-CA', label: 'English (Canada)' },
+ { value: 'en-GB', label: 'English (United Kingdom)' },
+ { value: 'en-AU', label: 'English (Australia)' },
+] as const
+
 /** Display date-only values without a UTC/local date shift; transport stays ISO. */
 export function usDate(value?: string | null, format = 'MM/DD/YYYY'): string {
  if (!value) return '—'

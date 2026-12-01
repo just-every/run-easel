@@ -16,7 +16,7 @@ The foundation edition owns:
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the app's name, colour and optional first-plan introduction. See [Adapt Easel](ADAPTING.md).
 
 The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
 `SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
@@ -35,11 +35,10 @@ RER aliases to avoid recursive calls.
 
 RER validates answers before effects. Setup preserves an existing owner, data
 and exact private settings on reruns; it does not create a second owner or
-rotate secrets. It performs the real build and local migrations, prepares the
-first owner through operator-auth, requests an ordinary sign-in message and
-checks the development outbox. The temporary Worker stops before setup exits.
-Sign-in uses the configured loopback origin and local outbox; no external mail
-is sent.
+rotate secrets. It performs the real build and local migrations and prepares
+the first owner through operator-auth. The temporary Worker stops before
+setup exits. Run `rer dev` for the one-click local sign-in. Local development
+suppresses email.
 
 The shared adapter lifecycle captures declared child commands, redacts
 credential values from output and private logs, stops owned descendants on

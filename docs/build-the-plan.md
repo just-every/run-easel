@@ -31,6 +31,19 @@ An allocation spreads a shared department's costs over the departments you choos
 
 Opening cash is either **an estimate** you enter or **imported from actuals** (the rows mapped to the cash balance), and Easel says which. Add opening receivables and payables, and how many months after it is earned revenue is collected and costs are paid. Payroll is paid in its own month.
 
+## Categorize plan inputs
+
+Finance creates categories under **Settings → Dimensions and account hierarchy**.
+Add a dimension, then add its members, such as service lines or client segments.
+In **Plan → Monthly budget inputs**, select a member on a new schedule. For
+revenue drivers, positions and expenses, set **Dimensions for new inputs** before
+adding the input. The planning grid shows member labels on tagged rows.
+
+In **Plan → Dimension planning and reports**, choose a report dimension.
+**Search report members** narrows the member picker by name. Select a member
+to filter the amounts, then choose **Download dimension report Excel** for the
+same selection. Select **All members** to return to the whole dimension.
+
 ## Read any number
 
 The **Overview** tab shows the year as a profit and loss by month, the closing cash chart, and monthly cash: opening, collections, payments and closing. Shaded months are actuals. Choose any amount and Easel shows how it was calculated, for example:

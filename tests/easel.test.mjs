@@ -21,8 +21,11 @@ test('Easel planning flows through native sessions, HTTP and real D1', async t =
 
  await t.test('EASEL-001 setup claims the calendar, departments, lines and roles', async () => {
   await cmd('workspace', { name: 'Harbour Analytics (fixture)', currency: 'AUD', fiscalYearStart: 7, planStart: '2026-01' }, h.owner, 400)
-  const w = await cmd('workspace', { name: 'Harbour Analytics (fixture)', currency: 'AUD', fiscalYearStart: 7, planStart: '2026-07' })
+  const w = await cmd('workspace', { name: 'Harbour Analytics (fixture)', currency: 'AUD', fiscalYearStart: 7, planStart: '2026-07', locale: 'en-CA', timeZone: 'America/Toronto', dateFormat: 'YYYY-MM-DD' })
   assert.equal(w.currency, 'AUD')
+  assert.equal(w.locale, 'en-CA')
+  assert.equal(w.timeZone, 'America/Toronto')
+  assert.equal(w.dateFormat, 'YYYY-MM-DD')
   for (const [name, shared] of [['Sales', false], ['Engineering', false], ['Marketing', false], ['Operations', true]]) ids[name] = (await cmd('department', { name, shared })).id
   for (const [name, type, payroll] of [['Subscription revenue', 'revenue'], ['Services revenue', 'revenue'], ['Cloud hosting', 'cost-of-sales'], ['Salaries', 'operating-expense', true], ['Software', 'operating-expense'], ['Rent', 'operating-expense'], ['Advertising', 'operating-expense'], ['Travel', 'operating-expense']]) ids[name] = (await cmd('line', { name, type, payroll: !!payroll })).id
   people.sales = await h.person('sales@example.test', 'contributor', [ids.Sales])

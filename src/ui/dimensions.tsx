@@ -40,21 +40,26 @@ export const dimensionValues = (b: D) => Object.fromEntries(Object.entries(b).fi
 
 export function DimensionPlan({ state, view, refresh }: Pick<Shared, 'state' | 'refresh'> & { view: D }) {
  const [dimension, setDimension] = useState(''), [member, setMember] = useState(''), [actuals, setActuals] = useState(false)
+ const [memberSearch, setMemberSearch] = useState('')
  const [report, setReport] = useState<D | null>(null), [error, setError] = useState('')
  const structure = view.dimensionStructure ?? { dimension: [], 'dimension-member': [] }
  const path = `dimension-report/${actuals ? 'actuals' : view.scenario.id}?${new URLSearchParams({ ...(dimension ? { dimension } : {}), ...(member ? { member } : {}),...(actuals&&view.entity?{entity:view.entity}:{}) })}`
  useEffect(() => { let live = true; setReport(null); setError(''); api(path).then(r => { if (live) setReport(r) }).catch(e => { if (live) setError(e.message) }); return () => { live = false } }, [path, view])
  const inputOptions = Object.entries(view.inputs).flatMap(([kind, rows]) => (rows as D[]).map(row => ({ value: `${kind}|${row.id}`, label: row.name ?? row.title ?? kind })))
+ const query = memberSearch.trim().toLowerCase()
+ const members = structure['dimension-member'].filter((m: D) => m.dimension === dimension && m.name.toLowerCase().includes(query))
  return <section className="card" aria-label="Dimension planning and reports">
   <h2>Dimension planning and reports</h2>
   {view.scenario.status === 'working' && <Form submit="Save input dimensions" onSubmit={async b => { const [kind, id] = b.input.split('|'); await command('input-dimensions', { scenario: view.scenario.id, revision: view.scenario.revision, kind, id, dimensions: dimensionValues(b) }); await refresh() }}>
    <Field label="Input to classify" name="input" options={inputOptions} /><DimensionFields structure={structure} />
   </Form>}
   <div className="row controls">
-   <label>Report dimension<select aria-label="Report dimension" value={dimension} onChange={e => { setDimension(e.target.value); setMember('') }}><option value="">All dimensions</option>{options(structure.dimension).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-   <label>Report member<select aria-label="Report member" value={member} onChange={e => setMember(e.target.value)}><option value="">All members</option>{options(structure['dimension-member'].filter((m: D) => m.dimension === dimension)).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+   <label>Report dimension<select aria-label="Report dimension" value={dimension} onChange={e => { setDimension(e.target.value); setMember(''); setMemberSearch('') }}><option value="">All dimensions</option>{options(structure.dimension).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+   {dimension && <label>Search report members<input type="search" value={memberSearch} onChange={e => { setMemberSearch(e.target.value); setMember('') }} /></label>}
+   <label>Report member<select aria-label="Report member" value={member} onChange={e => setMember(e.target.value)}><option value="">All members</option>{options(members).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
    <label className="check"><input aria-label="Accepted dimension actuals" type="checkbox" checked={actuals} onChange={e => setActuals(e.target.checked)} />Accepted actuals</label>
   </div>
+  {query && members.length === 0 && <p role="status">No report members match your search.</p>}
   {error && <p role="alert" className="error">{error}</p>}
   {report && <>
    <p><a href={`/api/easel/dimension-report/${actuals ? 'actuals' : view.scenario.id}/document.xlsx?${path.split('?')[1]}`} download>Download dimension report Excel</a></p>

@@ -17,6 +17,7 @@ import { DateFormatContext, addMonths, api, ApiError, type D } from './shared'
 import { SetupPlan } from './starter-models'
 import { CashDrivers } from './tree/cash-drivers'
 import { TopBar, PageHead } from './top-bar'
+import { branding } from '../branding'
 
 const TABS = [
  { id: 'cash', label: 'Cash', roles: ['finance', 'contributor', 'viewer'] },
@@ -78,7 +79,7 @@ export function App() {
   const reveal = () => { const selected = strip.ref.current?.querySelector<HTMLElement>('[aria-current]'); if (selected) revealHorizontally(selected); strip.update() }
   reveal(); window.addEventListener('resize', reveal); return () => window.removeEventListener('resize', reveal)
  }, [tab, state, strip.update])
- if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href="/signin?returnTo=%2Fapp">Sign in</a></section></main>
+ if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to {branding.name}</h1><p>Your session is needed to open this plan.</p><a href="/signin?returnTo=%2Fapp">Sign in</a></section></main>
  if (!state) return <main className="shell"><p className="status" role={error ? 'alert' : 'status'}>{error || 'Loading the plan…'}</p></main>
  const role = state.me.role
  const header = (nav?: ReactNode) => <TopBar state={state} nav={nav} />
@@ -87,7 +88,7 @@ export function App() {
  const shared: Shared = { state, refresh, go }
  const tabs = TABS.filter(t => t.roles.includes(role))
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>
-  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label="Easel" onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
+  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label={branding.name} onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
   {state.workspace.calendar && state.workspace.calendar !== 'calendar-month' && <p className="note">{state.workspace.calendar} retail calendar. YYYY-MM inputs and headings are consecutive accounting-period keys, not Gregorian months. See Overview → Fiscal summaries → Accounting periods for dates.</p>}
   {tab !== 'cash' && <PageHead state={state} />}
   {error && <p role="alert" className="error">{error}</p>}

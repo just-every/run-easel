@@ -21,6 +21,8 @@ Use the setup prompt or the documented `--owner-email` flag for the real owner m
 
 ## Where things are
 
+Start with [Adapt Easel](ADAPTING.md) when a company asks for its own app wording, reporting categories or budget review steps. It covers the supported configuration and a runnable example before you need to read the implementation.
+
 - `src/easel/` is the product. `engine.ts` is the deterministic calculation (cells, traces, profit, cash); `ramp.ts` the hiring ramp rule; `model.ts` input validation and edit scope; `setup.ts`, `plan.ts`, `cycle.ts`, `review.ts` the commands; `actuals.ts`, `workbook.ts`, `xlsx.ts`, `csv.ts` and `kit.ts` the move-in kits on Base import-kit; `views.ts` the role-filtered read models; `store.ts` the fenced D1 load/save; `api.ts` the Hono routes.
 - `src/ui/` is the React app at `/app`; `src/routes/` the TanStack Start routes.
 - `migrations/core/0007_easel.sql` is Easel's schema. Snapshots and activity are append-only in the database. Never rewrite an applied migration; add a new numbered one.
@@ -40,7 +42,9 @@ Agents act as a signed-in person through `API.md`, with that person's authority.
 
 ## Tests
 
-`pnpm test:easel` runs one flow test per `CONTRACT.md` clause through the HTTP API on real workerd and D1. `node tests/browser.mjs` is the full proof from a fresh clone: journeys at 1440 and 390, setup rerun, build, preview, deploy dry run, export and restore. Run the tests of what you touch plus `pnpm typecheck`; CI runs the full wall. Keep tests to flows a person would notice breaking.
+`pnpm test:easel` runs the domain flows through the HTTP API on real workerd and D1. For changes to dimensions or budget approvals, run the relevant files with `node --test --test-concurrency=1 tests/dimensions.test.mjs tests/approval-chains.test.mjs`. `node tests/dimensions-browser.mjs` checks tagged inputs, reports and Excel at 1440 and 390 from committed HEAD. `node tests/browser.mjs` covers the full journey from a fresh clone, including a setup rerun, build, preview, deploy dry run, export and restore. Run the tests of what you touch plus `pnpm typecheck`. Keep tests to flows a person would notice breaking.
+
+On a container with one job slot, finish fresh-checkout browser tests before starting `rer verify` so their setup can run.
 
 ## Contract projections and source integrity
 

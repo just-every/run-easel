@@ -10,6 +10,22 @@ A contributor opens **Plan**, chooses the budget and changes only their own depa
 
 To see and edit positions, the contributor also needs the owner to press **Grant pay detail** beside their name under **Settings → People**. Without that grant, they can still plan permitted revenue and expenses and see aggregate payroll amounts. See [People and access](/docs/people-and-access).
 
+## Require a department review
+
+As finance, open **Budget cycle → Department approval chains** and expand
+**Configure [department] approval chain** before contributors submit. Name the
+first step and select an active finance person, contributor or eligible group.
+Add more steps if the department needs reviews in a specific order. Reviewers
+need access to the full department submission, including Pay detail if it
+contains positions. If a reviewer is missing from the picker, make sure
+their sign-in account is active and they have a planning role. In local dev,
+open the persona's one-click link first to activate that account.
+
+The contributor submits, each step's reviewer approves the exact submitted
+content, and finance approves and freezes the whole budget. Changes to the
+department's inputs restart its review. Departments without a chain go
+straight to finance after submission.
+
 ## Planning calendar and reminders
 
 Under **Planning calendar** on the **Budget cycle** tab, finance adds dated tasks (review headcount, confirm variance explanations or another planning task) with an owner: an active contributor for a department task, or finance for a company-wide one. Requested submissions with a due date appear there too. Owners see only their own tasks and mark them complete.

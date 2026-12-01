@@ -29,17 +29,20 @@ async function altered(original, mutate) {
  records.at(-1).archiveHash = integrity.digest()
  return records
 }
-function cli(root, extra = [], confirmed = true) {
+function transfer(root, args) {
  return new Promise((resolve, reject) => {
-  const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }
-  // This independent checkout must acquire its own local operation lock.
+  const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' }
+  // The destination takes its own checkout lock and can share verify's job slot.
   delete env.RER_LOCAL_OPERATION
-  const child = spawn(join(root, 'node_modules/.bin/rer'), ['import', '--input', 'exports/restore.rer', ...(confirmed ? ['--yes'] : []), '--non-interactive', '--json', '--no-queue', ...extra], {
+  const child = spawn(join(root, 'node_modules/.bin/rer'), [...args, '--non-interactive', '--json'], {
    cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''; child.stdout.on('data', b => { log += b }); child.stderr.on('data', b => { log += b })
   child.once('error', reject); child.once('close', code => resolve({ code, log }))
  })
+}
+function cli(root, extra = [], confirmed = true) {
+ return transfer(root, ['import', '--input', 'exports/restore.rer', ...(confirmed ? ['--yes'] : []), ...extra])
 }
 async function fresh(root, destination) {
  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
@@ -189,11 +192,7 @@ export async function restoreModelRecords(h, kinds) {
    assert.ok(expected.length > 0)
    assert.deepEqual(actual, expected, 'Real rer import preserves chain versions, exact captures and complete submission history')
   } finally { await proxy.dispose() }
-  const exported = await new Promise((resolve, reject) => {
-   const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }; delete env.RER_LOCAL_OPERATION
-   const child = spawn(join(destination, 'node_modules/.bin/rer'), ['export', '--output', 'exports/roundtrip.rer', '--non-interactive', '--json', '--no-queue'], { cwd: destination, env, stdio: ['ignore','pipe','pipe'] })
-   let log = ''; child.stdout.on('data', b => { log += b }); child.stderr.on('data', b => { log += b }); child.once('error', reject); child.once('close', code => resolve({code,log}))
-  })
+  const exported = await transfer(destination, ['export', '--output', 'exports/roundtrip.rer'])
   assert.equal(exported.code, 0, exported.log)
   const again = []
   for await (const record of fileRecords(join(destination, 'exports/roundtrip.rer'))) if (record.kind === 'part') again.push(...record.items.filter(i => i.kind === 'row' && ['e_records', 'e_approval_captures'].includes(i.table) && kinds.includes(i.row.kind)))

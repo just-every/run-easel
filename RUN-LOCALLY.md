@@ -39,7 +39,7 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 
 If the automatic pnpm or Node download fails but npm registry access works,
 install both exact project versions into a private directory and put their
-binaries first in this shell's PATH. Run this from the checkout:
+binaries first in this shell's PATH. Run the following commands from the checkout.
 
 ```sh
 easel_tools="$(mktemp -d)"
@@ -51,6 +51,22 @@ rer dev
 ```
 
 Use the same PATH for direct `pnpm` commands such as `pnpm typecheck`.
+
+### Run in a minimal Linux container
+
+If the first run reports `Your application is running locally failed (Error)`
+after claiming the owner, check the container's process supervisor. In a
+container without an init process that reaps orphaned children, the temporary
+Worker can exit but remain a zombie. RER waits for it to be reaped before
+finishing setup. Use an init such as Tini in subreaper mode, then retry from
+the same checkout so RER keeps the saved owner and data.
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Keep the foreground command running while using the app. Stop it with Ctrl-C
+or run `rer dev --stop` from another terminal.
 
 ### Sign in and finish setup
 

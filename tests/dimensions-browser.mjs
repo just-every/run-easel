@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { command, fresh, freePort, start } from './browser-runtime.mjs'
 import { api, noOverflow, session, settle } from './browser-journey.mjs'
@@ -10,17 +10,24 @@ await mkdir(evidence, { recursive: true })
 let server, browser, finance
 const section = (page, heading) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
 try {
+ const brandFile = join(root, 'src/branding.json')
+ const branding = JSON.parse(await readFile(new URL('../examples/juniper-legal/branding.json', import.meta.url), 'utf8'))
+ await writeFile(brandFile, JSON.stringify(branding, null, 2) + '\n')
  const port = await freePort(); await command(root, ['setup', '--owner-email', 'owner@example.test', '--port', String(port)]); server = await start(root, port)
+ assert.deepEqual(JSON.parse(await readFile(brandFile, 'utf8')), branding)
  browser = await chromium.launch({ headless: true, ...(process.env.EASEL_CHROMIUM_PATH ? { executablePath: process.env.EASEL_CHROMIUM_PATH } : {}), args: ['--use-mock-keychain', '--password-store=basic'] })
  finance = await session(browser, root, server.origin, 'owner', 1440)
  const { page, context } = finance, cmd = (op, b) => api(context, server.origin, `command/${op}`, b)
+ assert.ok((await page.title()).includes(branding.name))
+ assert.equal(await page.locator('.wordmark').textContent(), branding.name)
+ await page.getByText(branding.planIntro, { exact: true }).waitFor()
  await cmd('workspace', { name: 'Ridgeline Studio', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const department = await cmd('department', { name: 'Sales and marketing' })
  const line = await cmd('line', { name: 'Advertising', type: 'operating-expense' })
  const scenario = (await api(context, server.origin, 'state')).scenarios[0]
- const nav = async name => { await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name, exact: true }).click(); await settle(page) }
+ const nav = async name => { await page.getByRole('navigation', { name: branding.name }).getByRole('button', { name, exact: true }).click(); await settle(page) }
  const save = async (op, click) => { const pending = page.waitForResponse(r => r.url().endsWith(`/command/${op}`)); await click(); const response = await pending; assert.equal(response.status(), 200, await response.text()); await settle(page); return response.json() }
- await page.reload(); await page.getByRole('navigation', { name: 'Easel' }).waitFor()
+ await page.reload(); await page.getByRole('navigation', { name: branding.name }).waitFor()
  for (const width of [1440, 390]) {
   await page.setViewportSize({ width, height: 1000 }); await nav('Settings')
   const settings = section(page, 'Dimensions and account hierarchy')
@@ -38,7 +45,7 @@ try {
   await settings.getByLabel('Planning line', { exact: true }).selectOption(line.id)
   await settings.getByLabel('Line account group', { exact: true }).selectOption(operating.id)
   await save('line-hierarchy', () => settings.getByRole('button', { name: 'Assign line to account group', exact: true }).click())
-  await settings.getByLabel('Source dimension kind', { exact: true }).selectOption('class')
+  await settings.getByLabel('Source dimension kind', { exact: true }).fill('class')
   await settings.getByLabel('Source member value', { exact: true }).fill(`East-${width}`)
   await settings.getByLabel('Mapped member', { exact: true }).selectOption(east.id)
   await save('dimension-map', () => settings.getByRole('button', { name: 'Save source dimension rule', exact: true }).click())
@@ -74,8 +81,26 @@ try {
   const grid = section(page, 'Planning grid')
   assert.ok((await grid.innerText()).includes(`Region ${width}: East`))
   await grid.screenshot({ path: join(evidence, `dimension-grid-${width}.png`) })
-  const bytes = await context.request.get(`${server.origin}/api/easel/dimension-report/${scenario.id}/document.xlsx?dimension=${dimension.id}`)
-  assert.equal(bytes.status(), 200); proveFormulas(await readWorkbook(await bytes.body()))
+  await cmd('schedule', { scenario: scenario.id, name: `Domestic advertising ${width}`, line: line.id, department: department.id, dimensions: { [dimension.id]: domestic.id }, values: { '2026-01': '25' } })
+  await page.reload()
+  await reportCard.getByLabel('Report dimension', { exact: true }).selectOption(dimension.id)
+  const search = reportCard.getByRole('searchbox', { name: 'Search report members' })
+  await search.fill('missing')
+  await reportCard.getByText('No report members match your search.', { exact: true }).waitFor()
+  await search.fill(' EaS ')
+  const picker = reportCard.getByLabel('Report member', { exact: true })
+  assert.deepEqual(await picker.locator('option').allTextContents(), ['All members', 'East'])
+  await picker.selectOption(east.id)
+  const download = reportCard.getByRole('link', { name: 'Download dimension report Excel' })
+  const href = await download.getAttribute('href')
+  assert.equal(new URL(href, server.origin).searchParams.get('member'), east.id)
+  const bytes = await context.request.get(new URL(href, server.origin).href)
+  assert.equal(bytes.status(), 200)
+  const workbook = await readWorkbook(await bytes.body())
+  proveFormulas(workbook)
+  const facts = workbook.getWorksheet('Cells')
+  assert.equal(facts.rowCount, 3)
+  assert.deepEqual(JSON.parse(facts.getCell('C2').text), { [dimension.id]: east.id })
   console.log(`Custom dimensions ${width}: real settings, hierarchy, mapping, tagged monthly input, rollup parity, classification, grid and formula Excel passed`)
  }
 } catch (error) { if (finance?.page && !finance.page.isClosed()) await finance.page.screenshot({ path: join(evidence, 'failed.png'), fullPage: true }).catch(() => {}); throw error }

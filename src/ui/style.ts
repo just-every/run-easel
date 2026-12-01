@@ -43,7 +43,7 @@ const shell = `
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;min-height:38px;padding:0 11px;border:0;border-radius:11px;background:none;color:var(--ink);font:500 14.5px/1 var(--sans);cursor:pointer}
 .tabs button:hover{background:var(--grid)}
-.tabs button[aria-current=page]{background:var(--glow);color:#fff;font-weight:700;font-size:16px;padding:0 18px;box-shadow:0 6px 14px -8px rgba(243,2,112,.6)}
+.tabs button[aria-current=page]{background:var(--glow);color:var(--active-tab-ink,#fff);font-weight:700;font-size:16px;padding:0 18px;box-shadow:0 6px 14px -8px color-mix(in srgb,var(--magenta) 60%,transparent)}
 .meta{display:flex;align-items:center;gap:14px;flex:none;margin-left:auto;font-size:13.5px;color:var(--muted);white-space:nowrap}
 .meta .company{font-weight:600;color:var(--ink)}
 .meta .fresh{padding-left:14px;border-left:1px solid var(--hair-strong)}
