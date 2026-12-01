@@ -9,7 +9,7 @@ const KIND_LABELS: Record<string, string> = {
 const FIELD_LABELS: Record<string, string> = {
  startVolume: 'Starting volume', rateCents: 'Rate per unit', startCustomers: 'Starting customers',
  arpaCents: 'Monthly revenue per customer', growthBps: 'Monthly growth', churnBps: 'Monthly churn',
- startSeats: 'Starting seats', startUsage: 'Starting monthly usage', values: 'Monthly amounts',
+ startSeats: 'Starting seats', startUsage: 'Starting monthly usage', collectionLag: 'Collection lag (months)', values: 'Monthly amounts',
 }
 const HUNDREDTHS = new Set(['startVolume', 'startCustomers', 'newPerMonth', 'newPerRep', 'startSeats', 'startUsage', 'monthlyHours', 'expectedHours'])
 const STORED_KEYS = new Set(['id', 'originId', 'scenario'])

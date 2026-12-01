@@ -6107,11 +6107,11 @@
       "executable": false
     },
     "src/ui/style.ts": {
-      "sha256": "4acb350add7002bec6c5e349e47880acb8598d85dab4939b9bf1b66e616df4d4",
+      "sha256": "48d8d87736ebb8b8edd14a30a3de5a62fcae055e8e289cae8e6a213fa2b00f24",
       "executable": false
     },
     "src/ui/submitted-assumptions.tsx": {
-      "sha256": "2c4c2b384cac785d65e05768d10a636da814cc90541d66d61888ba31b562195e",
+      "sha256": "a309abe43e013bf5fb6beaa7061111846a5972cde2038879c50a6be2c8e3f412",
       "executable": false
     },
     "src/ui/tokens.ts": {

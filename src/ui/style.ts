@@ -105,7 +105,7 @@ button:disabled{opacity:.6;cursor:progress}
 .assumption-capture{margin:10px 0;padding:12px;border:1px solid var(--rule);border-radius:var(--radius-field)}
 .assumption-capture h4,.assumption-capture h5{margin:8px 0}
 .assumption-fields{margin:6px 0 12px}
-.assumption-fields>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;padding:4px 0;border-top:1px solid var(--rule)}
+.assumption-fields>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:4px 0;border-top:1px solid var(--rule)}
 .assumption-fields dd{margin:0}
 .assumption-fields dd>ol{padding-inline-start:1.25em}
 .assumption-fields .assumption-fields>div{display:block}
