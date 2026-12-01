@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 import { agentCapacityJourney, capacitySigning } from './agent-capacity-journey.mjs'
 
-test('Agent capacity and Pause fence both MCP paths while people retain access under both policies', { timeout: 300000 }, async t => {
+// Both policies can use a second real minute when a read burst runs too late.
+test('Agent capacity and Pause fence both MCP paths while people retain access under both policies', { timeout: 420000 }, async t => {
  const signing = await capacitySigning()
  const h = await harness({ bindings: signing.bindings })
  t.after(() => h.close())

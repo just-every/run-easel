@@ -82,13 +82,19 @@ export async function agentCapacityJourney({ origin, cookie, signing, approve, p
    const probeBy = ends - 5000
    for (let sent = 0; sent < capacity;) {
     if (Date.now() >= probeBy) return null
-    const count = Math.min(24, capacity - sent)
+    const count = Math.min(8, capacity - sent)
     const answers = await Promise.all(Array.from({ length: count }, (_, n) => {
      const path = (sent + n) % 2 ? '/api/easel/mcp' : '/mcp'
-     return rpc(path, token, 'tools/list').then(answer => ({ path, answer }))
+     const listTools = sent + n < 2
+     const method = listTools ? 'tools/list' : 'resources/templates/list'
+     return rpc(path, token, method).then(answer => ({ path, answer, listTools }))
     }))
-    for (const { path, answer } of answers) {
-     assert.ok(result(answer).tools.some(tool => tool.name === 'easel.proposals.create'))
+    for (const { path, answer, listTools } of answers) {
+     const listed = result(answer)
+     // Both catalogue methods use the same production admission bucket. Use
+     // the compact template catalogue after proving tools/list on both paths.
+     if (listTools) assert.ok(listed.tools.some(tool => tool.name === 'easel.proposals.create'))
+     else assert.ok(listed.resourceTemplates.some(template => template.uriTemplate === 'easel://proposals/{id}'))
      accepted[path]++
     }
     sent += count

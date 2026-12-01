@@ -6279,11 +6279,11 @@
       "executable": false
     },
     "tests/agent-capacity-journey.mjs": {
-      "sha256": "b7119a2e0c4d49b666bc2a353ffd109cff8349d35a875e12639cddbebd4a9f41",
+      "sha256": "f1b3acb7d2f4b94f7e79399db3cad7016ebe2073531379ca7585142c61f21251",
       "executable": false
     },
     "tests/agent-capacity.test.mjs": {
-      "sha256": "a27429d95a0c91c69d06e28209b9511dcda2cfb498f9470daceb81ca4032b61a",
+      "sha256": "b360ff8be1c3aa190194c3d48a56ba2cf5969e23119c96e43399a86d28daaab5",
       "executable": false
     },
     "tests/agent-docs-browser.mjs": {
