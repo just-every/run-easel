@@ -63,31 +63,41 @@ export async function agentCapacityJourney({ origin, cookie, signing, approve, p
   const independent = await accessToken({ ...context, agentId: `synthetic-easel-independent-${policy}`, consent: randomUUID() })
   const rpc = (path, credential, method, params) => rawAgentRequest(origin, path, credential, ++id, method, params)
   const result = answer => {
-   assert.equal(answer.status, 200, JSON.stringify(answer.body))
-   assert.equal(answer.body.error, undefined, JSON.stringify(answer.body))
+   assert.equal(answer.status, 200, answer.status === 200 ? undefined : JSON.stringify(answer.body))
+   assert.equal(answer.body.error, undefined)
    return answer.body.result
   }
   const discovery = result(await rpc('/mcp', token, 'server/discover'))
   const capacity = discovery._meta['com.runeditrun/limits'].requestsPerMinute
   assert.ok(Number.isSafeInteger(capacity) && capacity > 0)
-  // Start early in a real minute so the bounded burst cannot straddle its reset.
-  // This waits for production time; it never changes the clock or stored counters.
-  const offset = Date.now() % 60000
-  if (offset > 10000) await wait(60000 - offset + 50)
-  const before = await snapshot(), started = performance.now()
-  const accepted = { '/mcp': 0, '/api/easel/mcp': 0 }
-  for (let sent = 0; sent < capacity;) {
-   const count = Math.min(6, capacity - sent)
-   const answers = await Promise.all(Array.from({ length: count }, (_, n) => {
-    const path = (sent + n) % 2 ? '/api/easel/mcp' : '/mcp'
-    return rpc(path, token, 'tools/list').then(answer => ({ path, answer }))
-   }))
-   for (const { path, answer } of answers) {
-    assert.ok(result(answer).tools.some(tool => tool.name === 'easel.proposals.create'))
-    accepted[path]++
+  const before = await snapshot()
+  const fillCapacity = async (nextMinute = false) => {
+   const offset = Date.now() % 60000
+   if (nextMinute || offset > 1000) await wait(60000 - offset + 50)
+   const ends = (Math.floor(Date.now() / 60000) + 1) * 60000
+   const started = performance.now()
+   const accepted = { '/mcp': 0, '/api/easel/mcp': 0 }
+   // Leave time for both refusal probes on each path. If a slow read burst
+   // uses that time, only retry the read burst in a fresh bucket.
+   const probeBy = ends - 5000
+   for (let sent = 0; sent < capacity;) {
+    if (Date.now() >= probeBy) return null
+    const count = Math.min(24, capacity - sent)
+    const answers = await Promise.all(Array.from({ length: count }, (_, n) => {
+     const path = (sent + n) % 2 ? '/api/easel/mcp' : '/mcp'
+     return rpc(path, token, 'tools/list').then(answer => ({ path, answer }))
+    }))
+    for (const { path, answer } of answers) {
+     assert.ok(result(answer).tools.some(tool => tool.name === 'easel.proposals.create'))
+     accepted[path]++
+    }
+    sent += count
    }
-   sent += count
+   return Date.now() < probeBy ? { accepted, started } : null
   }
+  const burst = await fillCapacity() ?? await fillCapacity(true)
+  assert.ok(burst, 'The full read burst must fit in one real minute with time left for refusal probes')
+  const { accepted, started } = burst
   assert.ok(Object.values(accepted).every(count => count > 0))
   const args = { from: forecast.id, name: `Synthetic ${policy} capacity proposal`, request: 'Prepare a private payroll alternative', idempotency_key: `synthetic-easel-capacity-${policy}` }
   const params = { name: 'easel.proposals.create', arguments: args }
@@ -95,7 +105,7 @@ export async function agentCapacityJourney({ origin, cookie, signing, approve, p
   for (const path of ['/mcp', '/api/easel/mcp']) {
    for (const [method, arguments_] of [['tools/list', {}], ['tools/call', params]]) {
     const refused = await rpc(path, token, method, arguments_)
-    assert.equal(refused.status, 429, JSON.stringify(refused.body))
+    assert.equal(refused.status, 429, `${method} on ${path} after ${capacity} accepted requests`)
     assert.equal(refused.body.error.code, -32000)
     assert.equal(refused.body.error.data.code, 'rate_limited')
     assert.equal(refused.body.result, undefined)

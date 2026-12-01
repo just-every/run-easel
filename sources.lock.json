@@ -6279,7 +6279,7 @@
       "executable": false
     },
     "tests/agent-capacity-journey.mjs": {
-      "sha256": "0e0c7308066f80ef2e16fd89077296785b0e863e69177aff0c4cc826fa40c0b6",
+      "sha256": "b7119a2e0c4d49b666bc2a353ffd109cff8349d35a875e12639cddbebd4a9f41",
       "executable": false
     },
     "tests/agent-capacity.test.mjs": {
