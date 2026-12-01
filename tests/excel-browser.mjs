@@ -1,5 +1,4 @@
-// Excel write-back read in the production Plan grid; Office qualification is
-// separately required and is never inferred from this native browser proof.
+// The production task pane uses native sessions on a simulated Office host.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -42,9 +41,13 @@ try {
  const { parseStringPromise } = await import('xml2js')
  const xml = await parseStringPromise(await manifest.text())
  const taskpane = xml.OfficeApp.DefaultSettings[0].SourceLocation[0].$.DefaultValue
- const excel = await owner.newPage()
- await excel.addInitScript(installExcelHost)
- await excel.route('https://appsforoffice.microsoft.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
+ const openPane = async context => {
+  const page = await context.newPage()
+  await page.addInitScript(installExcelHost)
+  await page.route('https://appsforoffice.microsoft.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
+  return page
+ }
+ const excel = await openPane(owner)
  const openWorkbook = async () => {
   await excel.goto(taskpane)
   await excel.waitForFunction(() => Boolean(window.easelExcelReady))
@@ -84,6 +87,8 @@ try {
   await excel.screenshot({ path: join(evidence, `excel-taskpane-${width}.png`), fullPage: true })
  }
  await excel.close()
+ const other = await cmd('department', { name: 'Engineering' })
+ await cmd('schedule', { scenario, name: 'Engineering input', department: other.id, line: line.id, values: { '2026-01': '300' } })
  await cmd('member', { email: 'excel@example.test', name: 'Excel contributor', role: 'contributor', departments: [dept.id] })
  await api(owner, server.origin, 'invite', { email: 'excel@example.test' })
  const message = messages.find(m => m.to.includes('excel@example.test'))
@@ -97,9 +102,42 @@ try {
  await setup.waitForURL(server.origin + '/app', { waitUntil: 'load', timeout: 30000 })
  await setup.close()
  await cmd('request-submissions', { scenario, departments: [dept.id] })
+ const pane = await openPane(contributor)
+ await pane.goto(taskpane)
+ const writeBack = pane.getByRole('region', { name: 'Write budget inputs' })
+ const picker = writeBack.getByLabel('Budget input', { exact: true })
+ const review = async value => {
+  await picker.selectOption(row.id)
+  await writeBack.getByLabel('Month', { exact: true }).selectOption('2026-01')
+  await writeBack.getByLabel('New amount (USD)', { exact: true }).fill(value)
+  await writeBack.getByRole('button', { name: 'Review change', exact: true }).click()
+ }
+ const apply = async status => {
+  const [response] = await Promise.all([
+   pane.waitForResponse(response => response.url() === `${server.origin}/api/easel/command/excel-write` && response.request().method() === 'POST'),
+   writeBack.getByRole('button', { name: 'Submit change', exact: true }).click(),
+  ])
+  assert.equal(response.status(), status)
+  return response.json()
+ }
+ const [targets] = await Promise.all([
+  pane.waitForResponse(response => response.url() === `${server.origin}/api/easel/excel/write-targets?scenario=${scenario}`),
+  writeBack.getByRole('button', { name: 'Load budget inputs', exact: true }).click(),
+ ])
+ assert.equal(targets.status(), 200)
  const before = await api(contributor, server.origin, `scenario/${scenario}`)
- const direct = await api(contributor, server.origin, 'command/excel-write', { scenario, revision: before.scenario.revision, schedule: row.id, month: '2026-01', value: '150' })
+ await review('150')
+ assert.deepEqual(await picker.locator('option').allTextContents(), ['Choose an input', 'Excel revenue · Sales · Revenue'])
+ await writeBack.getByText(/2026-01\. Current amount 175\.00\. New amount 150 USD\. Save directly to the budget\./).waitFor()
+ assert.equal((await api(contributor, server.origin, `scenario/${scenario}`)).scenario.revision, before.scenario.revision)
+ const direct = await apply(200)
+ assert.equal(direct.mode, 'entry')
  assert.equal(direct.scenario.revision, before.scenario.revision + 1)
+ await writeBack.getByRole('status').filter({ hasText: `Budget input saved at revision ${direct.scenario.revision}` }).waitFor()
+ const after = await api(contributor, server.origin, `scenario/${scenario}`)
+ const saved = after.inputs.schedule.find(input => input.id === row.id)
+ assert.equal(saved.values['2026-01'], 15000)
+ assert.equal(saved.gridRevisions['2026-01'].by, 'excel@example.test')
  const page = await contributor.newPage()
  await page.goto(`${server.origin}/app?tab=plan`)
  const grid = page.getByRole('region', { name: 'Planning grid', exact: true })
@@ -110,13 +148,48 @@ try {
   await noOverflow(page, `Excel direct entry ${width}`)
   await grid.screenshot({ path: join(evidence, `excel-entry-${width}.png`) })
  }
+ await page.close()
+ await pane.bringToFront()
+ await review('160')
+ const submission = await api(contributor, server.origin, 'command/submit', { scenario, department: dept.id })
+ assert.equal(submission.submittedRevision, direct.scenario.revision)
+ assert.match((await apply(409)).error, /submission status changed/)
+ await writeBack.getByRole('alert').filter({ hasText: 'The submission status changed' }).waitFor()
+ await writeBack.getByRole('button', { name: 'Reload budget inputs', exact: true }).click()
+ await pane.setViewportSize({ width: 390, height: 1000 })
+ await review('175')
+ await writeBack.getByText(/2026-01\. Current amount 150\.00\. New amount 175 USD\. Submit a proposal for finance review\./).waitFor()
+ await noOverflow(pane, 'Excel write-back review at 390')
+ await pane.screenshot({ path: join(evidence, 'excel-write-review-390.png'), fullPage: true })
+ const proposed = await apply(200)
+ assert.equal(proposed.mode, 'proposal')
+ assert.equal(proposed.proposal.proposalStatus, 'submitted')
+ assert.equal(proposed.proposal.branchedFrom.revision, direct.scenario.revision)
+ await writeBack.getByRole('status').filter({ hasText: 'Proposal submitted for finance review' }).waitFor()
+ const proposedView = await api(contributor, server.origin, `scenario/${proposed.proposal.id}`)
+ assert.equal(proposedView.inputs.schedule.find(input => input.originId === row.originId).values['2026-01'], 17500)
+ const budgetView = () => api(contributor, server.origin, `scenario/${scenario}`)
+ assert.equal((await budgetView()).scenario.revision, direct.scenario.revision)
+ assert.equal((await budgetView()).inputs.schedule.find(input => input.id === row.id).values['2026-01'], 15000)
+
+ await review('190')
+ await write('2026-02', '260')
+ assert.match((await apply(409)).error, /plan changed/)
+ await writeBack.getByRole('alert').filter({ hasText: 'The plan changed' }).waitFor()
+ const staleBudget = await budgetView()
+ assert.equal(staleBudget.scenario.revision, direct.scenario.revision + 1)
+ assert.deepEqual(staleBudget.inputs.schedule.find(input => input.id === row.id).values, { '2026-01': 15000, '2026-02': 26000 })
+ const plans = (await api(contributor, server.origin, 'state')).scenarios
+ assert.deepEqual(plans.filter(plan => plan.kind === 'proposal').map(plan => plan.id), [proposed.proposal.id])
+ await pane.close()
+
  const payroll = await cmd('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
  await cmd('position', { scenario, title: 'Restricted role', holder: 'Restricted person', department: dept.id, line: payroll.id, start: '2026-01', annualSalary: '120000' })
  await cmd('member', { email: 'excel@example.test', name: 'Excel viewer', role: 'viewer' })
- const expired = await contributor.newPage()
- await expired.addInitScript(installExcelHost)
- await expired.route('https://appsforoffice.microsoft.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
+ const expired = await openPane(contributor)
  await expired.goto(taskpane); await expired.waitForFunction(() => Boolean(window.easelExcelReady)); await office(expired, 'initialize viewer runtime', () => window.easelExcelReady)
+ await expired.getByRole('button', { name: 'Load budget inputs', exact: true }).click()
+ await expired.getByRole('alert').filter({ hasText: 'Viewers cannot write back' }).waitFor()
  await office(expired, 'refresh viewer value', scenario => {
   window.excelHost.cell('A1', 'VALUE', ['Revenue', 'Sales', '2026-01', scenario])
   return window.excelHost.command('refreshWorkbook')
@@ -129,15 +202,15 @@ try {
  }, { scenario, report: report.id })
  const viewerBook = await expired.evaluate(() => window.excelHost.snapshot())
  assert.equal(viewerBook.values.A5, 10000)
- assert.deepEqual(viewerBook.values.A3, [['Row', 'FY2026 budget (USD)'], ['Sales', '$150.00'], ['No department', '$0.00']])
+ assert.deepEqual(viewerBook.values.A3, [['Row', 'FY2026 budget (USD)'], ['Engineering', '$300.00'], ['Sales', '$150.00'], ['No department', '$0.00']])
  assert.doesNotMatch(JSON.stringify(viewerBook), /Restricted|120000|sources|trace|inputs/)
  await contributor.clearCookies()
  await office(expired, 'refresh after session expiry', () => window.excelHost.command('refreshWorkbook'))
  assert.equal((await expired.evaluate(() => window.excelHost.snapshot())).values.A1.code, 'unavailable')
  assert.equal((await expired.evaluate(() => window.excelHost.snapshot())).sum, 'unavailable')
  await expired.close()
- console.log('Production Excel host assets: workbook, selection, report ranges, simulated dependency and reopen, expired authority; native write-back at 1440 and 390')
- console.log('Excel write-back: contributor next-revision entry reads as 150.00 in native Plan; 1440 and 390 proof captured')
+ console.log('Production Excel host assets: workbook, selection, report ranges, simulated dependency and reopen, expired authority')
+ console.log('Excel task-pane write-back: scoped inputs, next-revision direct entry in Plan, submitted proposal, and stale status/revision refusals')
 } finally {
  try { await Promise.all((browser?.contexts() ?? []).map(context => context.close())) }
  finally { try { await browser?.close() } finally { await server?.close() } }

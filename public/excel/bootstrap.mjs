@@ -1,4 +1,5 @@
 import { excelFunctions, readExcelValue, readExcelReport } from './functions.mjs'
+import { setupWriteBack } from './write-back.mjs'
 
 export async function startExcel(host = globalThis, fetcher = fetch) {
  const ready = await host.Office.onReady()
@@ -16,6 +17,7 @@ export async function startExcel(host = globalThis, fetcher = fetch) {
  host.Office.actions.associate('refreshSelection', run(runtime.selection))
  host.document?.getElementById('refresh-workbook')?.addEventListener('click', run(runtime.refresh))
  host.document?.getElementById('refresh-selection')?.addEventListener('click', run(runtime.selection))
+ if (host.document) setupWriteBack(host.document, fetcher)
  await host.Office.addin.setStartupBehavior(host.Office.StartupBehavior.load)
  await run(runtime.open)()
  return runtime

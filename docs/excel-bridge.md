@@ -22,7 +22,9 @@ Every read uses the same server-filtered scenario view as Plan. It returns aggre
 
 ## Write an input
 
-A native signed-in person posts `scenario`, `revision`, `schedule`, `month` and a decimal-string `value` to `POST /api/easel/command/excel-write`. API tokens refuse this command. It accepts an existing editable schedule input and preserves grid validation, Pay authority, dimension authority, closed-actual protection and the atomic session and model revision fences. It does not overwrite driver-calculated cells.
+In **Write budget inputs**, choose **Load budget inputs**, then select a working budget, schedule and month. Enter the new amount in the displayed currency and choose **Review change**. The review shows the current and proposed amounts, the budget revision and whether the change will save directly or go to finance as a proposal. Choose **Submit change** to apply it. If the revision or submission status changes, reload the budget inputs and review again.
+
+The pane reads eligible targets from `GET /api/easel/excel/write-targets`, with `?scenario=<id>` for the selected budget's inputs. It posts `scenario`, `revision`, `schedule`, `month`, a decimal-string `value` and the reviewed `expectedMode` to `POST /api/easel/command/excel-write`. Both routes require a native session. The command preserves grid validation, Pay authority, dimension authority, closed-actual protection and the atomic session and model revision fences. Driver-calculated cells are read-only.
 
 A contributor's own requested or returned budget submission receives a direct grid entry at the next revision, attributed to that person. Their subsequent submission captures that revision. After submission, the write creates and submits a separate proposal bound to the current target revision; the target remains unchanged. Contributor writes to other working plans likewise require proposal review. Finance uses its existing browser editing authority. A viewer, another department, an approved budget, a kept forecast or a stale revision receives a refusal. Proposal promotion retains the existing exact-revision finance review.
 

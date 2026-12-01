@@ -79,7 +79,7 @@ import { gaugeStatus, gaugeConnection } from './gauge-connection'
 import { gaugeUtilization } from './gauge-utilization'
 import { starterModels } from './starter-models'
 import { grid } from './grid'
-import { excelValues, excelReport, excelWrite } from './excel'
+import { excelValues, excelReport, excelWrite, excelWriteTargets } from './excel'
 import { historyBudget } from './history-budget'
 import { dashboards, dashboardList, dashboardView } from './dashboards'
 import { dashboardWorkbook } from './dashboard-workbook'
@@ -192,7 +192,7 @@ async function open(c: HonoContext<Env>): Promise<Context & { revision: number; 
  const current = access(state, a)
  if (a.token || a.sheetAddon) requireMember(current)
  if (a.agent) requireAgent({ s: state }, 'mcp')
- if (scopedReader(current) && !a.sheetAddon && ['GET', 'HEAD'].includes(c.req.method)) requireThat(/^\/api\/easel\/(sheets-addon-confirm\/|approval-chains\/|notifications$|mobile\/devices$|calculation-jobs\/|entities$|variance\/|consolidation\/|state$|scenario\/|snapshot\/|compare(?:\.xlsx)?$|dimension-report\/|dashboards(?:\/|$)|dataset\/|reports$|department-statements(?:\/|$))/.test(c.req.path), 'This view is unavailable for dimension-scoped access', 403)
+ if (scopedReader(current) && !a.sheetAddon && ['GET', 'HEAD'].includes(c.req.method)) requireThat(/^\/api\/easel\/(sheets-addon-confirm\/|approval-chains\/|notifications$|mobile\/devices$|calculation-jobs\/|entities$|variance\/|consolidation\/|state$|scenario\/|snapshot\/|compare(?:\.xlsx)?$|dimension-report\/|dashboards(?:\/|$)|dataset\/|reports$|department-statements(?:\/|$)|excel\/write-targets$)/.test(c.req.path), 'This view is unavailable for dimension-scoped access', 403)
  return { s: state, before: new Map(state), revision, x: access(state, a), db: c.env.DB, activity: [], snapshots: [], now: await currentTime(c.env) }
 }
 
@@ -614,6 +614,7 @@ api.get('/api/office/manifest/:host', c => {
 })
 api.get('/api/easel/excel/report/:id', c => read(c, ctx => excelReport(ctx, c.req.param('id'), c.req.query())))
 api.get('/api/easel/excel/:id/value', c => read(c, ctx => excelValues(ctx, c.req.param('id'), c.req.query())))
+api.get('/api/easel/excel/write-targets', c => read(c, ctx => excelWriteTargets(ctx, c.req.query('scenario'))))
 api.get('/api/easel/dashboards/:id/office', c => read(c, ctx => officeReport(ctx, c.req.param('id'), c.req.query())))
 api.get('/api/easel/dashboards/:id/office.xlsx', async c => {
  const ctx = await open(c), bytes = await officeWorkbook(ctx, c.req.param('id'), c.req.query())

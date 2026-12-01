@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "9db9032ab3e00887d86d08c4a82f948ffde4ce10bf2993c73ffac85d9f411194",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "512e934e571d2c8f659cdad6267f97e3539fea0072fab66cb325d91070090837",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/excel-bridge.md": {
-      "sha256": "1bbdf2f5776d7d854f01a51aa0afa0176f6807384c86c36160aa53674a41bf3c",
+      "sha256": "d9c3350bdc4d540329ecec44853502401f460e37c22980aceed365fb6896d53a",
       "executable": false
     },
     "docs/first-plan.md": {
@@ -831,7 +831,7 @@
       "executable": false
     },
     "public/excel/bootstrap.mjs": {
-      "sha256": "b1a9f407cffbd5545893e64aa64558a220f46a6fd9a1d0270920bf6e7cdf937d",
+      "sha256": "165ad6b679291c84234849af218aec8b8ce55adfb98be9682c9d397bbd3b7c20",
       "executable": false
     },
     "public/excel/functions.json": {
@@ -843,7 +843,11 @@
       "executable": false
     },
     "public/excel/index.html": {
-      "sha256": "6abf87f755368be54eb3a0d3399e17d5b71fdfc8dfb6bffaa49660f7f329b3dd",
+      "sha256": "7c1465a9b76ecc0961eb4e557b30e5cb55cb27582d330613d9e3cfe9bb2cc9a9",
+      "executable": false
+    },
+    "public/excel/write-back.mjs": {
+      "sha256": "8e3e44a893afc9fedf4e18d3fa006b73f80134b23b5e61e957eb4263d9a959cd",
       "executable": false
     },
     "public/favicon.ico": {
@@ -2107,7 +2111,7 @@
       "executable": false
     },
     "src/easel/api.ts": {
-      "sha256": "af7386911d123b53a382fd71b0572921afc736cece536b8ed6870671f009236a",
+      "sha256": "9faaf21f58b6aacf5ec7407d454e439b94a6b68b0260c83ede65a8792c2e9fbf",
       "executable": false
     },
     "src/easel/approval-chains.ts": {
@@ -2479,7 +2483,7 @@
       "executable": false
     },
     "src/easel/excel.ts": {
-      "sha256": "2b5a9d40f5c221cb4d4ef673b9dd10fe8e9bfa5600809f0732b1aee19374ecbe",
+      "sha256": "d88563ffc5330ac469c51e7d980e0333404f4131434dcf4280adb1fd45eaf43e",
       "executable": false
     },
     "src/easel/financing-input.ts": {
@@ -2559,7 +2563,7 @@
       "executable": false
     },
     "src/easel/grid.ts": {
-      "sha256": "dbbde3b443da141fd18d8ca0ef021da989eb957484ff687cffce3fef09baf619",
+      "sha256": "493c21ec13f5eb65ea1abec45ad146ce6559c0eba854febf2f9da803f57d2410",
       "executable": false
     },
     "src/easel/group-projections.ts": {
@@ -6491,7 +6495,7 @@
       "executable": false
     },
     "tests/excel-browser.mjs": {
-      "sha256": "5302b1b2da9611799f03fcef424f4d35afd5dc04925193553a82e7c0defc383e",
+      "sha256": "487c71daef284adcbfd14e6dbe0420727457b2aa6ef93818e285a674fe76ae05",
       "executable": false
     },
     "tests/excel-host.mjs": {

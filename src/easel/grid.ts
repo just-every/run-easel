@@ -3,9 +3,10 @@ import { requireDimensionAccess } from './dimensions'
 import { requireMember, requirePayDetail } from './access'
 import { workingCalculation } from './calculation'
 import type { Context } from './context'
+import type { Calculation } from './engine'
 import { gridAmounts } from './grid-math'
 import { historyOverlay } from './history-sources'
-import { requireEditable } from './model'
+import { requireEditable, scenarioInputs } from './model'
 import { addMonths } from './months'
 import { bump } from './plan'
 import { scenarioAccess } from './scenario-access'
@@ -15,6 +16,21 @@ import { Fault, get, integer, optionalText, put, remove, requireThat, text, type
 const digest = async (value: unknown) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value))))].map(n => n.toString(16).padStart(2, '0')).join('')
 const address = (cell: Data) => cell.address ? String(cell.address).slice(0, 100) : `${cell.schedule}:${cell.month}`
 const cellKey = (cell: Data) => `${cell.schedule}:${cell.month}`
+
+/** Restrictions common to grid edits and the Excel input picker. */
+export function gridCellRestrictions(c: Context, sc: Data, calc: Calculation) {
+ const months = new Set(calc.months)
+ const group = (row: Data) => `${row.line}:${row.department}`
+ const history = new Set(scenarioInputs(c.s, sc.id, 'schedule').filter(row => row.history).map(group))
+ const calculated = new Set(calc.cells.filter(cell => cell.basis === 'actual' || cell.sources.some(source => source.kind !== 'schedule')).map(cell => `${group(cell)}:${cell.month}`))
+ return (row: Data, month: string): { message: string; status?: number } | undefined => {
+  if (row.workbookOrigin && row.provenance?.formulas?.[month]) return { message: 'This is a workbook formula; edit its source driver', status: 409 }
+  if (!months.has(month)) return { message: 'The month is outside this plan' }
+  if (sc.actualsThrough && month <= sc.actualsThrough) return { message: 'Closed actuals cannot be typed over' }
+  if (row.history || history.has(group(row))) return { message: 'This cell is calculated from actuals; read its trace' }
+  if (calculated.has(`${group(row)}:${month}`)) return { message: 'This cell is driver-calculated; read its trace' }
+ }
+}
 
 /** Preview and apply use identical validation, with one exact-revision fenced save. */
 export async function grid(c: Context, op: string, b: Data): Promise<Data | undefined> {
@@ -40,6 +56,7 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
   return get(c.s, 'scenario', sc.id)
  }
  const calc = await workingCalculation(c, sc.id)
+ const restriction = gridCellRestrictions(c, sc, calc)
  const supplied = b.operation ? b.cells : b.changes
  requireThat(Array.isArray(supplied) && supplied.length > 0 && supplied.length <= 5000, 'Choose 1 to 5000 grid cells')
  const refused: Data[] = [], rows: Data[] = [], seen = new Set<string>()
@@ -52,12 +69,8 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
    requireThat(row.scenario === sc.id, 'This row belongs to another scenario')
    requireEditable(c.s, c.x, sc, row.department)
    requireDimensionAccess(c.s, c.x, entityDimensions(c.s, sc.id, row.dimensions), row.department)
-   requireThat(!row.workbookOrigin || !row.provenance?.formulas?.[cell.month], 'This is a workbook formula; edit its source driver',409)
-   requireThat(calc.months.includes(cell.month), 'The month is outside this plan')
-   requireThat(!sc.actualsThrough || cell.month > sc.actualsThrough, 'Closed actuals cannot be typed over')
-   requireThat(!row.history && ![...c.s.values()].some(r => r.kind === 'schedule' && r.value.scenario === sc.id && r.value.line === row.line && r.value.department === row.department && r.value.history), 'This cell is calculated from actuals; read its trace')
-   const sources = calc.cells.filter(p => p.line === row.line && p.department === row.department && p.month === cell.month).flatMap(p => p.sources)
-   requireThat(!sources.some(source => source.kind !== 'schedule') && !calc.cells.some(p => p.line === row.line && p.department === row.department && p.month === cell.month && p.basis === 'actual'), 'This cell is driver-calculated; read its trace')
+   const blocked = restriction(row, cell.month)
+   if (blocked) throw new Fault(blocked.status ?? 400, blocked.message)
    requireThat(!b.operation || !row.subrows?.[cell.month]?.length, 'Edit or clear split sub-rows before applying a selection operation')
    rows.push(row)
   } catch (error) {
