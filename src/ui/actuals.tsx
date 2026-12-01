@@ -17,7 +17,8 @@ const ROLES = [
  ['date', 'Date', /^(date|transaction date|posted)$/i], ['period', 'Period (YYYY-MM)', /^(period|month)$/i],
  ['account', 'Account code', /account (code|no|number)|^account$|^code$/i], ['accountName', 'Account name', /account name|^name$/i],
  ['accountType', 'Account type', /^(account type|type)$/i],
- ['department', 'Department', /department|tracking|cost cent/i], ['debit', 'Debit', /^debit/i], ['credit', 'Credit', /^credit/i],
+ ['department', 'Department', /department|tracking(?![ -]option)|cost cent/i], ['debit', 'Debit', /^debit/i], ['credit', 'Credit', /^credit/i],
+ ['class', 'Class', /^class$/i], ['trackingOption', 'Tracking option', /^tracking[ -]option$/i],
  ['amount', 'Amount', /^(amount|net|value)$/i], ['description', 'Description', /description|memo|narration/i], ['reference', 'Reference', /reference|^ref/i],
 ] as const
 
@@ -86,7 +87,7 @@ function CsvImport({ state, refresh }: { state: D; refresh: () => Promise<void> 
  const currency = state.workspace.currency
  return <section className="card">
   <h2>Upload actuals (CSV)</h2>
-  <p className="muted">A general-ledger detail export: one row per posted line with a date, account and amount. Nothing is saved until you accept the preview.</p>
+  <p className="muted">A general-ledger detail export: one row per posted line with a date, account and amount. Choosing a mapping saves that rule. Ledger rows are added when you accept the preview.</p>
   <FilePicker label="Actuals file" button="Choose a CSV file" accept=".csv,text/csv" filename={file?.name} onFile={async f => { const csv = await fileText(f); const headers = headerOf(csv); const columns: D = {}; for (const [role, , pattern] of ROLES) { const h = headers.find(x => pattern.test(x)); if (h) columns[role] = h } if (columns.date) delete columns.period; setFile({ name: f.name, csv, headers }); setSettings(s => ({ ...s, columns, amountMode: columns.debit && columns.credit ? 'debit-credit' : 'debit-positive' })); setPreview(null) }} />
   {file && <>
    <div className="form">
@@ -101,9 +102,13 @@ function CsvImport({ state, refresh }: { state: D; refresh: () => Promise<void> 
    <h3>Preview of {preview.file}</h3>
    <p role="status">{saving > 0 ? 'Saving mappings…' : preview.unmappedAccounts.length || preview.unmappedDepartments.length ? `${preview.unmappedAccounts.length} accounts and ${preview.unmappedDepartments.length} departments still need a mapping.` : 'Every account and department is mapped.'}</p>
    <Dots as="p">{`${preview.rows} rows read`}{`${preview.accepted} can be accepted`}{`${preview.rejected.length} rejected`}{`net ${money(preview.net, currency)} (debit-positive)`}</Dots>
-   <Table caption="Months in this file" heads={['Month', 'Rows', 'Debits', 'Credits', 'Mapping status']}>{preview.periods.map((p: D) => <tr key={p.period}><td>{p.label}</td><td className="num">{p.rows}</td><td className="num">{money(p.debit, currency)}</td><td className="num">{money(p.credit, currency)}</td><td>{p.blocked ? `Blocked: ${[...p.unmappedAccounts, ...p.unmappedDepartments].join(', ')}` : 'Complete'}</td></tr>)}</Table>
+   <Table caption="Months in this file" heads={['Month', 'Rows', 'Debits', 'Credits', 'Account and department mappings']}>{preview.periods.map((p: D) => <tr key={p.period}><td>{p.label}</td><td className="num">{p.rows}</td><td className="num">{money(p.debit, currency)}</td><td className="num">{money(p.credit, currency)}</td><td>{p.blocked ? `Blocked: ${[...p.unmappedAccounts, ...p.unmappedDepartments].join(', ')}` : 'Complete'}</td></tr>)}</Table>
    <Table caption="Accounts" heads={['Account', 'Name', 'Rows', 'Net', 'Maps to', 'Mapping source', 'Sign check']}>{preview.accounts.map((a: D) => <tr key={a.account}><td>{a.account}</td><td>{a.name}</td><td className="num">{a.rows}</td><td className="num">{money(a.net, currency)}</td><td><MappingSelect state={state} account={a} save={save} /></td><td>{a.mappingStatus === 'ambiguous' ? 'Conflicting rules' : a.ruleIds.length ? `Automatic (${a.ruleIds.length} matching ${a.ruleIds.length === 1 ? 'rule' : 'rules'})` : a.target ? 'Single account' : 'Not mapped'}</td><td className="wrap">{a.sign || 'OK'}</td></tr>)}</Table>
    <Table caption="Departments" heads={['In the file', 'Rows', 'Maps to']}>{preview.departments.map((d: D) => <tr key={d.source}><td>{d.source}</td><td className="num">{d.rows}</td><td><select aria-label={`Map department ${d.source}`} defaultValue={d.department ?? '__'} onChange={e => save('department-map', { source: d.source === '(blank)' ? '' : d.source, department: e.target.value })}>{d.department === null && <option value="__" disabled>Not mapped</option>}<option value="">No department</option>{state.departments.map((x: D) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td></tr>)}</Table>
+   {preview.dimensionExceptions.length > 0 && <>
+    <p role="alert">Resolve these source values under Settings → Dimensions and account hierarchy, then preview the file again.</p>
+    <Table caption="Unresolved source dimensions" heads={['CSV line', 'Dimension', 'Source values', 'Reason']}>{preview.dimensionExceptions.map((issue: D) => <tr key={`${issue.line}-${issue.dimension}`}><td>{issue.line}</td><td>{issue.name}</td><td>{Object.entries(issue.sources).map(([kind, value]) => `${kind}: ${value || '(blank)'}`).join(', ')}</td><td>{issue.reason}</td></tr>)}</Table>
+   </>}
    {preview.rejected.length > 0 && <Table caption="Rejected rows" heads={['Line', 'Why']}>{preview.rejected.map((r: D) => <tr key={r.line}><td className="num">{r.line}</td><td className="wrap">{r.reason}</td></tr>)}</Table>}
    <div className="row">
     <button type="button" className="quiet" onClick={run}>Preview again with the mappings</button>

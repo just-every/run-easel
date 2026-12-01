@@ -19,8 +19,21 @@ Choose the columns in the preview; Easel suggests them from common headings.
 | Account code | yes | Mapped to a planning line, the cash balance, or excluded |
 | Account name | no | Shown beside the code |
 | Department / tracking | no | Mapped to an Easel department or "No department" |
+| Class / Tracking option | no | Select either source column to classify ledger rows across departments. |
 | Debit and Credit, or Amount | yes | Separate columns, or one column with debits positive or credits positive |
 | Description, Reference | no | Kept and cited in variance drafts |
+
+To carry a source category into the plan, create its dimension and members in
+**Settings → Dimensions and account hierarchy**. For each source value save an
+exact source dimension rule with kind `class` or `tracking-option`. In **Actuals
+→ Upload actuals (CSV)** select the matching **Class column** or **Tracking
+option column**, even if the export calls it something else. Select the clinic,
+team or cost centre separately under **Department column**. Preview and check
+the source mappings before accepting. Selecting a mapping saves the rule
+immediately. Only acceptance posts the ledger rows. In **Plan → Dimension
+planning and reports**, tick **Accepted actuals**, select the dimension, search
+for a member and download its filtered Excel report. Leave **Accepted actuals**
+clear to see tagged planning inputs.
 
 Limits: 2 MB and 5,000 rows per file (split larger exports by month). Rejected
 rows (malformed date or amount, no account, both debit and credit, an exact

@@ -531,7 +531,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "9fceccb0f17a05cd040f9673c67c16a1d683f7148769fb25a5f583f557a396db",
+      "sha256": "da7fd80de4519f255f308db6f5ac0ef0a019b8992598b7d45143e7b619afd977",
       "executable": false
     },
     "integrations/crank/index.mjs": {
@@ -5811,7 +5811,7 @@
       "executable": false
     },
     "src/ui/actuals.tsx": {
-      "sha256": "5d42e3acc6b6853bb762f228ee34c2a5a17ddcbb0ac6b9d6ca7293a47447867b",
+      "sha256": "445ddfe0a79a5e2b9666577a4525c37f8ba2a28683be4c8fab7af605c3d4a81f",
       "executable": false
     },
     "src/ui/agent-governance.tsx": {
