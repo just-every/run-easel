@@ -1799,7 +1799,7 @@
       "executable": false
     },
     "src/agent-door/tools.ts": {
-      "sha256": "5bbfc7bff1ccd2a3a5db88fe99ee6ccaed6f3c7cb9116558a090ce46cffd3016",
+      "sha256": "c7e91adb91ca8be65d3a78c47d8819d1681d48cba4e9eec17b7733eb8377eb10",
       "executable": false
     },
     "src/agent-door/trust.ts": {
@@ -6751,7 +6751,7 @@
       "executable": false
     },
     "tests/mcp.test.mjs": {
-      "sha256": "c2108b2cc64678de1742529b4eb9aa0fe143d25cf28657c0738e5bf4f6a49f80",
+      "sha256": "1c9fbc4aab21755e4cc4c354bfb0264a256d8590834114887de2c52d3854d80c",
       "executable": false
     },
     "tests/metric-tasks-browser.mjs": {

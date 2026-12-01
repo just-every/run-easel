@@ -11,7 +11,9 @@ export function planningTools(): ToolDefinition[] {
  // A door is built per request. These read-only admission snapshots never
  // become persistent effects or outlive a pending HTTP request.
  const admissions = new Map<string, NativeAdmission>()
- const key = (ctx: Parameters<ToolDefinition['classify']>[1], tool: string) => `${ctx.operationId}\0${tool}`
+ // Approved grid previews can resume with the original operation ID after
+ // this request's classification. Keep their current admission by tool.
+ const key = (ctx: Parameters<ToolDefinition['classify']>[1], tool: string) => tool === 'grid-preview' ? tool : `${ctx.operationId}\0${tool}`
  const admitted = (ctx: Parameters<ToolDefinition['classify']>[1], tool: string) => {
   const value = admissions.get(key(ctx, tool))
   if (!value) throw new ToolRefusal('native_admission_missing')
@@ -22,15 +24,15 @@ export function planningTools(): ToolDefinition[] {
  inputSchema: { ...tool.inputSchema, type: 'object' }, outputSchema: outputSchema(tool.nativeName), classes: tool.classes, clauses: tool.clauses, untrusted: true,
  target: (args, ctx) => planningTarget(tool.nativeName, args, ctx),
  async classify(args, ctx, completed) {
-  if (tool.nativeName === 'input-delete') { const retained = await deletionReplay(args, ctx); if (retained) { admissions.set(key(ctx, tool.name), nativeAdmission(retained.c)); return recordClasses(retained.input) } }
+  if (tool.nativeName === 'input-delete') { const retained = await deletionReplay(args, ctx); if (retained) { admissions.set(key(ctx, tool.nativeName), nativeAdmission(retained.c)); return recordClasses(retained.input) } }
   if (tool.nativeName === 'grid-save' && completed) {
    await requireGridReplay(args, ctx)
    return [...completed]
   }
   // Native status reads expire interrupted jobs. Classification must never do that.
-  if (tool.nativeName === 'calculation_status') { const c = await nativeContext(ctx); admissions.set(key(ctx, tool.name), nativeAdmission(c)); return recordClasses(null) }
+  if (tool.nativeName === 'calculation_status') { const c = await nativeContext(ctx); admissions.set(key(ctx, tool.nativeName), nativeAdmission(c)); return recordClasses(null) }
   const { c, result } = await nativeAction(tool.nativeName, args, ctx, false)
-  admissions.set(key(ctx, tool.name), nativeAdmission(c))
+  admissions.set(key(ctx, tool.nativeName), nativeAdmission(c))
   if (!tool.classes.includes('sensitive')) return recordClasses(null)
   if (tool.nativeName === 'grid-preview' || tool.nativeName === 'grid-save') {
    const payroll = (result.changes as Data[]).filter(cell => get(c.s, 'line', get(c.s, 'schedule', cell.schedule).line).payroll).length
@@ -48,14 +50,11 @@ export function planningTools(): ToolDefinition[] {
   revisionType: 'integer' as const,
   async revision(_args: Data, ctx: Parameters<NonNullable<ToolDefinition['revision']>>[1]) { return (await nativeContext(ctx)).revision },
   async summary(args: Data, ctx: Parameters<NonNullable<ToolDefinition['summary']>>[1]) {
-   const { c, result } = await nativeAction(tool.nativeName, args, ctx, false, admitted(ctx, tool.name))
+   const { c, result } = await nativeAction(tool.nativeName, args, ctx, false, admitted(ctx, tool.nativeName))
    if (tool.nativeName === 'grid-save') {
-    const items = (result.changes as Data[]).map(cell => {
-     const row = get(c.before, 'schedule', cell.schedule)
-     const splits = cell.subrows.map((part: Data) => `${part.name} ${part.amount}`).join(', ')
-     return `${row.name} (${row.id}), ${cell.month}: ${cell.value} cents${splits ? ` (splits in cents: ${splits})` : ''}${cell.note ? ` — ${cell.note}` : ''}`
-    })
-    return { target: { id: result.scenario.id, name: result.scenario.name }, items: [`Proposal revision ${args.revision}`, ...items] }
+    // An approver may lack the draft's department, dimension or Pay detail.
+    return { target: { id: result.scenario.id, name: result.scenario.name },
+     items: [`Proposal revision ${args.revision}`, `Budget cells to update: ${result.changes.length}`, `Preview fingerprint ${args.fingerprint}`] }
    }
    const id = String(args.scenario ?? args.from ?? args.id ?? result.id ?? '')
    const target = find(c.before, 'scenario', id)
@@ -66,14 +65,14 @@ export function planningTools(): ToolDefinition[] {
   try {
    // Approved reads run again on later requests; re-read native authority and
    // fence that current view instead of depending on an earlier request's map.
-   const admission = tool.readOnly ? nativeAdmission(await nativeContext(ctx)) : admitted(ctx, tool.name)
+   const admission = tool.readOnly && tool.nativeName !== 'grid-preview' ? nativeAdmission(await nativeContext(ctx)) : admitted(ctx, tool.nativeName)
    const { result } = await nativeAction(tool.nativeName, args, ctx, true, admission)
    if (tool.nativeName === 'grid-save') return {
     result: { scenario: result.scenario, changedCells: result.changes.length }, resources: [scenarioLink(result.scenario)],
    }
    const record = tool.nativeName === 'scenario' ? result.scenario : ['proposal-create', 'proposal-submit'].includes(tool.nativeName) ? result : null
    return { result, ...(record?.id ? { resources: [scenarioLink(record)] } : {}) }
-  } finally { admissions.delete(key(ctx, tool.name)) }
+  } finally { admissions.delete(key(ctx, tool.nativeName)) }
  },
 }))
 }

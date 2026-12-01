@@ -427,7 +427,7 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
  const sales = await command('department', { name: 'Sales' })
  const operations = await command('department', { name: 'Operations' })
  const line = await command('line', { name: 'Software', type: 'operating-expense' })
- const travel = await command('line', { name: 'Travel', type: 'operating-expense' })
+ const travel = await command('line', { name: 'Travel allowances', type: 'operating-expense', payroll: true })
  const budget = (await get('/api/easel/state')).scenarios.find(sc => sc.kind === 'budget')
  const schedule = (name, department, item) => command('schedule', { scenario: budget.id, name, department: department.id, line: item.id, values: { '2026-01': '100', '2026-02': '200' } })
  await schedule('Sales software', sales, line)
@@ -460,7 +460,9 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
   { schedule: software.id, month: '2026-01', value: '125.25', note: 'Renewal reviewed' },
   { schedule: trips.id, month: '2026-02', subrows: [{ name: 'Train', amount: '120.25' }, { name: 'Hotel', amount: '40' }] },
  ] }
- const preview = ok(await call('easel.grid.preview', request))
+ const previewCall = await call('easel.grid.preview', request)
+ const preview = ok(previewCall)
+ assert.deepEqual(previewCall._meta['com.runeditrun/decision'].classes.map(item => item.class), ['standard', 'sensitive'])
  assert.deepEqual(preview, await command('grid-preview', request, sponsor))
  assert.deepEqual(preview.refused, [])
  assert.deepEqual(preview.changes.map(cell => cell.value), [12525, 16025])
@@ -480,6 +482,20 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
  refusal(await call('easel.grid.preview', { ...request, scenario: budget.id, revision: baseline.scenario.revision }, h.owner), 'forbidden')
  assert.deepEqual(await view(proposal.id), before)
  assert.deepEqual(await audit(), auditBefore)
+
+ const policy = { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', spend: { none: true }, rules: [
+  { id: 'payroll', class: 'sensitive', do: 'approval', approver: ['sponsor'], wait: 'PT1H' },
+  { id: 'all', class: '*', do: 'autonomous' },
+ ] }
+ assert.equal((await h.send('/agents/api/policy', { document: policy }, h.owner, 'PUT')).status, 200)
+ const held = await call('easel.grid.apply', apply)
+ refusal(held, 'approval_required')
+ assert.deepEqual(await view(proposal.id), before)
+ assert.deepEqual(await audit(), auditBefore)
+ const approvalPath = `/agents/api/approvals/${held._meta['com.runeditrun/error'].approval.id}`
+ const { approval } = await get(approvalPath, sponsor)
+ assert.deepEqual(approval.summary.items, [`Proposal revision ${request.revision}`, 'Budget cells to update: 2', `Preview fingerprint ${preview.fingerprint}`])
+ assert.equal((await h.send(`${approvalPath}/approve`, { revision: approval.revision, summary_sha256: approval.summary_sha256 }, sponsor)).status, 200)
 
  const applied = ok(await call('easel.grid.apply', apply))
  assert.equal(applied.changedCells, 2)
