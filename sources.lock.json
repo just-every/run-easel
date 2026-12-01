@@ -111,7 +111,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "03e7f06a11cc5e64337a8f9a4d2b68dde8057a17baf1b033e8f497248f3d0306",
+      "sha256": "05b46bcd066142b040a949d3b724c915e20e29d16cad815ca235c77f27bc569e",
       "executable": false
     },
     ".gitignore": {
