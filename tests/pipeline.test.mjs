@@ -2,8 +2,85 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 import {harness} from './harness.mjs'
-import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
+import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
+
+test('AGENT-001 a HubSpot deal observed six months late opens one cited first cash-floor warning without revising the forecast', async t => {
+ const edge = pipelineProvider(), h = await harness({ outbound: edge.outbound, now: () => '2026-01-15T12:00:00.000Z' })
+ t.after(() => h.close())
+ const f = await pipelineFixture(h)
+ const post = async (path, body, cookie = h.owner, status = 200) => {
+  const response = await h.send('/api/easel/' + path, body, cookie)
+  assert.equal(response.status, status, response.text)
+  return response.value
+ }
+ const view = () => h.get(`/api/easel/scenario/${f.scenario}`)
+ const items = async () => (await h.get('/api/easel/constraints')).items
+ const pipeline = () => h.get(`/api/easel/pipeline/${f.scenario}`)
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ const read = { provider: 'hubspot', scenario: f.scenario, revision: (await view()).scenario.revision }
+ const body = pipelineInput(f, await post('pipeline/sources', read), read.revision)
+ const preview = await post('pipeline/preview', body)
+ await post('pipeline/stage', body)
+ await post('pipeline/accept', { ...body, digest: preview.digest, reason: 'Reviewed HubSpot bookings' })
+ const approved = await h.command('approve-budget', { scenario: f.scenario, revision: (await view()).scenario.revision })
+ f.scenario = approved.forecast.id
+ await pipelineSlipCash(h, f)
+ const original = await view(), accepted = await pipeline()
+ const observe = { provider: 'hubspot', scenario: f.scenario, revision: original.scenario.revision }
+ await post('pipeline/observe', observe)
+ assert.deepEqual(await items(), [])
+ edge.slipped = true
+ await post('pipeline/sources', observe)
+ assert.deepEqual(await items(), [], 'reading mapping data alone opens no item')
+ const sales = await h.person('sales@example.test', 'contributor', [f.department.id])
+ await post('pipeline/observe', observe, sales, 403)
+ await h.get('/api/easel/constraints', sales, 403)
+ edge.duplicateDeal = true
+ assert.match((await post('pipeline/observe', observe, h.owner, 502)).error, /repeated a record/)
+ assert.deepEqual(await items(), [], 'an ambiguous provider read opens no item')
+ assert.equal((await pipeline()).revision, observe.revision)
+ edge.duplicateDeal = false
+ edge.fail = true
+ await post('pipeline/observe', observe, h.owner, 502)
+ assert.equal((await h.get('/api/easel/connections/pipeline/hubspot')).httpStatus, 429)
+ edge.fail = false
+ await post('pipeline/observe', observe)
+ await post('pipeline/observe', observe)
+ const [item, ...duplicates] = await items()
+ assert.deepEqual(duplicates, [])
+ assert.deepEqual([item.status, item.constraint, item.month, item.forecastRevision], ['open', 'cash-floor', '2026-04', observe.revision])
+ assert.deepEqual([item.breach.floorCents, item.breach.closingCents, item.breach.gapCents, item.projection.baselineClosingCents], [420000, 406000, 14000, 450500])
+ assert.equal(item.projection.provider, 'hubspot')
+ assert.match(item.projection.sourceDigest, /^[a-f0-9]{64}$/)
+ assert.deepEqual(item.projection.deals, [{
+  deal: 'deal-a', origin: 'crm:hubspot:deal-a:deal', name: 'Acme qualified',
+  before: { closeDate: '2026-04-01', stage: 'qualified', stageName: 'Qualified' },
+  after: { closeDate: '2026-10-01', stage: 'proposal', stageName: 'Proposal' },
+ }])
+ const activity = await h.get('/api/easel/activity')
+ assert.equal(activity.filter(row => row.action === 'decision-item-opened' && row.record === item.id).length, 1)
+ const connection = await h.get('/api/easel/connections/pipeline/hubspot')
+ assert.equal(connection.error, null, 'a successful observation clears the failed read')
+ assert.equal(connection.httpStatus, null)
+ assert.deepEqual((await pipeline()).deals, accepted.deals)
+ assert.equal((await pipeline()).revision, observe.revision)
+ await h.get(`/api/easel/scenario/${f.scenario}`, h.owner, 409)
+ await h.command('constraint-respond', { item: item.id, revision: observe.revision }, h.owner, 409)
+ edge.slipped = false
+ await post('pipeline/observe', observe)
+ assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
+ assert.deepEqual(await view(), original, 'reverting the observation exposes the same official forecast and inputs')
+ edge.slipped = true
+ const moved = pipelineInput(f, await post('pipeline/observe', observe), observe.revision)
+ const review = await post('pipeline/preview', moved)
+ await post('pipeline/stage', moved)
+ await post('pipeline/observe', observe)
+ assert.equal((await items()).filter(row => row.status === 'open').length, 1)
+ await post('pipeline/accept', { ...moved, digest: review.digest, reason: 'Finance accepted the slipped close date and stage' })
+ assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
+ assert.ok((await view()).scenario.revision > observe.revision, 'only finance acceptance applies the observed slip')
+})
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
  let now='2026-01-15T12:00:00.000Z'

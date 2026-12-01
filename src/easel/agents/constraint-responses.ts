@@ -52,6 +52,7 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
   return { checked: true }
  }
  const item = get(c.s, 'decision-item', b.item, 'decision item')
+ requireThat(!item.projection, 'Review the observed CRM change in Pipeline before acting on the official forecast', 409)
  if (op === 'constraint-reject') {
   requireThat(item.status === 'open', 'Only an open decision item can be rejected', 409)
   const reason = text(b.reason, 'Reason', 2000)

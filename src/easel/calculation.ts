@@ -1,6 +1,6 @@
 import { ledgerEntity } from './ledger-scope'
 import { sourceGuardBlock } from './agents/source-guard'
-import { get, requireThat } from './types'
+import { get, put, requireThat, type Data } from './types'
 import { activeCalculationJob } from './calculation-jobs'
 import { CalculationPending } from './calculation-status'
 import { unfinishedWorkbook } from './calculation-dispatch'
@@ -14,8 +14,18 @@ import { model } from './model'
 
 /** Every working calculation uses the same historical dependency checks.
  * Frozen models continue to read their immutable captured arithmetic. */
-export async function workingCalculation(c: Context, scenario: string, through?: string) {
- const blocked = sourceGuardBlock(c,get(c.s,'scenario',scenario),undefined,through)
+export const workingCalculation = (c: Context, scenario: string, through?: string) => calculateWorking(c, scenario, through)
+
+/** Compare a fresh CRM observation against the reviewed forecast in memory. */
+export async function projectPipelineCash(c: Context, scenario: string, provider: string, rows: Data[]) {
+ const baseline = await calculateWorking(c, scenario, undefined, provider)
+ const projected = { ...c, s: new Map(c.s) }
+ for (const row of rows) put(projected.s, 'revenue', row.id, row)
+ return { baseline, projected: await calculateWorking(projected, scenario, undefined, provider) }
+}
+
+async function calculateWorking(c: Context, scenario: string, through?: string, observedProvider?: string) {
+ const blocked = sourceGuardBlock(c,get(c.s,'scenario',scenario),undefined,through,observedProvider)
  requireThat(!blocked, blocked ?? '', 409)
  const pending = await activeCalculationJob(c, scenario, c.calculationJob)
  if (pending) throw new CalculationPending([scenario], pending)

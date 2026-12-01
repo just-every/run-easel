@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {builtBrowserRuntime} from './built-browser-runtime.mjs'
-import {settle,noOverflow,track} from './browser-journey.mjs'
-import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
+import {settle,noOverflow} from './browser-journey.mjs'
+import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 const {chromium}=await import(process.env.EASEL_PLAYWRIGHT_MODULE??'@playwright/test')
 const evidence=resolve(process.env.EASEL_EVIDENCE??'.cache/easel-pipeline');await mkdir(evidence,{recursive:true})
 const edge=pipelineProvider(),messages=[],browser=await chromium.launch({headless:true,...(process.env.EASEL_CHROMIUM_PATH?{executablePath:process.env.EASEL_CHROMIUM_PATH}:{}),args:['--no-sandbox']})
@@ -15,12 +15,12 @@ try{
  context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}})
  const send=async(path,body,status=200)=>{const response=await context.request[body===undefined?'get':'post'](runtime.origin+path,{headers:{origin:runtime.origin},...(body===undefined?{}:{data:body}),maxRedirects:0});assert.equal(response.status(),status,await response.text());return status===200?response.json():null}
  await send('/auth/bootstrap',{token:runtime.bootstrap,displayName:'Fran Finance'},303)
- const page=await context.newPage();track(page);page.on('dialog',d=>d.accept())
+ const page=await context.newPage();page.on('dialog',d=>d.accept())
  await page.goto(runtime.origin+'/setup');await page.getByLabel('I confirm this owner account is ready to use.',{exact:true}).check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.waitForURL('**/app')
  const h={command:(op,b)=>send('/api/easel/command/'+op,b),get:path=>send(path),kit:(kit,op,b)=>send(`/api/easel/import/${kit}/${op}`,b)}
  const f=await pipelineFixture(h)
- const capture=async name=>{for(const width of[1440,390]){await page.setViewportSize({width,height:1000});await settle(page);await noOverflow(page,name+' '+width);await page.locator('main.shell').screenshot({path:join(evidence,`${name}-${width}.png`)})}await page.setViewportSize({width:1440,height:1000})}
- const action=async(suffix,run)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),200,await r.text());await settle(page);return r.json()}
+ const capture=async name=>{for(const width of[1440,390]){await page.setViewportSize({width,height:1000});await noOverflow(page,name+' '+width);await page.locator('main.shell').screenshot({path:join(evidence,`${name}-${width}.png`)})}await page.setViewportSize({width:1440,height:1000})}
+ const action=async(suffix,run)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),200,await r.text());return r.json()}
  await page.goto(runtime.origin+'/app?tab=pipeline');await page.getByRole('heading',{name:'Pipeline connections',exact:true}).waitFor()
  await page.getByLabel('CRM client ID',{exact:true}).fill(hubspotGrant.clientId)
  await page.getByLabel('CRM client secret',{exact:true}).fill(hubspotGrant.clientSecret)
@@ -101,6 +101,36 @@ try{
  await page.getByLabel('Rule name',{exact:true}).fill('Sales coverage review');await page.getByLabel('Department',{exact:true}).last().selectOption(f.department.id)
  await page.getByLabel('Pipeline coverage threshold percent',{exact:true}).fill('300');await page.getByLabel('Task owner',{exact:true}).selectOption('sales@example.test');await page.getByLabel('Due days after trigger',{exact:true}).fill('3')
  await action('/command/metric-rule-save',()=>page.getByRole('button',{name:'Add metric rule',exact:true}).click());await capture('pipeline-coverage-tasks')
+ await pipelineSlipCash(h, f)
+ const slipRevision = (await h.get(`/api/easel/pipeline/${f.scenario}`)).revision
+ const readHubSpot = async () => {
+  await page.goto(runtime.origin + '/app?tab=pipeline')
+  await page.getByLabel('Pipeline scenario', { exact: true }).selectOption(f.scenario)
+  await action('/pipeline/observe', () => page.getByRole('button', { name: 'Read HubSpot deals', exact: true }).click())
+ }
+ edge.slipped = true
+ await readHubSpot()
+ await page.goto(runtime.origin + '/app?tab=review')
+ const projected = page.getByLabel('Decision item projected cash floor', { exact: true })
+ for (const width of [1440, 390]) {
+  await page.setViewportSize({ width, height: 1000 })
+  await projected.getByText(/first cash-floor crossing in Apr 2026.*\$140\.00 below/).waitFor()
+  await projected.getByText(/HubSpot deal deal-a/).waitFor()
+  await projected.getByText(/Close date 2026-04-01 → 2026-10-01/).waitFor()
+  await projected.getByText(/Stage Qualified → Proposal/).waitFor()
+  await projected.getByText(new RegExp(`at revision ${slipRevision}\\.`)).waitFor()
+  await page.getByLabel('Constraint watch', { exact: true }).getByRole('alert')
+   .filter({ hasText: 'Observed CRM source changes await mapping and finance acceptance' }).waitFor()
+ }
+ await capture('pipeline-cash-floor-warning')
+ await projected.getByRole('link', { name: 'Review the observed changes in Pipeline' }).click()
+ await page.waitForURL(url => url.searchParams.get('tab') === 'pipeline' &&
+  url.searchParams.get('crm') === 'hubspot' && url.searchParams.get('pipelineScenario') === f.scenario)
+ assert.equal(await page.getByLabel('CRM provider', { exact: true }).inputValue(), 'hubspot')
+ assert.equal(await page.getByLabel('Pipeline scenario', { exact: true }).inputValue(), f.scenario)
+ edge.slipped = false
+ await readHubSpot()
+ assert.equal((await h.get(`/api/easel/scenario/${f.scenario}`)).scenario.revision, slipRevision)
  await h.command('cash-constraints',{floor:'0',runwayMinimum:'0'})
  await page.goto(runtime.origin+'/app?tab=review');await page.getByLabel('Lever kind',{exact:true}).selectOption('pipeline-price')
  const native=await h.get(`/api/easel/scenario/${f.scenario}`),deal=native.inputs.revenue.find(r=>r.pipeline.deal==='deal-a')
