@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { builtBrowserRuntime } from './built-browser-runtime.mjs'
 import { noOverflow } from './browser-journey.mjs'
-import { allAgentAudit, seedAgentAudit } from './agent-audit-fixture.mjs'
+import { allAgentAudit, seedAgentAudit, seedExpenseReview } from './agent-audit-fixture.mjs'
 
 const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const evidence = resolve(process.env.EASEL_EVIDENCE ?? '.cache/easel-agent-audit')
@@ -22,7 +22,7 @@ try {
   assert.equal(response.status(), expected, `${path}: ${await response.text()}`)
   return expected === 200 ? response.json() : null
  }
- const get = path => send(path), command = (op, data) => send('/api/easel/command/' + op, data)
+ const get = path => send(path), command = (op, data, who) => send('/api/easel/command/' + op, data, who)
  await send('/auth/bootstrap', { token: runtime.bootstrap, displayName: 'Fran Finance' }, owner, 'POST', 303)
  const person = async (email, role, departments) => {
   await command('member', { email, name: email.split('@')[0], role, departments })
@@ -34,7 +34,7 @@ try {
   await send('/auth/confirm', { token }, context, 'POST', 303)
   return context
  }
- const policy = disposition => send('/agents/api/policy', { document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', rules: [{ id: disposition, class: '*', do: disposition, ...(disposition === 'approval' ? { approver: ['role:owner'], wait: 'P1D' } : {}) }], spend: { none: true } } }, owner, 'PUT')
+ const policy = disposition => send('/agents/api/policy', { document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', rules: [{ id: disposition, class: '*', do: disposition, ...(disposition === 'approval' ? { approver: ['role:owner'], wait: 'P1D' } : {}) }], ...(disposition === 'review' ? { reviewers: ['role:owner'] } : {}), spend: { none: true } } }, owner, 'PUT')
  let id = 0
  const rpc = async (name, args, who) => {
   const body = await send('/mcp', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args, _meta: { traceparent: 'synthetic-easel-audit-trace' } } }, who)
@@ -107,6 +107,31 @@ try {
  assert.deepEqual(await download('complete-audit.json'), fixture.rows, 'An unfiltered download includes rows beyond the displayed page')
  assert.deepEqual(await allAgentAudit(get), fixture.rows)
  assert.deepEqual((await runtime.db.prepare('SELECT id,body,sha256 FROM e_snapshots ORDER BY id').all()).results, snapshots)
+ const expense = await seedExpenseReview({ command, get, policy, rpc, ...fixture })
+ const reviewId = await expense.agentEdit()
+ const reviewPage = await owner.newPage()
+ await reviewPage.setViewportSize({ width: 390, height: 1000 })
+ await reviewPage.goto(runtime.origin + '/app?tab=review')
+ await reviewPage.getByRole('link', { name: 'Review agent actions', exact: true }).click()
+ const review = id => reviewPage.locator(`[data-review-id="${id}"]`)
+ const undo = id => review(id).getByRole('button', { name: 'Undo', exact: true })
+ await undo(reviewId).waitFor()
+ await noOverflow(reviewPage, 'Agents review feed 390')
+ await undo(reviewId).click()
+ await review(reviewId).waitFor({ state: 'detached' })
+ assert.deepEqual((await expense.view()).inputs.expense, [expense.original])
+ const reversed = (await get('/agents/api/reviews')).reviews.find(row => row.id === reviewId)
+ assert.equal(reversed.state, 'undone')
+ assert.equal(reversed.marked_by, nativeOwner.id)
+ const staleId = await expense.agentEdit()
+ await command('expense', { ...expense.edit, amount: '900.09' })
+ await reviewPage.setViewportSize({ width: 1440, height: 1000 })
+ await reviewPage.reload()
+ await undo(staleId).click()
+ await reviewPage.getByText('This action cannot be undone.', { exact: true }).waitFor()
+ assert.equal((await expense.view()).inputs.expense[0].amountCents, 90009)
+ await reviewPage.close()
+ console.log('PROBE BASE-AGENT-009 point4 browser: Agents review feed restores the prior one-off expense with named reviewer attribution and refuses Undo after a later edit')
  const editor = await person(['synthetic-easel-editor', 'example.test'].join('@'), 'finance', [])
  assert.equal((await editor.request.get(runtime.origin + '/agents/api/audit')).status(), 200)
  const editorPage = await editor.newPage()

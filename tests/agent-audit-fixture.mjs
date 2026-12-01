@@ -42,7 +42,25 @@ export async function seedAgentAudit({ command, get, person, policy, rpc, approv
  assert.equal(prepared.label, 'MCP client for synthetic-easel-planner')
  assert.ok(prepared.approval.by.length > 0)
  assert.ok(!prepared.approval.by.includes(prepared.sponsor.id))
- return { planner, agent: prepared.agent.id, approval: handle.id, rows, forecast }
+ return { planner, agent: prepared.agent.id, approval: handle.id, rows, forecast, department }
+}
+
+export async function seedExpenseReview({ command, get, policy, rpc, planner, forecast, department }) {
+ const line = await command('line', { name: 'Vendor expenses', type: 'operating-expense' })
+ const proposal = await command('proposal-create', { from: forecast.id, name: 'Vendor cost alternative', request: 'Review the vendor cost' }, planner)
+ const input = { scenario: proposal.id, name: 'Vendor deposit', kind: 'one-off', department: department.id, line: line.id, start: '2026-02' }
+ const original = await command('expense', { ...input, amount: '-320.05', paymentMethod: 'date', paymentDate: '2026-02-12' }, planner)
+ const view = () => get(`/api/easel/scenario/${proposal.id}`)
+ const edit = { ...input, id: original.id, name: 'Revised vendor deposit', start: '2026-03', amount: '734.56' }
+ await policy('review')
+ const agentEdit = async (fields = {}) => {
+  const call = await rpc('easel.expenses.update', { ...edit, ...fields, idempotency_key: crypto.randomUUID() }, planner)
+  assert.equal(call.isError, false, JSON.stringify(call))
+  const review = call._meta['com.runeditrun/review']
+  assert.ok(review?.id)
+  return review.id
+ }
+ return { original, edit, view, agentEdit }
 }
 
 export async function allAgentAudit(get, selected = {}) {

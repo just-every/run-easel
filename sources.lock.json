@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "31b3ab30202a440c60696ccee6f734fd5b5612434993ab73ae6438b9d02c2138",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "64dc6cdd503c1779b2f57d41f9f58dd2dae324250f5c2d2cc191c661a6f27bea",
       "executable": false
     },
     "DEMO.md": {
@@ -1771,7 +1771,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "dde843fc9c666c36ae5584ce494f11b0339c587e5f4425f7a185a24e33dc75d3",
+      "sha256": "17b76d6bda7f5a7356565c8d76bb58802f8191344f3dbeb49789425a89908643",
       "executable": false
     },
     "src/agent-door/native.ts": {
@@ -1799,7 +1799,7 @@
       "executable": false
     },
     "src/agent-door/tools.ts": {
-      "sha256": "d1a1a1b21759996933645e81e21a741e5fae307fc2c59b183e44bccb9505282a",
+      "sha256": "16505d838cc83888e90909b570be89cf3dda12eca5cef70555e53c88f68bfc08",
       "executable": false
     },
     "src/agent-door/trust.ts": {
@@ -5747,7 +5747,7 @@
       "executable": false
     },
     "src/ui/agent-governance.tsx": {
-      "sha256": "eba9bba878d489551a50116069d3cb47018059a1d67d3ecf258a1eb2b2888cd2",
+      "sha256": "b8ad4ce89a202754cf0f9423b1895156baa6e3f4bc8d98ccdd2d8382cca92de7",
       "executable": false
     },
     "src/ui/analyst.tsx": {
@@ -6179,15 +6179,15 @@
       "executable": false
     },
     "tests/agent-audit-browser.mjs": {
-      "sha256": "976d7cf555a30343a282d42bde1c116fb38600b32a454751f3393f6f815376a9",
+      "sha256": "c373e7617ae0bc629b17247184f4e4fd54f622c5e5220229ff899bc4b4afc90e",
       "executable": false
     },
     "tests/agent-audit-fixture.mjs": {
-      "sha256": "6a31a15406ca431512f639205f8713e0099821e1357525c874f610584e73d4e4",
+      "sha256": "f0d94b2f140b7b4dfd80f46116e7d7d57ca961cc194687fcfb634f3d5d58c5ed",
       "executable": false
     },
     "tests/agent-audit.test.mjs": {
-      "sha256": "d2068ca3c2fe948e25036e714d9f0730e52ed852291d63a31ed5e1efc21d4397",
+      "sha256": "424aaf90f0436aa6b4e79af2889794b64625808fabdeeabf490bb08eeb5709b9",
       "executable": false
     },
     "tests/agent-authority-browser.mjs": {
