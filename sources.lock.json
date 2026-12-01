@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "93cde89f9446c0062b27c2f8b2644dad58848e859104680f99b5e07b91d1cf13",
+      "sha256": "ea00a98927e0cbfbbe206810ddad3bc37667265b732853d1d6d429e7f9d1fdb4",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "375d50e361d58f3185d3cf27331e5b05018630d039fc600b26aca4e6d47eb021",
+      "sha256": "fcb03c1cf48e83777338eafb7b933a11711ed19b70ce231def6161f72c6ba7db",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cbe25776552f459faf1deaa8ac000db3bb95444903a56480510a388a87ac3b81",
+      "sha256": "191a54b82a7425195c8971e8272342ec8fb2eba0ca908abfcb9a3659c14221fc",
       "executable": false
     },
     "DEMO.md": {
@@ -2071,7 +2071,7 @@
       "executable": false
     },
     "src/easel/agents/owner-question-input.ts": {
-      "sha256": "92682d5aff6d67f739af6e4bb6c753fd40acc00aa67b7428415641872529878c",
+      "sha256": "35ec4106a7e93486fec59eb026671c3f6816ed4a9e8b5706d5a1814901d2f1a5",
       "executable": false
     },
     "src/easel/agents/owner-question-schedule.ts": {
@@ -2079,7 +2079,7 @@
       "executable": false
     },
     "src/easel/agents/owner-questions.ts": {
-      "sha256": "c93fa7c0a79d32d9e9ef619b879958ba7a830fe9fd917a9c867c39030b12c72c",
+      "sha256": "5ac5f7879e9c16935d2a6243eb0bd54df70f3f7f4a05d8f70fe2a9d2367f2716",
       "executable": false
     },
     "src/easel/agents/private-slack-binding.ts": {
@@ -2095,7 +2095,7 @@
       "executable": false
     },
     "src/easel/agents/private-slack.ts": {
-      "sha256": "c825abd9bd9a92ddf9bdcebd24dca0783de54bb8c383dbb856397fa1dbbb3982",
+      "sha256": "ae8a94357902457d1bda0930c55a9003065016a3a3e72aced2a6e2419faa4eb6",
       "executable": false
     },
     "src/easel/agents/source-guard-detection.ts": {
@@ -2819,7 +2819,7 @@
       "executable": false
     },
     "src/easel/notify-dispatch.ts": {
-      "sha256": "53aca06291a54d4b3eb8e74b5e9cf664e4a5b4235b547dbe5ccdef9cb546d744",
+      "sha256": "376469dc644dd541c0f5a0e6769a98ec74e1dcd51bd2260351d9efe5285ed4ee",
       "executable": false
     },
     "src/easel/notify.ts": {
@@ -2967,7 +2967,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "245a72e266a659b4e078fb80ff610422d0aec3bada30e761193daad8803dc2fb",
+      "sha256": "d727460bec8bb94c44849e831c45e203396bc68755f98083830d14b93653ce0b",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -6915,7 +6915,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "b9cdfd9f549da2a17a1cb5c95946bee8f24b7602918e36961840a1a82044098b",
+      "sha256": "a0a4385e2aa9f9db7fa7a7024fc35c2f5bd944858f3e876e9a1163b2e98aed2d",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

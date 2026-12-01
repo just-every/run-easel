@@ -29,11 +29,6 @@ export async function canReadQuestion(c: Context, q: Data, email = c.x.actor.ema
  if (['owner', 'admin'].includes(person.role)) return await questionOwner(c, email, q)
  return email === q.owner && await questionOwner(c, email, q)
 }
-function currentQuestion(c: Context, b: Data) {
- const q = get(c.s, 'owner-question', b.id)
- requireThat(integer(b.revision, 'Question revision', 1, Number.MAX_SAFE_INTEGER) === q.revision, 'This question changed; reload it before answering', 409)
- return q
-}
 function keep(c: Context, q: Data, extra: Data, action: string, detail: Data = {}) {
  const next = { ...q, ...extra, revision: q.revision + 1, history: [...q.history, { action, by: c.x.actor.email, at: c.now, ...detail }] }
  put(c.s, 'owner-question', q.id, next)
@@ -69,7 +64,8 @@ export async function observeDealQuestions(c: Context, env: Bindings, forecast: 
   if (deal.closed || !deal.owner || !inputs) continue
   const [first] = inputs, { member: owner, sourceCloseDate: previousDate } = first.pipeline
   if (!owner || !previousDate || deal.closeDate === previousDate || inputs.some(r => r.pipeline.closed || r.pipeline.owner !== deal.owner || r.pipeline.member !== owner || r.pipeline.sourceCloseDate !== previousDate)) continue
-  const id = `crm-${sha256(canonicalJson([forecast.id, provider, connectionRevision ?? null, deal.id, deal.owner, owner, previousDate, deal.closeDate]))}`
+  const closeDateReview = first.pipeline.closeDateReview?.id ?? ''
+  const id = `crm-${sha256(canonicalJson([forecast.id, provider, connectionRevision, deal.id, deal.owner, owner, closeDateReview, previousDate, deal.closeDate]))}`
   const existing = find(c.s, 'owner-question', id)
   if (existing) {
    // A replay can finish an intent whose dispatch never started.
@@ -78,7 +74,7 @@ export async function observeDealQuestions(c: Context, env: Bindings, forecast: 
    continue
   }
   const expectedDate = deal.closeDate
-  const crmObservation = { provider, deal: deal.id, owner: deal.owner, previousDate, closeDate: expectedDate, sourceDigest, connectionRevision, observedAt: c.now }
+  const crmObservation = { provider, deal: deal.id, owner: deal.owner, previousDate, closeDate: expectedDate, closeDateReview, sourceDigest, connectionRevision, observedAt: c.now }
   const q = {
    id, revision: 1, scenario: forecast.id, scenarioRevision: forecast.revision, inputKind: 'revenue', field: 'startDate',
    originId: first.originId, inputName: deal.name, department: first.department, owner, expectedDate, crmObservation,
@@ -102,7 +98,9 @@ function proposalInputs(c: Context, q: Data, forecast: Data) {
   requireThat(officialForecast(forecast) && !blocked, blocked ?? 'Choose the official working company forecast', 409)
   requireThat(crmOwnershipCurrent(c, forecast, crm.provider, crm.connectionRevision), 'The CRM connection changed; review a current question', 409)
   const inputs = crmDealInputs(c, q.scenario, crm.provider, crm.deal)
-  requireThat(inputs.length && inputs.every(r => !r.pipeline.closed && r.pipeline.owner === crm.owner && r.pipeline.member === q.owner && r.pipeline.sourceCloseDate === crm.closeDate && !r.pipeline.ownerDate && !r.pipeline.dateRevision && (!forecast.actualsThrough || r.start > forecast.actualsThrough)), 'The reviewed CRM date, owner or forecast input changed; review a current question', 409)
+  requireThat(inputs.length && inputs.every(r => !r.pipeline.closed && r.pipeline.owner === crm.owner && r.pipeline.member === q.owner &&
+   r.pipeline.sourceCloseDate === crm.closeDate && r.pipeline.closeDateReview?.previous === crm.closeDateReview &&
+   !r.pipeline.ownerDate && !r.pipeline.dateRevision && (!forecast.actualsThrough || r.start > forecast.actualsThrough)), 'The reviewed CRM date, owner or forecast input changed; review a current question', 409)
   return inputs
  }
  const { input } = linkedInput(c, q)
@@ -166,8 +164,9 @@ export async function ownerQuestions(c: Context, op: string, b: Data): Promise<D
   recordQuestion(c, q)
   return get(c.s, 'owner-question', id)
  }
- const q = currentQuestion(c, b)
+ const q = get(c.s, 'owner-question', b.id)
  requireThat(await canReadQuestion(c, q), 'Question not found', 404)
+ requireThat(integer(b.revision, 'Question revision', 1, Number.MAX_SAFE_INTEGER) === q.revision, 'This question changed; reload it before answering', 409)
  if (op === 'owner-question-cancel') {
   finance(c); requireThat(q.status === 'open', 'Only an open question can be canceled', 409)
   const reason = text(b.reason, 'Cancellation reason', 1000)

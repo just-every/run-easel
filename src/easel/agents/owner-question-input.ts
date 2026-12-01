@@ -34,7 +34,7 @@ export function crmDealInputs(c: Context, scenario: string, provider: string, de
 export function crmOwnershipCurrent(c: Context, forecast: Data | undefined, provider: string, connectionRevision: string | undefined) {
  const connection = find(c.s, 'connection', pipelineId(provider))
  const reviewedSource = forecast?.pipelineSources?.[provider]
- return connection?.connected && reviewedSource && connection.revision === connectionRevision && reviewedSource.connectionRevision === connectionRevision
+ return !!connectionRevision && connection?.connected && reviewedSource?.connectionRevision === connectionRevision && connection.revision === connectionRevision
 }
 export async function questionOwner(c: Context, email: string, q: Data) {
  const person = await c.db.prepare("SELECT id,email,display_name,role,version FROM oa_operators WHERE email=? AND status='active'").bind(email).first<any>()
