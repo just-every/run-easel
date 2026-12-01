@@ -1,5 +1,6 @@
 import { runWebhooks } from '../src/easel/webhooks'
 import { runGaugeSchedule } from '../src/easel/gauge-schedule'
+import { runPantrySchedule } from '../src/easel/pantry-schedule'
 import { runMissions } from '../src/easel/agents/missions'
 import { runOwnerQuestionSchedule } from '../src/easel/agents/owner-question-schedule'
 import { runSheetSchedules } from '../src/easel/sheet-schedule'
@@ -37,4 +38,4 @@ function readBoundary(db: D1Database, barrier: Fetcher): D1Database {
 
 export default { async fetch(request: Request, env: any, ctx: ExecutionContext) {
  if (env.TEST_READ_FENCE && new URL(request.url).pathname === '/mcp') env = { ...env, DB: readBoundary(env.DB, env.TEST_READ_FENCE) }
- return await agentResponse(request, env) ?? await authResponse(request, env) ?? api.fetch(request, env, ctx) }, async scheduled(_controller: ScheduledController, env: any) { await runGaugeSchedule(env); await runCalendarSchedule(env); await runActionChases(env); await runOwnerQuestionSchedule(env); await runSavedReportSchedules(env); await runCashAlertSchedule(env); await runSheetSchedules(env); await runBiDrops(env); await runMissions(env); await runWebhooks(env) } }
+ return await agentResponse(request, env) ?? await authResponse(request, env) ?? api.fetch(request, env, ctx) }, async scheduled(_controller: ScheduledController, env: any) { await runGaugeSchedule(env); await runPantrySchedule(env); await runCalendarSchedule(env); await runActionChases(env); await runOwnerQuestionSchedule(env); await runSavedReportSchedules(env); await runCashAlertSchedule(env); await runSheetSchedules(env); await runBiDrops(env); await runMissions(env); await runWebhooks(env) } }

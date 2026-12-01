@@ -61,10 +61,25 @@ try {
   await action('/connections/pantry/connect',()=>connection().getByRole('button',{name:'Connect Pantry',exact:true}).click())
   await connection().getByText('••••el-1',{exact:true}).waitFor()
   assert.equal(await connection().locator('input[type=password]').count(),0)
+  await connection().getByLabel('Pantry refresh cadence',{exact:true}).selectOption('nightly')
+  await connection().getByLabel('Allow scheduled read-only Pantry ledger refreshes',{exact:true}).check()
+  const scheduled=await action('/connections/pantry/schedule',()=>connection().getByRole('button',{name:'Save Pantry schedule',exact:true}).click())
+  assert.equal(scheduled.refreshSchedule.cadence,'nightly')
+  await connection().getByText(/Nightly at 03:00 · America\/New_York/).waitFor()
+  if(width===390){provider.amount=15000;provider.revision='synthetic-easel-revision-2'}
+  const refreshed=await action('/connections/pantry/refresh',()=>connection().getByRole('button',{name:'Refresh Pantry ledger now',exact:true}).click())
+  assert.equal(refreshed.stale,false)
+  if(width===390){
+   const correction=connection().getByRole('table',{name:'Pantry correction for 2026-01',exact:true})
+   await correction.getByText('Services',{exact:true}).waitFor()
+   await connection().getByRole('heading',{name:'2026-01 · Awaiting review',exact:true}).waitFor()
+   await noOverflow(page,`Pantry correction ${width}`)
+   await action('/connections/pantry/restatement',()=>connection().getByRole('button',{name:'Approve Pantry correction',exact:true}).click())
+  }
   await noOverflow(page,`Pantry connection ${width}`)
   await connection().screenshot({path:join(evidence,`pantry-connection-${width}.png`)})
-  if(width===390){provider.amount=15000;provider.revision='synthetic-easel-revision-2'}
-  await page.goto(origin+'/app?tab=actuals')
+  if(width===390)await connection().getByRole('link',{name:'Review and accept the approved change in Actuals',exact:true}).click()
+  else await page.goto(origin+'/app?tab=actuals')
   await importer().getByLabel('Pantry from date',{exact:true}).fill('2026-01-01')
   await importer().getByLabel('Pantry through date',{exact:true}).fill('2026-01-31')
   const preview=await action('/import/pantry/preview',()=>importer().getByRole('button',{name:'Preview Pantry actuals',exact:true}).click())
@@ -95,7 +110,7 @@ try {
   await connection().screenshot({path:join(evidence,`pantry-disconnect-${width}.png`)})
   const iconOnly=await page.locator('button').evaluateAll(buttons=>buttons.filter(b=>!b.textContent.trim()&&!b.disabled).map(b=>b.getAttribute('aria-label')))
   assert.deepEqual(iconOnly,[],'Touched settings controls have visible text; no icon-only buttons need a tooltip')
-  console.log(`Pantry ${width}: native connect, reviewed acceptance, unchanged refresh, exact provider follow-link and truthful disconnect passed`)
+  console.log(`Pantry ${width}: native connect, schedule, ledger refresh, reviewed acceptance, exact provider follow-link and truthful disconnect passed`)
  }
  const email='pantry-viewer@example.test'
  await cmd('member',{email,name:'Board viewer',role:'viewer',departments:[]})
