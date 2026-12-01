@@ -89,7 +89,7 @@ export function Review({ state, refresh }: Shared) {
      <p className="trace">{r.draft}</p>
      {r.citations.length > 0 && <Table caption="Accepted rows" heads={['File', 'Line', 'Date', 'Description', 'Reference', 'Amount']}>{r.citations.map((c: D, i: number) => <tr key={i}><td>{c.file}</td><td className="num">{c.line}</td><td><span className="date-token">{displayDate(c.date)}</span></td><td>{c.description}</td><td>{c.providerUrl ? <a href={c.providerUrl} target="_blank" rel="noreferrer">{c.reference}</a> : c.reference}</td><td className="num">{money(c.amount, currency)}</td></tr>)}</Table>}
      {r.explanation && <p><strong>Explanation ({r.explanation.status}{r.explanation.confirmedBy && <> by <Person state={reviewState} email={r.explanation.confirmedBy} /></>}):</strong> {r.explanation.text}</p>}
-     {(me.role === 'finance' || me.role === 'contributor' && me.departments.includes(r.department) && r.explanation?.status !== 'confirmed') && <>
+     {r.canWriteExplanation && (me.role === 'finance' || r.explanation?.status !== 'confirmed') && <>
       <Form key={r.explanationRevision} submit="Save explanation" onSubmit={async x => {
        await command('explanation', { ...target, text: x.text, citationIds: x.attachCitations ? citationIds : undefined })
        await refresh()

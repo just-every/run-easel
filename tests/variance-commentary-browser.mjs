@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { fresh, freePort, start } from './browser-runtime.mjs'
 import { api, noOverflow, session } from './browser-journey.mjs'
 
@@ -88,7 +87,7 @@ try {
   assert.ok(!(await readFile(file, 'utf8')).includes(narrative))
   const rendered = await context.newPage()
   await rendered.setViewportSize({ width, height: 1000 })
-  await rendered.goto(pathToFileURL(file).href)
+  await rendered.setContent(await readFile(file, 'utf8'))
   assert.equal(await rendered.getByText(narrative, { exact: true }).count(), 0)
   await rendered.getByRole('cell', { name: 'No explanation recorded', exact: true }).scrollIntoViewIfNeeded()
   await shoot(`published-draft-excluded-${width}`, rendered); await rendered.close()
@@ -105,7 +104,7 @@ try {
   const secondFile = await download(second.id, `confirmed-included-${width}`)
   assert.ok((await readFile(secondFile, 'utf8')).includes(narrative))
   assert.ok(!(await readFile(file, 'utf8')).includes(narrative), 'Earlier immutable pack remains draft-free')
-  const visible = await context.newPage(); await visible.setViewportSize({ width, height: 1000 }); await visible.goto(pathToFileURL(secondFile).href)
+  const visible = await context.newPage(); await visible.setViewportSize({ width, height: 1000 }); await visible.setContent(await readFile(secondFile, 'utf8'))
   await visible.getByText(new RegExp(narrative)).waitFor()
   await visible.getByText(new RegExp(narrative)).scrollIntoViewIfNeeded()
   await shoot(`published-confirmed-${width}`, visible); await visible.close()

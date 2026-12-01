@@ -14,6 +14,7 @@ import type { Context } from '../context'
 import { headcountView } from '../headcount'
 import { model } from '../model'
 import { addMonths, monthLabel } from '../months'
+import { explanationId } from '../review'
 import { sha256 } from '../store'
 import { all, find, get, requireThat, type Data } from '../types'
 import { dealHistory } from './deal-outcomes'
@@ -30,7 +31,8 @@ export async function forecastLearning(c: Context, scenario: unknown) {
  requireThat(forecast.kind === 'forecast' && forecast.status === 'working' && forecast.actualsThrough, 'Learning reads a working forecast with at least one closed month', 409)
  const m = model(c.s, forecast.id), payOK = c.x.payDetail === true
  const current = await workingCalculation(c, forecast.id)
- const actuals = await actualCells(c.db,c.s,undefined,ledgerEntity(c.s,forecast.id))
+ const entity = ledgerEntity(c.s, forecast.id)
+ const actuals = await actualCells(c.db,c.s,undefined,entity)
  const kept = await keptForecasts(c, forecast)
  const lineById = new Map(m.lines.map(l => [l.id, l])), deptName = new Map(m.departments.map(d => [d.id, d.name]))
  const firstOpen = addMonths(forecast.actualsThrough, 1)
@@ -109,7 +111,7 @@ export async function forecastLearning(c: Context, scenario: unknown) {
     const cells = k.body.calculation.cells.filter((x: Data) => x.line === g.line && x.department === g.department && k.window.includes(x.month))
     const sources = new Map<string, number>()
     for (const x of cells) for (const s of x.sources) sources.set(`${s.kind}|${s.label}`, (sources.get(`${s.kind}|${s.label}`) ?? 0) + s.amount)
-    const explanations = k.window.flatMap(month => { const ex = find(c.s, 'explanation', `${month}|${g.line}|${g.department}`); return ex?.status === 'confirmed' ? [{ month, text: ex.text, confirmedBy: ex.confirmedBy }] : [] })
+    const explanations = k.window.flatMap(month => { const ex = find(c.s, 'explanation', explanationId(forecast, entity, month, `${g.line}|${g.department}`)); return ex?.status === 'confirmed' ? [{ month, text: ex.text, confirmedBy: ex.confirmedBy }] : [] })
     rows.push({ keptMonth: k.month, line: g.line, lineName: lineById.get(g.line)?.name ?? g.line, department: g.department, departmentName: deptName.get(g.department) ?? 'No department', gross, timing, driver, permanent, net: pos - neg,
      months: k.window.filter(month => g.byMonth.has(month)).map(month => ({ month, forecast: cells.find((x: Data) => x.month === month)?.amount ?? 0, actual: current.cells.find(x => x.line === g.line && x.department === g.department && x.month === month)?.amount ?? 0, error: g.byMonth.get(month)! })),
      drivers: [...sources].filter(([, amount]) => amount !== 0).map(([id, amount]) => ({ kind: id.split('|')[0], label: id.slice(id.indexOf('|') + 1), amount })), explanations })

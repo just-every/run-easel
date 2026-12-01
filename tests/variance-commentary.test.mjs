@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 import { readWorkbook } from './spreadsheet-proof.mjs'
+import { restoreModelRecords } from './restore-flow.mjs'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import { easelPolicy } from '../scripts/installer/easel-policy.mjs'
 
@@ -174,6 +175,7 @@ test('AGENT-007 keeps draft commentary in its forecast and pay evidence out of p
  assert.match(quarter.explanation.text, /budget \$800\.00/)
  assert.ok(!quarter.explanation.text.includes(payNote))
  assert.deepEqual(quarter.evidence, ['staffing.csv line 2', 'staffing.csv line 4'])
+ await restoreModelRecords(h, ['explanation'])
 })
 
 test('AGENT-007 opt-in model drafts reserve budget before one fixed-endpoint call and require human confirmation', async t => {
