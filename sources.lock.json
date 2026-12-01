@@ -2159,11 +2159,11 @@
       "executable": false
     },
     "src/easel/billing-import.ts": {
-      "sha256": "1056307219c2ba7053169bbfb1a7a119c907a79cafb853e2f364a46535920cd2",
+      "sha256": "42d9ba010bf3a9b7e8f5ea52c2d8ffe4dd8c6b520cca6e948860e6851bffb9ac",
       "executable": false
     },
     "src/easel/billing-metrics.ts": {
-      "sha256": "e18669da00b402f19aa144ec0b9862d19eb06496287306e3c5cf0038dc86fc4e",
+      "sha256": "5661a2cc6937076065344e1ff73f1494a3223d4e9bb2236ca010940f72f7b517",
       "executable": false
     },
     "src/easel/billing-provider.ts": {
@@ -6295,7 +6295,7 @@
       "executable": false
     },
     "tests/billing.test.mjs": {
-      "sha256": "23ef4e5a6ec5879cb579c0d7cfc20fe289217aff39637d27f26de15a8180d2ea",
+      "sha256": "a7aec3298ce518b54c3609bfc5c79b0d4dcabf3c3980e8714b330dc925325d94",
       "executable": false
     },
     "tests/board-pack-browser.mjs": {

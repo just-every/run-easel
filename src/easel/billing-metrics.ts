@@ -14,6 +14,8 @@ export type BillingBridgeRow = {
  reactivationMrrCents: number
  endingMrrCents: number
  arrCents: number
+ openingCustomers: number
+ churnedCustomers: number
  activeCustomers: number
  grossRevenueRetentionBps: number | null
  netRevenueRetentionBps: number | null
@@ -78,7 +80,11 @@ export function calculateBilling(observations: BillingObservation[], months: str
    const key = JSON.stringify([currency, value])
    const current = customers.get(key) ?? new Map<string, number>()
    let openingMrrCents = 0, newMrrCents = 0, expansionMrrCents = 0, contractionMrrCents = 0, churnMrrCents = 0, reactivationMrrCents = 0, endingMrrCents = 0, activeCustomers = 0
-   for (const previous of prior.values()) openingMrrCents = add(openingMrrCents, previous)
+   let openingCustomers = 0, churnedCustomers = 0
+   for (const previous of prior.values()) if (previous > 0) {
+    openingMrrCents = add(openingMrrCents, previous)
+    openingCustomers++
+   }
    for (const customer of new Set([...prior.keys(), ...current.keys()])) {
     const before = prior.get(customer) ?? 0, after = current.get(customer) ?? 0
     if (after > 0) {
@@ -89,7 +95,10 @@ export function calculateBilling(observations: BillingObservation[], months: str
     if (before === 0 && after > 0) {
      if (everActive.has(customer)) reactivationMrrCents = add(reactivationMrrCents, after)
      else newMrrCents = add(newMrrCents, after)
-    } else if (before > 0 && after === 0) churnMrrCents = add(churnMrrCents, before)
+    } else if (before > 0 && after === 0) {
+     churnMrrCents = add(churnMrrCents, before)
+     churnedCustomers++
+    }
     else if (before > 0 && after > before) expansionMrrCents = add(expansionMrrCents, after - before)
     else if (before > after && after > 0) contractionMrrCents = add(contractionMrrCents, before - after)
     if (after > 0) everActive.add(customer)
@@ -97,7 +106,7 @@ export function calculateBilling(observations: BillingObservation[], months: str
    requireThat(endingMrrCents === add(add(add(openingMrrCents, newMrrCents), expansionMrrCents), reactivationMrrCents) - contractionMrrCents - churnMrrCents, 'Billing MRR bridge does not reconcile')
    if (selected.includes(value)) {
     const source = totals.get(key) ?? { revenueCents: 0, deferredCents: 0, refundsCents: 0, taxCents: 0 }
-    bridge.push({ month: value, currency, openingMrrCents, newMrrCents, expansionMrrCents, contractionMrrCents, churnMrrCents, reactivationMrrCents, endingMrrCents, arrCents: add(0, endingMrrCents * 12), activeCustomers, grossRevenueRetentionBps: openingMrrCents ? mulDiv(openingMrrCents - contractionMrrCents - churnMrrCents, 10000, openingMrrCents) : null, netRevenueRetentionBps: openingMrrCents ? mulDiv(openingMrrCents + expansionMrrCents - contractionMrrCents - churnMrrCents, 10000, openingMrrCents) : null, ...source })
+    bridge.push({ month: value, currency, openingMrrCents, newMrrCents, expansionMrrCents, contractionMrrCents, churnMrrCents, reactivationMrrCents, endingMrrCents, arrCents: add(0, endingMrrCents * 12), openingCustomers, churnedCustomers, activeCustomers, grossRevenueRetentionBps: openingMrrCents ? mulDiv(openingMrrCents - contractionMrrCents - churnMrrCents, 10000, openingMrrCents) : null, netRevenueRetentionBps: openingMrrCents ? mulDiv(openingMrrCents + expansionMrrCents - contractionMrrCents - churnMrrCents, 10000, openingMrrCents) : null, ...source })
     for (const cohortMonth of [...new Set(firstActive.values())].sort()) {
      const members = [...firstActive].filter(([, first]) => first === cohortMonth).map(([id]) => id)
      cohorts.push({ cohortMonth, month: value, currency, customers: members.length, activeCustomers: members.filter(id => (current.get(id) ?? 0) > 0).length, mrrCents: members.reduce((sum, id) => add(sum, current.get(id) ?? 0), 0) })

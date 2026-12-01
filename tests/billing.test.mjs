@@ -17,6 +17,7 @@ test('Subscription billing review reconciles exact movements and cohorts, drives
  const preview=await post(['billing','preview'].join('/'),f.input)
  assert.deepEqual(await h.get(`/api/easel/scenario/${f.scenario}`),before)
  assert.deepEqual(preview.bridge.map(r=>[r.endingMrrCents,r.arrCents,r.activeCustomers]),[[35000,420000,3],[25000,300000,2],[17000,204000,2]])
+ assert.deepEqual(preview.bridge.map(r=>[r.openingCustomers,r.churnedCustomers]),[[0,0],[3,1],[2,1]])
  assert.deepEqual(preview.bridge.map(r=>[r.newMrrCents,r.expansionMrrCents,r.contractionMrrCents,r.churnMrrCents,r.reactivationMrrCents]),[[35000,0,0,0,0],[0,5000,10000,5000,0],[0,2000,0,15000,5000]])
  assert.deepEqual(preview.bridge.map(r=>[r.grossRevenueRetentionBps,r.netRevenueRetentionBps]),[[null,null],[5714,7143],[4000,4800]])
  assert.deepEqual(preview.cohorts.map(r=>[r.cohortMonth,r.month,r.customers,r.activeCustomers,r.mrrCents]),[['2026-01','2026-01',3,3,35000],['2026-01','2026-02',3,2,25000],['2026-01','2026-03',3,2,17000]])
@@ -24,6 +25,7 @@ test('Subscription billing review reconciles exact movements and cohorts, drives
  provider.change=true;await post(['billing','accept'].join('/'),{...f.input,digest:preview.digest},h.owner,409);provider.change=false
  await post(['billing','accept'].join('/'),{...f.input,digest:preview.digest})
  const accepted=await h.get(`/api/easel/scenario/${f.scenario}`)
+ assert.deepEqual(Object.values(accepted.inputs.revenue[0].billingActuals).map(r=>[r.openingCustomers,r.churnedCustomers]),[[0,0],[3,1],[2,1]])
  assert.deepEqual(accepted.calculation.cells.filter(c=>c.line===f.line.id).slice(0,3).map(c=>c.amount),[35000,25000,17000])
  const dashboard=await h.command('dashboard-save',{name:'Subscription ARR',scenario:f.scenario,audience:'board',widgets:[{metric:'arr',display:'table'}]})
  const view=await h.get(`/api/easel/dashboards/${dashboard.id}`,board)
