@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b5317fe4e25037667d2482043efe24f164d99f5567b34cdadedf7fec2013d943",
+      "sha256": "8ec6962eb3a6d9ce01016e50448e360696c54a575ae5c91d43e7d4ac79eea59b",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "9df14fe4c62a579848a1ab8b0b3ec16193fcba3637f1b4a48e7ed8d431091185",
+      "sha256": "8ca796d5a9ff4f762f9f3b5b3657f7aa59744d0843242d421a6c29049e9880dd",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cf49ff1dd95496e38a1045782a5ce3c43944720b14f8b00b66189d3471f9507e",
+      "sha256": "487aed34bd7712b8bc40282f5b08983e6f18c615a5f4c5554b7d6d9dfaa3330f",
       "executable": false
     },
     "DEMO.md": {
@@ -2927,7 +2927,7 @@
       "executable": false
     },
     "src/easel/payroll-file.ts": {
-      "sha256": "93ff17f547822e65d17b4ac2c303c0ceead81ace53cb21ed41b2300eb342ded7",
+      "sha256": "c623c05aa849febb7c6473592c5ebd8515fcf12f937123b140fd86f71d93863f",
       "executable": false
     },
     "src/easel/payroll-import.ts": {
@@ -3215,7 +3215,7 @@
       "executable": false
     },
     "src/easel/weekly-cash.ts": {
-      "sha256": "f1891addb2d2454a5e45a67daa2f514d17c5887c7c5034abad1f4ee0ff36d5f2",
+      "sha256": "e87928e66c4529a02b1b085b74fac0484d19f7666c8c1144331694f404eb3636",
       "executable": false
     },
     "src/easel/workbook-calculation.ts": {
@@ -3259,7 +3259,7 @@
       "executable": false
     },
     "src/easel/working-capital.ts": {
-      "sha256": "1a5ed34985e5c53b56aa2b238c705e8a0a1f0ce5659c00a586a4d21ec57372c1",
+      "sha256": "5869f0d5ced087116ef62b615d5a535704228ee0faf29bf9c687b188abee71ea",
       "executable": false
     },
     "src/easel/xero-connection.ts": {
@@ -6155,7 +6155,7 @@
       "executable": false
     },
     "src/ui/weekly-cash.tsx": {
-      "sha256": "87d3e399e5f21d33d62d2d88c73506cae77c27a4b9349c38b50bea91f0e5d2a3",
+      "sha256": "a0fc278c1f60cf2000d0c55edd80c59b0ae490fb732c2b3ae64841b5f42220e9",
       "executable": false
     },
     "src/ui/workbook-drivers.tsx": {
@@ -7103,7 +7103,7 @@
       "executable": false
     },
     "tests/weekly-cash.test.mjs": {
-      "sha256": "78b9094d844644ea1ef2182317ecf1a2dde6b2d2bf6517ce21303f31e67d7242",
+      "sha256": "b8a7988e0db710a420c71435dbed08a0e13eea3ae7acb49a855d8949ba87a592",
       "executable": false
     },
     "tests/workbook-undo.test.mjs": {

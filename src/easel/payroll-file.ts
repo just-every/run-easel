@@ -91,7 +91,9 @@ export async function readPayrollSchedule(csv: unknown) {
  requireThat(typeof csv === 'string', 'Choose a payroll schedule CSV')
  const source = await sourceFile({ csv }, 'payroll-schedule', {})
  const columns = ['Planned Pay Date', 'Run Date', 'Amount', 'Currency']
- requireThat(source.headers.length === columns.length && columns.every(column => source.headers.includes(column)), 'Use the columns Planned Pay Date, Run Date, Amount, Currency')
+ const unexpected = source.headers.find(header => !columns.includes(header))
+ requireThat(unexpected === undefined, `Unexpected column ${unexpected?.slice(0, 80)}. Use Planned Pay Date, Run Date, Amount, Currency`)
+ requireThat(columns.every(column => source.headers.includes(column)), 'Use the columns Planned Pay Date, Run Date, Amount, Currency')
  const [planned, run, amount, currency] = columns.map(column => source.headers.indexOf(column))
  const seen = new Set<string>()
  const rows = source.rows.map(({ line, cells }) => {
@@ -101,7 +103,9 @@ export async function readPayrollSchedule(csv: unknown) {
    const runDate = dateValue(cells[run], 'YYYY-MM-DD', 'Run date')
    const runKey = `${plannedDate}/${runDate}`
    requireThat(!seen.has(runKey), 'List each planned pay date and run date pair only once')
-   const payments = moneyValue(cells[amount], 'Run amount').cents!
+   const value = cells[amount]
+   requireThat(typeof value === 'string' && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value.trim()), 'Run amount must use a decimal point for cents and commas only for thousands')
+   const payments = cents(value, 'Run amount')
    requireThat(payments > 0, 'Run amount must be positive')
    const code = cells[currency]
    requireThat(typeof code === 'string' && /^[A-Z]{3}$/.test(code), 'Use a three-letter uppercase currency code')

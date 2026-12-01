@@ -14,11 +14,12 @@ async function payrollResponse(scenario: string, body: D) {
  return response
 }
 
-function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario: string; revision: string; basis: string; start: string }) {
+function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario: string; revision: number; basis: string; start: string }) {
  const [file, setFile] = useState<File | null>(null), [review, setReview] = useState<{ view: D; csv: string } | null>(null)
  const selected = useRef<File | null>(null)
  const [exportError, setExportError] = useState('')
  const date = useDate()
+ useEffect(() => () => { selected.current = null }, [])
  return <div aria-label="Payroll schedule review">
   <Form submit="Review payroll schedule" onSubmit={async () => {
    setReview(null); setExportError('')
@@ -32,7 +33,7 @@ function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario:
    }
   }}>
    <FilePicker label="Payroll schedule CSV" button="Choose payroll schedule CSV" accept=".csv,text/csv" filename={file?.name} onFile={async next => { selected.current = next; setFile(next); setReview(null); setExportError('') }} />
-   <p>Use the CSV headers <code>Planned Pay Date,Run Date,Amount,Currency</code> and YYYY-MM-DD dates. For a split payroll, repeat the planned pay date with one total per run date. The preview lasts while you review this file.</p>
+   <p>Use the CSV headers <code>Planned Pay Date,Run Date,Amount,Currency</code>, YYYY-MM-DD dates, and a decimal point for cents. Each planned pay date replaces its full payroll estimate. For a split payroll, repeat the planned pay date with one total per run date. The preview lasts while you review this file.</p>
   </Form>
   {exportError && <p role="alert" className="error">{exportError}</p>}
   {review && <>

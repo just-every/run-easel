@@ -6,6 +6,7 @@ import { workingCalculation } from './calculation'
 import type { Context } from './context'
 import type { ReadEstimatedPayroll } from './daily-cash'
 import type { Calculation } from './engine'
+import { boundEntity } from './entity-scope'
 import { datePeriod, periodForKey, type CalendarWorkspace } from './fiscal-calendar'
 import { requireEditable, workspace } from './model'
 import { scopedReader } from './group-projections'
@@ -53,6 +54,7 @@ export async function weeklyPayrollCash(c: Context, id: string, input: Data) {
 
 async function cashWindow(c: Context, v: { scenario: Data; workspace: CalendarWorkspace; calculation: Calculation }, requested: string | undefined, requestedBasis: 'plan' | 'bank', overlay?: CashOverlay, payroll?: PayrollSource) {
  const calc = v.calculation
+ if (requestedBasis === 'bank') requireThat(!boundEntity(c.s, v.scenario), 'The Plaid bank balance is not assigned to this entity. Use planned opening cash', 409)
  const bank = requestedBasis === 'bank' ? await plaidCashSource(c) : null
  if (bank) {
   requireThat(v.scenario.status === 'working', 'Bank cash is a current observation; captured versions retain their planned cash', 409)

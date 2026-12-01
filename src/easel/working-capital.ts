@@ -75,12 +75,12 @@ export function curveContracts(contracts: ContractCalculation, inputs: Data[], m
 export type WorkingCapitalMonth = { month: string; prepaid: number; accruedLiabilities: number; prepaidExpense: number; accruedExpense: number; prepaidPayments: number; accruedPayments: number; trace: string }
 export type WorkingCapitalRow = WorkingCapitalMonth & { originId: string; name: string; line: string; department: string; kind: string }
 export type WorkingCapitalCalculation = { opening: { prepaid: number; accruedLiabilities: number }; months: WorkingCapitalMonth[]; rows: WorkingCapitalRow[]; issues: { month: string; line: string; department: string; reason: string }[] }
-type Posting = { input: Data; date?: string; month: string; expense: number; payment: number; prepaid: boolean; detail: string; estimatedPayroll?: boolean }
+type Posting = { input: Data; date?: string; month: string; expense: number; payment: number; prepaid: boolean; detail: string }
 export function workingCapital(model: Model, months: string[], allocations: Data[] = []) {
  const postings: Posting[] = [], cash: TaggedCash[] = [], before = addMonths(months[0], -1)
  const money = (n: number) => formatMoney(n, model.workspace.currency)
  const retail = model.workspace.calendar && model.workspace.calendar !== 'calendar-month'
- const post = (input: Data, month: string, expense: number, payment: number, prepaid: boolean, detail: string, date?: string, estimatedPayroll?: boolean) => postings.push({ input, month, expense, payment, prepaid, detail, date, estimatedPayroll })
+ const post = (input: Data, month: string, expense: number, payment: number, prepaid: boolean, detail: string, date?: string) => postings.push({ input, month, expense, payment, prepaid, detail, date })
  for (const input of model.inputs.expense.filter(e => ['prepaid', 'bonus'].includes(e.kind))) {
   if (input.kind === 'prepaid') {
    post(input, input.paymentMonth, 0, input.amountCents, true, `Prepayment ${money(input.amountCents)} paid in ${input.paymentMonth}; service starts ${input.start}, ${input.amortizationMonths} ${retail ? 'accounting-period' : 'monthly'} installments.`)
@@ -100,7 +100,7 @@ export function workingCapital(model: Model, months: string[], allocations: Data
   const dates = days.map(day => payDate(month, day, input.payMonthOffset, model.workspace))
   const parts = apportion(expense, days.map(() => 1))
   post(input, month, expense, 0, false, `Payroll earned ${month}; pay dates ${dates.join(', ')} (${retail ? '1-based days within the target accounting period, clamped to period end' : 'days clamped to calendar month end'}).${days.length === 2 ? ' Two equal installments; the first receives any cent remainder.' : ''}`)
-  dates.forEach((date, i) => post(input, datePeriod(model.workspace, date), 0, parts[i], false, `Payroll earned ${month} settles ${money(parts[i])} on ${date}${days.length === 2 ? ` (installment ${i + 1} of 2)` : ''}.`, date, true))
+  dates.forEach((date, i) => post(input, datePeriod(model.workspace, date), 0, parts[i], false, `Payroll earned ${month} settles ${money(parts[i])} on ${date}${days.length === 2 ? ` (installment ${i + 1} of 2)` : ''}.`, date))
  }
  const commissions = commissionEstimates(model.inputs.revenue, model.inputs.position, model.workspace.currency)
  // Prior earned salaries seed explicitly estimated opening accruals, rather
@@ -140,7 +140,8 @@ export function workingCapital(model: Model, months: string[], allocations: Data
  const finish = (): WorkingCapitalCalculation => {
   prepare()
   cash.length = 0
-  for (const p of postings.filter(p => p.payment && p.month >= months[0])) cash.push({ month: p.month, date: p.date, amount: p.payment, collection: false, label: p.input.name ?? p.input.title, line: p.input.line, department: p.input.department, source: p.input.originId, estimatedPayroll: p.estimatedPayroll })
+  // Working capital settles prepayments, salaried payroll and quarterly bonuses.
+  for (const p of postings.filter(p => p.payment && p.month >= months[0])) cash.push({ month: p.month, date: p.date, amount: p.payment, collection: false, label: p.input.name ?? p.input.title, line: p.input.line, department: p.input.department, source: p.input.originId, estimatedPayroll: !p.prepaid })
   const inputs = [...new Map(postings.map(p => [p.input.originId, p.input])).values()]
   const balance = (input: Data, through: string) => postings.filter(p => p.input.originId === input.originId && p.month <= through).reduce((n, p) => n + (p.prepaid ? p.payment - p.expense : p.expense - p.payment), 0) + (through >= (openingDeltas.get(input.originId)?.month ?? '9999') ? openingDeltas.get(input.originId)!.delta : 0)
   const opening = { prepaid: 0, accruedLiabilities: 0 }
