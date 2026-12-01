@@ -71,7 +71,11 @@ deployment uses privately supplied `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` and the declared owner/session/setup secrets. A Business
 without a mail provider can use `MAIL_PROVIDER=none rer deploy`. Easel refuses
 outbound email in this mode, and the owner opens a one-time sign-in link from
-`rer signin` using the same checkout and Cloudflare access. Email sign-in,
+`rer signin` using the same checkout and Cloudflare access. Deployed with rer
+0.2.156 or later from a computer connected to a Business, with no mail settings
+of its own, `rer deploy` binds the Business relay (`MAIL_PROVIDER=rer`, its
+`MAIL_FROM` over the shipped default, `MAIL_RELAY_URL` and the private
+`MAIL_API_KEY`); the relay mails the verified Business owner only. Email sign-in,
 invitations and reports sent by email require a configured provider and verified
 sender. Follow the owner-account deploy-kit
 instructions in `node_modules/@runeditrun/rer/modules/deploy-kit/README.md`; account scope,

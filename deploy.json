@@ -19,7 +19,7 @@
     "MAIL_FROM": "Easel <noreply@run-easel.com>",
     "MAIL_PROVIDER": "resend"
   },
-  "publicSettings": ["MAIL_PROVIDER"],
+  "publicSettings": ["MAIL_PROVIDER", "MAIL_RELAY_URL"],
   "secrets": [
     {
       "binding": "OWNER_EMAIL",
@@ -36,6 +36,11 @@
     {
       "binding": "MAIL_PROVIDER",
       "environment": "MAIL_PROVIDER",
+      "optional": true
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
       "optional": true
     },
     {
