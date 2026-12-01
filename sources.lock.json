@@ -6739,7 +6739,7 @@
       "executable": false
     },
     "tests/mcp-client-browser.mjs": {
-      "sha256": "080ba79d2cc8d6f8daa8ec2f0a32778202940a591389e9fd59c745f645f709c7",
+      "sha256": "4fb8471fd587399d9d506793d95ec8fe4ba5b63bc30c04df554dbff92c8e699c",
       "executable": false
     },
     "tests/mcp-client-journey.mjs": {
