@@ -75,6 +75,11 @@ test('PEOPLE-007 CSV roster and XLSX payroll register keep provider mappings, re
  assert.equal(view.reconciliation[0].employerTaxesCents,191250)
  assert.equal(view.reconciliation[0].benefitsCents,240000)
  assert.equal(view.reconciliation[0].feesCents,15000)
+ // A change in ledger classification does not erase accepted payroll evidence.
+ await h.command('line',{id:payroll.id,name:payroll.name,type:payroll.type,payroll:false})
+ const unclassified=(await h.get(`/api/easel/headcount/${scenario}`,board)).payrollReconciliation[0]
+ assert.deepEqual([unclassified.totalCents,unclassified.ledgerCents,unclassified.differenceCents,unclassified.status],[2946250,null,null,'unclassified-line'])
+ await h.command('line',{id:payroll.id,name:payroll.name,type:payroll.type,payroll:true})
  const safe=result=>{const body=JSON.stringify(result);assert.doesNotMatch(body,/Private Alice|Private Bob|Private Carol|12000000|10800000/);assert.deepEqual(result.roster,[]);assert.deepEqual(result.runs,[]);assert.equal(result.reconciliation[0].totalCents,2946250);assert.doesNotMatch(JSON.stringify(result.reconciliation),/grossWagesCents|employerTaxesCents|benefitsCents|feesCents|"runs"/);assert.equal(result.departments.find(d=>d.department===engineering.id).headcount,3)}
  for(const cookie of[board,analyst,salesHead])safe(await query(cookie))
  assert.equal((await query(head)).roster.length,3)

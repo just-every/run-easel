@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "380c2fcbd9dc1d332e234a8051cbbea6bded7d97efb620b997aa86e164bf2290",
+      "sha256": "55d84c27c3d2669d926e8611cc654142b16cff71b3f95478a069a7868bdc7019",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "8e6733781071dad47b7081fa046e7d52e0589431fb118cb7d691a484901c99da",
+      "sha256": "77ac82b3c7e0beec5230cef59b733e63a6d941facd65e7432915efdac6878db6",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "53d395d2aa7d03ec9f31cd6693773df41faae2a3a4b03f9fce22e6b489cfb177",
+      "sha256": "56d7325feaa024b8053fd63f548df60ce0b185712a9ec82206a4a1867bce6b54",
       "executable": false
     },
     "DEMO.md": {
@@ -2423,7 +2423,7 @@
       "executable": false
     },
     "src/easel/entity.ts": {
-      "sha256": "3faaa51828187e1ffbe1abdd6e157f8dba990750ad20d07fa7ed208851afeb0f",
+      "sha256": "6b9d842ebab635d0a75141b97ea30bd14b01b81b584693c442abededbd6580c0",
       "executable": false
     },
     "src/easel/erasure-archive/journals.mjs": {
@@ -2939,7 +2939,7 @@
       "executable": false
     },
     "src/easel/payroll-reconciliation.ts": {
-      "sha256": "ef8c36ba647bcf2022b8c2cebc813690ab3400c2a5269cdedf962e84b0584b27",
+      "sha256": "df587f5a7167cdffd7baf9fa6d9e7b6e0120acfe2176afbc734cd33bf31b3e73",
       "executable": false
     },
     "src/easel/payroll-taxes.ts": {
@@ -5895,7 +5895,7 @@
       "executable": false
     },
     "src/ui/headcount.tsx": {
-      "sha256": "371aa3b840d0a9bd9a371276df8d76e2705f251f2c483834452c1751c2e65c25",
+      "sha256": "2b61f6b6db2d962f429ce6f3031b0968390dccb2f8a0390ae8cf3b22b9306c86",
       "executable": false
     },
     "src/ui/history.tsx": {
@@ -6475,7 +6475,7 @@
       "executable": false
     },
     "tests/entities.test.mjs": {
-      "sha256": "3be55a215295fe033368508464dbd1be898091b37eb7d3ed53cb812c96de739b",
+      "sha256": "6b3080f9f45f9a22713ce812447b7d39d99d1cb59d072fed036840bebbc44877",
       "executable": false
     },
     "tests/erasure-browser.mjs": {
@@ -6895,7 +6895,7 @@
       "executable": false
     },
     "tests/payroll-files.test.mjs": {
-      "sha256": "765e012ab2f71913cd1682862ce3e79ad0e36263e099642b09ee22c604c2a82c",
+      "sha256": "9e32e87bf8be251cdf8dc67183fab8211c901b79d61bc84de1270da7c911f962",
       "executable": false
     },
     "tests/payroll-reconciliation-browser.mjs": {

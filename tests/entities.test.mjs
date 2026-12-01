@@ -111,3 +111,38 @@ test('ENTITY-001 local entity plans translate independently and eliminate review
  assert.ok(rebound.inputs.revenue.every(input => input.dimensions[british.dimension] === british.member))
  assert.equal((await h.get(`/api/easel/scenario/${parent.id}`)).workspace.currency, 'CAD')
 })
+
+test('PEOPLE-001 accepted payroll stays in its scenario and company when plans are bound to entities', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Payroll boundaries', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Operations' })
+ const line = await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ const root = (await h.get('/api/easel/state')).scenarios[0]
+ const plan = await h.command('branch', { from: root.id, name: 'Payroll plan' })
+ const other = await h.command('branch', { from: root.id, name: 'Other company plan' })
+ const register = { kind: 'register', provider: 'Synthetic payroll', scenario: plan.id, line: line.id, filename: 'register.csv',
+  csv: 'Employee ID,Department,Pay Date,Gross Wages,Employer Taxes,Benefits,Fees\nA,Operations,2026-01-31,100.01,0,0,0\n' }
+ const preview = await h.kit('payroll', 'preview', register)
+ const { import: accepted } = await h.kit('payroll', 'commit', { ...register, fingerprint: preview.fingerprint })
+ await h.command('account-map', { account: '5000', target: line.id })
+ await h.command('department-map', { source: 'Operations', department: department.id })
+ const ledger = { filename: 'ledger.csv', dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive',
+  columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' },
+  csv: 'Date,Account,Department,Amount\n2026-01-31,5000,Operations,100.01\n' }
+ await h.kit('actuals', 'commit', { ...ledger, fingerprint: (await h.kit('actuals', 'preview', ledger)).fingerprint })
+ const entity = { name: 'Separate company', currency: 'CAD' }
+ await h.command('entity-save', { ...entity, scenario: other.id })
+ const viewer = await h.person('payroll-viewer@example.test', 'viewer')
+ const view = scenario => h.get(`/api/easel/headcount/${scenario.id}`, viewer)
+ assert.deepEqual((await view(other)).payrollReconciliation, [], 'Legacy ledger postings never appear in an entity plan')
+ assert.equal((await view(plan)).payrollReconciliation[0].status, 'reconciled')
+ for (const scenario of [plan.id, root.id]) {
+  const refusal = await h.command('entity-save', { ...entity, name: 'New company', scenario }, h.owner, 409)
+  assert.match(refusal.error, /undo.*payroll imports/i)
+ }
+ assert.equal((await view(plan)).payrollReconciliation[0].status, 'reconciled')
+ await h.kit('payroll', 'undo', { id: accepted.id })
+ await h.command('entity-save', { ...entity, name: 'New company', scenario: root.id })
+ assert.equal((await view(plan)).currency, 'CAD')
+ assert.deepEqual((await view(plan)).payrollReconciliation, [])
+})

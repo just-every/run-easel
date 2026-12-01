@@ -33,6 +33,7 @@ export function Headcount({scenario,state,department}: {scenario:string;state:D;
 const payrollStatus: Record<PayrollComparison['status'], string> = {
  reconciled: 'Match', difference: 'Mismatch', 'missing-ledger': 'Missing ledger posting',
  'missing-payroll': 'Missing payroll record', 'blocked-ledger': 'Ledger incomplete',
+ 'unclassified-line': 'Line no longer classified as payroll',
 }
 
 function PayrollReconciliation({rows, department, currency}: {rows: PayrollComparison[]; department: string; currency: string}) {

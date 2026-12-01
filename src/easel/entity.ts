@@ -31,6 +31,11 @@ export async function entityCommands(c: Context, op: string, b: Data): Promise<D
  requireThat(!all(c.s, 'entity').some(e => e.id !== id && e.scenario === scenario.id), 'Each entity needs its own source plan', 409)
  const inherited = boundEntity(c.s, scenario)
  const inputs = [...c.s.values()].filter(r => INPUT_KINDS.includes(r.kind as any) && r.value.scenario === scenario.id)
+ // An entity binding can change the ledger of any plan inheriting this plan.
+ const payrollScopes = !prior ? all(c.s, 'payroll-import').filter(imp => ['importing', 'imported', 'undoing'].includes(imp.status)).flatMap(imp => {
+  const plan = find(c.s, 'scenario', imp.scenario)
+  return plan ? [{ scenario: plan.id, entity: boundEntity(c.s, plan)?.id }] : []
+ }) : []
  if (!prior && inputs.some(r => r.kind === 'position' || r.value.line && find(c.s, 'line', r.value.line)?.payroll)) requirePayDetail(c.x)
  requireThat(prior || !inherited || !all(c.s, 'scenario').some(sc => sc.parent === scenario.id), 'Bind this source plan before creating its derived versions', 409)
  requireThat(!all(c.s, 'entity').some(e => e.id !== id && e.name.toLowerCase() === name.toLowerCase()), 'An entity with this name exists')
@@ -56,6 +61,8 @@ export async function entityCommands(c: Context, op: string, b: Data): Promise<D
  if (prior && prior.name !== name) dimensionCommands(c, 'dimension-member', { id: member, dimension, name })
  put(c.s, 'entity', id, { ...prior, name, scenario: scenario.id, group: groupId, currency, dimension, member })
  put(c.s, 'scenario', scenario.id, { ...scenario, currency, entity: id })
+ requireThat(payrollScopes.every(scope => boundEntity(c.s, get(c.s, 'scenario', scope.scenario))?.id === scope.entity),
+  'Finish and undo the affected payroll imports before binding this plan to an entity', 409)
  if (!prior) for (const row of inputs) {
   const dimensions = { ...row.value.dimensions }
   if (inherited) {

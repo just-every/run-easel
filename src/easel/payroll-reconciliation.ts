@@ -26,7 +26,7 @@ export function rosterBuckets(s: State, scenario: string, roster: Data[]) {
  return { matched, unplanned, changedSalary, plannedNotHired: positions.filter(p => !linked.has(p.originId)) }
 }
 
-type PayrollStatus = 'reconciled' | 'difference' | 'missing-ledger' | 'missing-payroll' | 'blocked-ledger'
+type PayrollStatus = 'reconciled' | 'difference' | 'missing-ledger' | 'missing-payroll' | 'blocked-ledger' | 'unclassified-line'
 export type PayrollComparison = {
  month: string; department: string; line: string; departmentName: string; lineName: string
  totalCents: number | null; ledgerCents: number | null; differenceCents: number | null; status: PayrollStatus
@@ -47,7 +47,7 @@ function payrollDepartmentScope(c: Context, scenario: string) {
 export async function reconcilePayroll(c: Context, scenario: string, runs: Data[], includePayDetail = false) {
  const eligible = payrollDepartmentScope(c, scenario)
  const departments = new Map(all(c.s, 'department').map(d => [d.id, d.name]))
- const lines = new Map(all(c.s, 'line').filter(l => l.payroll).map(l => [l.id, l.name]))
+ const lines = new Map(all(c.s, 'line').map(l => [l.id, l]))
  const calendar = workspace(c.s)
  const { cells, blockedMonths } = await actualCellsWithCoverage(c.db, c.s, undefined, ledgerEntity(c.s, scenario))
  const groups = new Map<string, PayrollGroup>()
@@ -55,13 +55,15 @@ export async function reconcilePayroll(c: Context, scenario: string, runs: Data[
   const key = JSON.stringify([month, department, line])
   const existing = groups.get(key)
   if (existing) return existing
-  const row: PayrollGroup = { month, department, line, departmentName: departments.get(department) ?? 'No department', lineName: lines.get(line)!,
+  const row: PayrollGroup = { month, department, line,
+   departmentName: departments.get(department) ?? (department ? 'Removed department' : 'No department'),
+   lineName: lines.get(line)?.name ?? 'Removed payroll line',
    totalCents: null, ledgerCents: null, grossWagesCents: 0, employerTaxesCents: 0, benefitsCents: 0, feesCents: 0, runs: 0 }
   groups.set(key, row)
   return row
  }
  for (const run of runs) {
-  if (!lines.has(run.line) || !eligible(run.department)) continue
+  if (!eligible(run.department)) continue
   const row = group(datePeriod(calendar, run.payDate), run.department, run.line)
   row.totalCents = (row.totalCents ?? 0) + run.totalCents
   for (const field of ['grossWagesCents', 'employerTaxesCents', 'benefitsCents', 'feesCents'] as const) row[field] += run[field]
@@ -70,13 +72,18 @@ export async function reconcilePayroll(c: Context, scenario: string, runs: Data[
  for (const cell of cells) {
   // Some reviewed ledgers supply synthetic zero cells for forecast closes.
   // Reconciliation uses posted rows, including entries that net to zero.
-  if (cell.rows > 0 && lines.has(cell.line) && eligible(cell.department)) group(cell.month, cell.department, cell.line).ledgerCents = cell.amount
+  if (cell.rows > 0 && lines.get(cell.line)?.payroll && eligible(cell.department)) group(cell.month, cell.department, cell.line).ledgerCents = cell.amount
  }
  return [...groups.values()].sort((a,b) => a.month.localeCompare(b.month) || a.departmentName.localeCompare(b.departmentName) || a.lineName.localeCompare(b.lineName))
   .map(({ grossWagesCents, employerTaxesCents, benefitsCents, feesCents, runs, ...row }) => {
    const blocked = blockedMonths.has(row.month), ledgerCents = blocked ? null : row.ledgerCents
    const differenceCents = row.totalCents === null || ledgerCents === null ? null : row.totalCents - ledgerCents
-   const status: PayrollStatus = blocked ? 'blocked-ledger' : ledgerCents === null ? 'missing-ledger' : row.totalCents === null ? 'missing-payroll' : differenceCents === 0 ? 'reconciled' : 'difference'
+   let status: PayrollStatus
+   if (!lines.get(row.line)?.payroll) status = 'unclassified-line'
+   else if (blocked) status = 'blocked-ledger'
+   else if (ledgerCents === null) status = 'missing-ledger'
+   else if (row.totalCents === null) status = 'missing-payroll'
+   else status = differenceCents === 0 ? 'reconciled' : 'difference'
    return { ...row, ledgerCents, differenceCents, status,
     ...(includePayDetail && runs > 0 && seesPayDetail(c.x, row.department) ? { grossWagesCents, employerTaxesCents, benefitsCents, feesCents, runs } : {}) }
   })

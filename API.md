@@ -429,6 +429,12 @@ employee rows, payroll components and run counts. Imports and
 original archives require finance and Pay detail; scenario read/edit shares remain binding and private imports stay out of unauthorized open exports. These are HTTP import/read
 doors; no provider connection or browser upload form is claimed.
 
+Accepted payroll costs remain visible after their line is removed or loses its
+payroll classification. The status is `unclassified-line` and the ledger amount
+and difference are unavailable. Finish and undo affected payroll imports before
+binding a plan to a different ledger entity. This also applies when a plan
+inherits its ledger entity from a parent.
+
 `POST /api/easel/import/payroll/status`, `resume` and `undo` take `{id}` from the
 commit result's `import.id`. Multi-batch imports require explicit continuation.
 Undo removes that import's observations without changing plans, ledger rows or
