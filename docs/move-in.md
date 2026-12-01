@@ -46,8 +46,32 @@ A viewer may post the same source bundle to `POST /api/easel/import/incumbent/pr
 
 ## Oracle Cloud EPM Planning
 
-In Oracle Planning, open **Application → Overview → Actions → Export Data**. Choose **Local** and **Comma delimited**, then set **Account** on rows and **Period** on columns. Select the company's leaf accounts and entities, monthly `Jan`–`Dec` members within Easel's plan, and a single cube and reporting currency. Export monetary values with two decimal places and the default `#MISSING` label. Oracle downloads a ZIP with CSV parts such as `ExportedData_Account.1-1.csv`. [Oracle's Export Data walkthrough](https://docs.oracle.com/en/cloud/saas/planning-budgeting-cloud/planning-tutorial-loading-data/index.html#exporting-data)
+In Oracle Planning, open **Application → Overview → Actions → Export Data**. Choose **Local** and **Comma delimited**, then set **Account** on rows and **Period** on columns. Select leaf accounts and entities, English `Jan`–`Dec` members within Easel's plan, and one cube in the company's reporting currency. Use the default `#MISSING` label. Oracle downloads a ZIP with CSV parts such as `ExportedData_Account.1-1.csv`. [Oracle's Export Data walkthrough](https://docs.oracle.com/en/cloud/saas/planning-budgeting-cloud/planning-tutorial-loading-data/index.html#exporting_data)
 
-In Easel, open **Actuals → Move in an existing planning model**, select **Oracle Cloud EPM Planning**, and attach the ZIP or its extracted CSVs. Copy `fixtures/oracle-planning/manifest.json` for your buyer mapping. Set `options.cube` and `currency`, list the `pov` dimensions in the exported `Point-of-View` order, and choose one `fixed` member for each dimension besides `Year`, `Scenario`, `Version` and `Entity`. Set each `fiscalYears` entry to its first calendar month, for example `"FY27": "2026-07"` for July 2026 through June 2027. Map Oracle entity members to Easel departments under `levels`, and leaf account members to planning lines under `accounts`.
+In Easel, open **Actuals → Move in an existing planning model**, select **Oracle Cloud EPM Planning**, and attach the ZIP or its extracted CSVs. Save a mapping like the example below as a `.json` file and upload it under **Buyer mapping JSON**. Set the cube and reporting currency and list the dimensions in the CSV's `Point-of-View` order, using the order from the Oracle export settings. Set one `fixed` member for every additional dimension. Map each fiscal year to its first calendar month. For example, `"FY27": "2026-07"` covers July 2026 through June 2027.
 
-Choose **Preview planning model**, review the reconciled monthly values and diagnostics, then **Accept reviewed planning model**. Each Scenario and Version pair becomes a working scenario with monthly schedules. Blank and `#MISSING` cells are skipped. Period totals and repeated cells appear in the preview, and conflicting values for the same cell block acceptance. Use **Undo model import** before importing the same CSV with new mappings.
+```json
+{
+  "provider": "oracle-planning",
+  "options": {
+    "cube": "Plan1",
+    "currency": "USD",
+    "pov": ["HSP_View", "Year", "Scenario", "Version", "Entity", "Product"],
+    "fixed": { "HSP_View": "BaseData", "Product": "P_000" },
+    "fiscalYears": { "FY23": "2023-01" }
+  },
+  "mapping": {
+    "levels": { "710": { "name": "CEO Office" } },
+    "accounts": {
+      "7110": { "name": "Office expenses", "type": "operating-expense" },
+      "7003": "exclude"
+    }
+  }
+}
+```
+
+Add every populated leaf account and entity to the mapping. Use a planning line or department ID to map to an existing record, or an object with a name to create one. Each new line needs type `revenue`, `cost-of-sales` or `operating-expense`. Amounts use Easel's natural sign, with positive revenue and positive expenses and negative credits or reversals. If the file includes parent totals such as `7003`, use `"exclude"` to avoid counting them twice. The preview lists each excluded amount.
+
+Choose **Preview planning model**, review the reconciled values and diagnostics, then **Accept reviewed planning model**. Each Scenario and Version pair becomes a working scenario with monthly schedules and a source location for each value. Easel leaves blank and `#MISSING` cells empty and reports period totals, fixed dimensions, auxiliary files, repeated cells and any value rounded to cents. Conflicting values for the same source cell block acceptance. The export supplies calculated values, so Oracle formulas, access rules and individual workforce records need their own source. Payroll account totals can be brought in as aggregate schedules.
+
+The kit accepts up to 40 CSV parts, 6 MB of expanded CSV and 5,000 monthly values per import. Split larger exports into independently mapped bundles. To reimport the same CSV with a different mapping, first use **Undo model import**. The accepted original ZIP or CSV files remain in the journal.

@@ -17,8 +17,10 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
   put(state, kind, target, value); records.push({ kind, id: target, value, location }); return target
  }
  const unresolved: string[] = []
+ const oracle = provider === 'oracle-planning'
+ const excluded = new Set<string>()
  const resolve = (kind: string, row: Data, selected: unknown, value: () => Data): string | undefined => {
-  if (selected === 'exclude') { unmapped.push({ location: `${kind}:${row.id}`, reason: 'Explicitly excluded by the reviewed mapping' }); return }
+  if (selected === 'exclude') { excluded.add(`${kind}:${row.id}`); unmapped.push({ location: `${kind}:${row.id}`, reason: 'Explicitly excluded by the reviewed mapping' }); return }
   if (selected === 'create' || selected && typeof selected === 'object') {
    const input = { ...value(), ...(typeof selected === 'object' ? selected : {}) }
    input.name = text(input.name, `${kind} name`)
@@ -28,9 +30,10 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
   if (typeof selected === 'string') return get(state, kind, selected).id
   unresolved.push(`${kind}:${row.id}`); return
  }
- const levels = new Map(source.levels.map(row => [row.id, resolve('department', row, mapping.levels?.[row.id], () => ({ name: row.name, shared: false, onCostDefaultBps: 0 }))]))
- const accounts = new Map(source.accounts.map(row => [row.id, resolve('line', row, mapping.accounts?.[row.id], () => {
-  const config = mapping.accounts?.[row.id]
+ const selection = (entries: Data | undefined, id: string) => entries && Object.hasOwn(entries, id) ? entries[id] : undefined
+ const levels = new Map(source.levels.map(row => [row.id, resolve('department', row, selection(mapping.levels, row.id), () => ({ name: row.name, shared: false, onCostDefaultBps: 0 }))]))
+ const accounts = new Map(source.accounts.map(row => [row.id, resolve('line', row, selection(mapping.accounts, row.id), () => {
+  const config = selection(mapping.accounts, row.id)
   const type = choice(config?.type, ['revenue', 'cost-of-sales', 'operating-expense'] as const, 'an account planning type')
   requireThat(!(config.payroll && type === 'revenue'), 'Payroll accounts must be expenses')
   return { name: row.name, type, payroll: config.payroll === true, nonCash: config.nonCash === true, order: all(state, 'line').length }
@@ -38,6 +41,10 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
  // Each source account keeps an independently checkable native line.
  const mappedAccounts = [...accounts.values()].filter(Boolean)
  requireThat(new Set(mappedAccounts).size === mappedAccounts.length, 'Map each imported account to a separate planning line for exact reconciliation')
+ if (oracle) {
+  const mappedLevels = [...levels.values()].filter(Boolean)
+  requireThat(new Set(mappedLevels).size === mappedLevels.length, 'Map each Oracle entity to a separate department for exact reconciliation')
+ }
  const dimensions = new Map<string, string>(), members = new Map<string, Map<string, string>>()
  for (const dimension of source.dimensions) {
   const target = resolve('dimension', dimension, mapping.dimensions?.[dimension.id], () => ({ name: dimension.name }))
@@ -84,6 +91,10 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
  }
  const expected = new Map<string, number>(), schedules = new Map<string, Data>()
  for (const row of source.data) {
+  if (oracle && (excluded.has(`line:${row.account}`) || excluded.has(`department:${row.level}`))) {
+   unmapped.push({ location: row.location, reason: `Oracle cell ${row.account} / ${row.level} / ${row.month} (${row.amount}) explicitly excluded by the reviewed mapping` })
+   continue
+  }
   const scenario = scenarios.get(row.version), line = accounts.get(row.account), department = levels.get(row.level)
   if (!scenario || !line || !department) { unresolved.push(`data:${row.location}`); continue }
   requireThat(months.includes(row.month), `Export period ${row.month} is outside the current plan`)
@@ -95,10 +106,23 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
   const dimensions = tags(row.dimensions)
   const scheduleKey = JSON.stringify([row.version,row.account,row.level,dimensions])
   const schedule = schedules.get(scheduleKey) ?? { scenario, originId: makeId('schedule', scheduleKey), name: `${get(state,'line',line).name} · ${get(state,'department',department).name}`, line, department, dimensions, values: {}, provenance: { move:id, locations:[] } }
-  schedule.values[row.month] = (schedule.values[row.month] ?? 0) + amount; schedule.provenance.locations.push(row.location); schedules.set(scheduleKey,schedule)
+  schedule.values[row.month] = (schedule.values[row.month] ?? 0) + amount
+  schedule.provenance.locations.push(row.location)
+  if (oracle) (schedule.provenance.periodLocations ??= {})[row.month] = row.location
+  schedules.set(scheduleKey,schedule)
  }
  for (const [key,value] of schedules) add('schedule',key,value)
  const calculations = [...scenarios].map(([version, scenario]) => ({ version, scenario, calculation: calculate(model(state,scenario)) }))
+ if (oracle) {
+  const nativeTotals = new Map(calculations.flatMap(({version,calculation}) => calculation.cells.map(cell => [JSON.stringify([version,cell.line,cell.department,cell.month]),cell.amount] as const)))
+  const reconciliation = [...expected].map(([key,exported]) => {
+   const [version,account,level,month] = JSON.parse(key) as string[]
+   const scenario = scenarios.get(version)!, line = accounts.get(account)!, department = levels.get(level)!
+   const imported = nativeTotals.get(JSON.stringify([version,line,department,month])) ?? 0
+   return { version, scenario, account, line, level, department, month, exported, imported, difference: imported-exported, status: imported===exported ? 'reconciled' : 'unreconciled' }
+  })
+  return result(reconciliation)
+ }
  const reconciliation: Data[] = []
  for (const [version, scenario] of scenarios) for (const [account, line] of accounts) {
   if (!line) continue
@@ -113,6 +137,10 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
    }
   }
  }
- return { state, records, unresolved: [...new Set(unresolved)], unmapped, calculations, reconciliation, positions,
-  created: records.filter(r=>['department','line','dimension','dimension-member','scenario','position'].includes(r.kind)).map(r=>({kind:r.kind,id:r.id,name:r.value.name ?? r.value.title})), scenarios: [...scenarios.values()] }
+ return result(reconciliation)
+
+ function result(reconciliation: Data[]) {
+  return { state, records, unresolved: [...new Set(unresolved)], unmapped, calculations, reconciliation, positions,
+   created: records.filter(r=>['department','line','dimension','dimension-member','scenario','position'].includes(r.kind)).map(r=>({kind:r.kind,id:r.id,name:r.value.name ?? r.value.title})), scenarios: [...scenarios.values()] }
+ }
 }

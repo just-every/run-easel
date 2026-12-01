@@ -1,15 +1,15 @@
 Account,Jan,Feb,Mar,Q1,Apr,May,Jun,Q2,Jul,Aug,Sep,Q3,Oct,Nov,Dec,Q4,YearTotal,Point-of-View,Data Load Cube Name
-4000,151500.50,,,,,,,,125000.50,130500.75,141250.25,396751.50,,,,,548252.00,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-4020,,,,,,,,,9875.00,#missing,11200.50,21075.50,,,,,21075.50,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-5100,,,,,,,,,18000.25,19100.00,19750.00,,,,,,,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-6200,,,,,,,,,1100.00,0.00,275.00,,,,,,,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-6250,,,,,,,,,1550.50,,1200.00,,,,,,,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-6290,,,,,,,,,-250.25,-130.00,#MISSING,,,,,,,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
-5100,,,,,,,,,10200.00,12100.25,13750.00,,,,,,,"BaseData,FY27,Plan,Working,""Ingénierie"",P_000,Nordik",Plan1
-6200,,,,,,,,,4275.00,4510.00,3100.50,,,,,,,"BaseData,FY27,Plan,Working,""Ingénierie"",P_000,Nordik",Plan1
-6250,,,,,,,,,2580.00,,3100.00,,,,,,,"BaseData,FY27,Plan,Working,""Ingénierie"",P_000,Nordik",Plan1
-4000,,,,,,,,,120000.50,123000.75,131250.25,,,,,,,"BaseData,FY27,Prévision,Working,""Ventes Québec"",P_000,Nordik",Plan1
-4020,,,,,,,,,9150.00,9500.00,9700.00,,,,,,,"BaseData,FY27,Prévision,Working,""Ventes Québec"",P_000,Nordik",Plan1
-5100,,,,,,,,,17500.00,,18250.00,,,,,,,"BaseData,FY27,Prévision,Working,""Ventes Québec"",P_000,Nordik",Plan1
-6200,,,,,,,,,4100.00,4250.00,3800.00,,,,,,,"BaseData,FY27,Prévision,Working,""Ingénierie"",P_000,Nordik",Plan1
-4000,151500.50,,,,,,,,125000.50,130500.75,141250.25,396751.50,,,,,548252.00,"BaseData,FY27,Plan,Working,""Ventes Québec"",P_000,Nordik",Plan1
+4000,151500.50,,,,,,,,125000.50,130500.75,141250.25,396751.50,,,,,548252.00, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+4020,,,,,,,,,9875.00,#missing,11200.50,21075.50,,,,,21075.50, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+5100,,,,,,,,,18000.255,19100.00,19750.00,,,,,,, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+6200,,,,,,,,,1100.00,0.00,275.00,,,,,,, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+6250,,,,,,,,,1550.50,,1200.00,,,,,,, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+6290,,,,,,,,,-250.255,-130.00,#MISSING,,,,,,, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+5100,,,,,,,,,10200.00,12100.25,13750.00,,,,,,, "BaseData, FY27, Plan, Working, ""Ingénierie"", P_000, Nordik", Plan1
+6200,,,,,,,,,4275.00,4510.00,3100.50,,,,,,, "BaseData, FY27, Plan, Working, ""Ingénierie"", P_000, Nordik", Plan1
+6250,,,,,,,,,2580.00,,3100.00,,,,,,, "BaseData, FY27, Plan, Working, ""Ingénierie"", P_000, Nordik", Plan1
+4000,,,,,,,,,120000.50,123000.75,131250.25,,,,,,, "BaseData, FY27, Prévision, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+4020,,,,,,,,,9150.00,9500.00,9700.00,,,,,,, "BaseData, FY27, Prévision, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+5100,,,,,,,,,17500.00,,18250.00,,,,,,, "BaseData, FY27, Prévision, Working, ""Ventes Québec"", P_000, Nordik", Plan1
+6200,,,,,,,,,4100.00,4250.00,3800.00,,,,,,, "BaseData, FY27, Prévision, Working, ""Ingénierie"", P_000, Nordik", Plan1
+4000,151500.50,,,,,,,,125000.50,130500.75,141250.25,396751.50,,,,,548252.00, "BaseData, FY27, Plan, Working, ""Ventes Québec"", P_000, Nordik", Plan1

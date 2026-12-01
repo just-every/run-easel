@@ -1,7 +1,7 @@
 import { requireThat } from './types'
 
 /** RFC 4180 records with their physical starting line numbers. */
-export function parseCsvRows(raw: string): { line: number; cells: string[] }[] {
+export function parseCsvRows(raw: string, allowQuotePadding = false): { line: number; cells: string[] }[] {
  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
  const rows: { line: number; cells: string[] }[] = []
  let row: string[] = [], field = '', quoted = false, closed = false, line = 1, rowLine = 1
@@ -18,8 +18,9 @@ export function parseCsvRows(raw: string): { line: number; cells: string[] }[] {
   if (ch === ',') endField()
   else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; line++; endRow() }
   else {
+   if (closed && allowQuotePadding && /[ \t]/.test(ch)) continue
    requireThat(!closed, `CSV line ${line}: unexpected text after a closing quote`)
-   if (ch === '"' && field === '') quoted = true
+   if (ch === '"' && (field === '' || allowQuotePadding && /^[ \t]*$/.test(field))) { field = ''; quoted = true }
    else field += ch
   }
  }
@@ -29,8 +30,8 @@ export function parseCsvRows(raw: string): { line: number; cells: string[] }[] {
 }
 
 /** Reads a header and the nonblank rows of a CSV file. */
-export function parseCsv(raw: string): { headers: string[]; rows: { line: number; cells: string[] }[] } {
- const rows = parseCsvRows(raw)
+export function parseCsv(raw: string, allowQuotePadding = false): { headers: string[]; rows: { line: number; cells: string[] }[] } {
+ const rows = parseCsvRows(raw, allowQuotePadding)
  const header = rows.shift()
  requireThat(header, 'The file has no header row')
  const headers = header.cells.map(h => h.trim())

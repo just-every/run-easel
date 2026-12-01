@@ -153,6 +153,12 @@
       ]
     },
     {
+      "id": "oracle-planning-move-in",
+      "clauses": [
+        "MOVE-005"
+      ]
+    },
+    {
       "id": "metric-triggered-tasks",
       "clauses": [
         "CYCLE-002"

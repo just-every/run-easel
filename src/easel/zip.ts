@@ -1,5 +1,16 @@
 import { requireThat } from './types'
 
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+ for (let bit = 0; bit < 8; bit++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
+ return n >>> 0
+})
+
+export function crc32(bytes: Uint8Array): number {
+ let crc = 0xffffffff
+ for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)
+ return (crc ^ 0xffffffff) >>> 0
+}
+
 /** Reads the directory without extracting to disk. Each part has its own read limit. */
 export function zipEntries(bytes: Uint8Array, label: string) {
  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -18,6 +29,7 @@ export function zipEntries(bytes: Uint8Array, label: string) {
  for (let i = 0; i < count; i++) {
   requireThat(offset + 46 <= directoryEnd && view.getUint32(offset, true) === 0x02014b50, `${label}: damaged ZIP directory`)
   const flags = view.getUint16(offset + 8, true), method = view.getUint16(offset + 10, true)
+  const checksum = view.getUint32(offset + 16, true)
   const size = view.getUint32(offset + 20, true), expandedSize = view.getUint32(offset + 24, true)
   const nameLength = view.getUint16(offset + 28, true)
   const next = offset + 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true)
@@ -29,7 +41,12 @@ export function zipEntries(bytes: Uint8Array, label: string) {
   requireThat(dataStart + size <= start && !files.has(name), `${label}: invalid or repeated ZIP entry ${name}`)
   requireThat(!(flags & 1) && (method === 0 || method === 8), `${label}: unsupported compression or encryption in ${name}`)
   const data = bytes.subarray(dataStart, dataStart + size)
-  files.set(name, limit => readEntry(data, method, expandedSize, limit, `${label}: ${name}`))
+  files.set(name, async limit => {
+   const entryLabel = `${label}: ${name}`
+   const contents = await readEntry(data, method, expandedSize, limit, entryLabel)
+   requireThat(crc32(contents) === checksum, `${entryLabel}: ZIP checksum mismatch`)
+   return contents
+  })
   offset = next
  }
  return files

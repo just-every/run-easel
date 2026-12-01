@@ -278,7 +278,10 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   }
   for (const [m, amount] of Object.entries((workbookValues.get(s.originId) ?? s.values) as Record<string, number>)) {
    if (!inHorizon.has(m)) { warnings.push(`${s.name}: ${monthLabel(m)} is outside the plan months and is not counted`); continue }
-   add(s.line, s.department, m, { kind: s.workbookCells?.[m] && s.provenance?.formulas?.[m] ? 'workbook-formula' : 'schedule', id: s.originId, label: s.name, amount, trace: `${s.name}: ${money(amount)} ${s.workbookCells?.[m] && s.provenance?.formulas?.[m] ? 'from translated workbook arithmetic or an explicitly reported cached unsupported cell' : 'entered'} for ${monthLabel(m)}${s.provenance ? ` (${s.provenance.file} ${s.provenance.sheet}!${s.provenance.cells?.[m] ?? ''})` : ''}${s.subrows?.[m]?.length ? `; split: ${s.subrows[m].map((row: Data) => `${row.name} ${money(row.amount)}`).join(' + ')}` : ''}${s.notes?.[m] ? `; note: ${s.notes[m]}` : ''}${s.gridRevisions?.[m] ? `; cell revision ${s.gridRevisions[m].revision}` : ''}` })
+   const workbookFormula = s.workbookCells?.[m] && s.provenance?.formulas?.[m]
+   const importedLocation = s.provenance?.periodLocations?.[m]
+   const location = importedLocation ?? (s.provenance?.file ? `${s.provenance.file} ${s.provenance.sheet}!${s.provenance.cells?.[m] ?? ''}` : '')
+   add(s.line, s.department, m, { kind: workbookFormula ? 'workbook-formula' : 'schedule', id: s.originId, label: s.name, amount, trace: `${s.name}: ${money(amount)} ${workbookFormula ? 'from translated workbook arithmetic or an explicitly reported cached unsupported cell' : importedLocation ? 'imported' : 'entered'} for ${monthLabel(m)}${location ? ` (${location})` : ''}${s.subrows?.[m]?.length ? `; split: ${s.subrows[m].map((row: Data) => `${row.name} ${money(row.amount)}`).join(' + ')}` : ''}${s.notes?.[m] ? `; note: ${s.notes[m]}` : ''}${s.gridRevisions?.[m] ? `; cell revision ${s.gridRevisions[m].revision}` : ''}` })
   }
  }
 
