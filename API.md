@@ -599,9 +599,9 @@ Native company-wide finance uses `GET /api/easel/connections/plaid` and `POST /a
 
 ### Reviewed payroll schedule (FIN-007)
 
-`POST /api/easel/weekly-cash/:scenario/payroll-schedule` accepts `csv`, the working scenario's numeric `revision`, optional `start` and `basis` (`plan` or `bank`). Use the CSV headers `Planned Pay Date,Run Date,Amount,Currency` and YYYY-MM-DD dates. Each distinct planned date replaces its entire positive estimated payroll total with the aggregate run amount in the scenario currency. Both dates must fall in open periods within the plan horizon and, on the bank basis, after the observation date. Native company-wide finance with Pay detail can review the result.
+`POST /api/easel/weekly-cash/:scenario/payroll-schedule` accepts `csv`, the working scenario's numeric `revision`, optional `start` and `basis` (`plan` or `bank`). Use the CSV headers `Planned Pay Date,Run Date,Amount,Currency` and YYYY-MM-DD dates. Use one aggregate amount in the scenario currency per planned pay date and run date pair. Repeat the planned date with distinct run dates to split payroll. The forecast removes the entire positive estimate for that planned date once and places each uploaded amount on its run date. Both dates must fall in open periods within the plan horizon and, on the bank basis, after the observation date. Native company-wide finance with Pay detail can review the result.
 
-The preview returns the 13-week schedule, month-end reconciliation, `payrollSchedule` replacements in minor units and a `fingerprint`. To export the same formula workbook, resend the request with `format: "xlsx"` and that fingerprint. The monthly plan and saved weekly cash remain available independently of the temporary file review.
+The preview returns the 13-week schedule, month-end reconciliation, `payrollSchedule` replacements in minor units and a `fingerprint`. For a split payroll, the first row for the planned date shows the full `estimatedPayments` removal and the remaining rows show zero. To export the same formula workbook, resend the request with `format: "xlsx"` and that fingerprint. The monthly plan and saved weekly cash remain available independently of the temporary file review.
 
 ## Reviewed owner assumptions and source refreshes
 

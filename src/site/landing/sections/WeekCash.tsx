@@ -20,7 +20,7 @@ export function WeekCash() {
    <div className="weeks-head">
     <Spark className="spark-weeks-h" />
     <Heading id="weeks-title" eyebrow="13-week cash · Mon Oct 19" lines={['Thirteen weeks,', 'payroll to the day.']} />
-    <p className="lede">Each invoice lands when that customer really pays, and every Gusto payroll lands on its run date.</p>
+    <p className="lede">Each invoice lands when that customer really pays. Upload a payroll schedule to put each run on its pay date, including holiday splits.</p>
     <p className="card bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" /></svg><Dots>Bank balance Mon Oct 19 · <span className="nowrap">$2.45M · read-only</span></Dots></p>
    </div>
    <figure className="card wk">
