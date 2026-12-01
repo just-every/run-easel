@@ -6,7 +6,7 @@ Discover the installation at `/.well-known/oauth-protected-resource/mcp`, then c
 
 The discovery instructions below come from the same registry as this page:
 
-Easel: tools for the finance planner specialist. Act for the sponsoring person under their company policy; people decide approvals at the supplied URL. Read /docs/agents for the generated registry, class proofs, scopes, limits and errors. Jobs: easel.proposal.prepare: Prepare and compare a private planning alternative, then submit it for native finance review. easel.variance.explain: Read accepted closed-month evidence and prepare a cited explanation for human confirmation. Tools: easel.allocations.update (planning:write; standard); easel.asset_categories.update (planning:write; standard); easel.assets.update (planning:write; standard); easel.calculations.status (planning:read; standard); easel.calendar.update (planning:write; standard); easel.comments.create (planning:write; standard); easel.debt.update (planning:write; standard); easel.equity.update (planning:write; standard); easel.expenses.update (planning:write; standard); easel.explanations.draft (planning:write; standard); easel.formulas.update (planning:write; standard); easel.inputs.delete (planning:write; standard, sensitive); easel.metrics.read (planning:read; standard); easel.positions.update (planning:write; standard, sensitive); easel.proposals.create (planning:write; standard, sensitive); easel.proposals.submit (planning:write; standard); easel.revenue.update (planning:write; standard, sensitive); easel.scenarios.compare (planning:read; standard, sensitive); easel.scenarios.list (planning:read; standard); easel.scenarios.read (planning:read; standard, sensitive); easel.schedules.update (planning:write; standard); easel.taxes.update (planning:write; standard); easel.variance.read (planning:read; standard, sensitive). Native finance retains promotion, approval, close and publication. Prompts prepare work and grant no authority.
+Easel: tools for the finance planner specialist. Act for the sponsoring person under their company policy; people decide approvals at the supplied URL. Read /docs/agents for the generated registry, class proofs, scopes, limits and errors. Follow proposals with subscriptions/listen and catch up with easel.events.list. Jobs: easel.proposal.prepare: Prepare and compare a private planning alternative, then submit it for native finance review. easel.variance.explain: Read accepted closed-month evidence and prepare a cited explanation for human confirmation. Tools: easel.allocations.update (planning:write; standard); easel.asset_categories.update (planning:write; standard); easel.assets.update (planning:write; standard); easel.calculations.status (planning:read; standard); easel.calendar.update (planning:write; standard); easel.comments.create (planning:write; standard); easel.debt.update (planning:write; standard); easel.equity.update (planning:write; standard); easel.events.list (events:read; standard); easel.expenses.update (planning:write; standard); easel.explanations.draft (planning:write; standard); easel.formulas.update (planning:write; standard); easel.inputs.delete (planning:write; standard, sensitive); easel.metrics.read (planning:read; standard); easel.positions.update (planning:write; standard, sensitive); easel.proposals.create (planning:write; standard, sensitive); easel.proposals.submit (planning:write; standard); easel.revenue.update (planning:write; standard, sensitive); easel.scenarios.compare (planning:read; standard, sensitive); easel.scenarios.list (planning:read; standard); easel.scenarios.read (planning:read; standard, sensitive); easel.schedules.update (planning:write; standard); easel.taxes.update (planning:write; standard); easel.variance.read (planning:read; standard, sensitive). Native finance retains promotion, approval, close and publication. Prompts prepare work and grant no authority.
 
 Call `prompts / list`, then `prompts / get` with a listed name. Optional string arguments describe the requested work; they are returned separately as untrusted planning inputs. Retrieving a prompt reads no planning records and changes no model state. All tool calls still pass current scope, native grants, policy, Pause and human approval checks.
 
@@ -97,6 +97,15 @@ Finance: plan an equity raise in your own draft proposal.
 - Possible classes: `standard`.
 - Clauses: `FIN-003`, `API-003`.
 - Computed class proof `standard`: `equity` in `./agent-surface.json`; `./src/modules/agent-door/conformance/journey.mjs` — `checkClasses` checks the actual decision and facts in both policy phases.
+
+### easel.events.list
+
+Read retained changes visible to the sponsoring person.
+
+- Scope: `events:read`. Read only.
+- Possible classes: `standard`.
+- Clauses: `BASE-AGENT-010`.
+- Computed class proof `standard`: `list-events` in `./agent-surface.json`; `./src/modules/agent-door/conformance/journey.mjs` — `checkClasses` checks the actual decision and facts in both policy phases.
 
 ### easel.expenses.update
 
@@ -245,7 +254,11 @@ Read role-filtered variance and evidence for a closed month.
 - `easel://scenarios/{id}`
 - `easel://proposals/{id}`
 
-Event type inventory: **none declared**. Events and subscriptions remain undeclared and typed-refused. No event delivery, resource refresh or subscription qualification is claimed.
+To follow a proposal, open `subscriptions / listen` and send its resource URI in `params.notifications.resourceSubscriptions`. The response is an SSE stream. A `notifications/resources/updated` message carries the URI and the retained event ID in `params._meta["com.runeditrun/eventId"]`. Proposal updates require `events:read`, `planning:read` and current access to that proposal.
+
+Call `easel.events.list` with `{ "after": "<cursor>", "limit": 100 }` to catch up. Omit `after` for the first page. Persist the returned cursor after processing the page, and deduplicate deliveries by event ID. After reconnecting, start listening and then replay from your saved cursor to cover the time offline. The MCP event log is installation-local and excluded from portable backups. If a saved cursor returns `invalid_cursor`, omit `after` to restart from the available log.
+
+Proposal event types are `proposal.created`, `proposal.updated`, `proposal.submitted`, `proposal.promoted`, `proposal.declined` and `proposal.deleted`. Events carry a stable ID, proposal URI, actor and time. The proposal must still be readable at delivery, so a removed proposal disappears from the feed.
 
 ## Capacity and policy limits
 
@@ -275,6 +288,7 @@ Transport errors use JSON-RPC error data. Tool refusals carry `isError` and a st
 - `idempotency_conflict`: This key already belongs to different arguments.
 - `revision_conflict`: Read current_revision and review the changed plan before a new action.
 - `invalid_arguments`: Correct the input using the tool schema.
+- `invalid_cursor`: Omit after to replay from the beginning of the available event log.
 - `output_invalid`: The result failed its declared schema; inspect the outcome before retrying.
 - `forbidden`: The sponsoring person lacks the current native planning permission.
 - `resource_unavailable`: The record is missing or outside the sponsoring person’s current scope.
@@ -288,4 +302,4 @@ Transport errors use JSON-RPC error data. Tool refusals carry `isError` and a st
 
 `./tests/mcp.test.mjs` — “API-003 a contributor uses MCP for filtered reads and proposals, never financial approvals” retrieves both prompts and follows the native planning lifecycle, checks documentation against discovery, and refuses human decision verbs. `./tests/agent-docs-browser.mjs` checks the built documentation against the live door at 1440 and captures it at 1440 and 390.
 
-This catalogue does not qualify the broader administrative registry, full resource catalogue, resource refresh, events, subscriptions or a stranger’s complete finance week. Connector accounts, enterprise identity, provider boundaries, device qualification and existing contract holds remain unchanged. Finance alone approves budgets, promotes proposals, closes months and publishes packs; people confirm explanations. No prompt changes those gates.
+The proposal event proof covers MCP streaming and replay. The broader administrative registry, full resource catalogue, resource refresh, signed proposal webhooks and the complete finance week remain open. Finance alone approves budgets, promotes proposals, closes months and publishes packs. People confirm explanations.

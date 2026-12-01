@@ -115,7 +115,7 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const init = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'public-door-client', version: '1' } })
  assert.equal(init.status, 200)
  assert.equal(init.body.result.protocolVersion, '2025-11-25')
- assert.deepEqual(init.body.result.capabilities.resources, { subscribe: false, listChanged: false })
+ assert.deepEqual(init.body.result.capabilities.resources, { subscribe: true, listChanged: false })
  const templates = (await rpc('resources/templates/list')).body.result.resourceTemplates
  assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}'])
  const workbook = new ExcelJS.Workbook()
@@ -419,10 +419,61 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  await pairedSignIn(t)
 })
 
+test('BASE-AGENT-010 a long disconnect replays a full page of proposal changes in order', async t => {
+ const h = await harness()
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'Synthetic replay fixture', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Sales' })
+ const line = await h.command('line', { name: 'Software', type: 'operating-expense' })
+ const email = 'replay-viewer@example.test'
+ const viewer = await h.person(email, 'viewer')
+ await h.agentPolicy()
+ const { scenarios } = await h.get('/api/easel/state')
+ const from = scenarios.find(scenario => scenario.kind === 'budget').id
+ const watched = await h.command('proposal-create', { from, name: 'Shared work', request: 'Review expenses', privateSandbox: true })
+ await h.command('scenario-share', { scenario: watched.id, revision: watched.revision, email, mode: 'read' })
+
+ let id = 0
+ const eventCall = async (after, limit) => {
+  const response = await h.mf.dispatchFetch(`${h.origin}/mcp`, { method: 'POST',
+   headers: { origin: h.origin, cookie: viewer, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25' },
+   body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: 'easel.events.list', arguments: { after, limit } } }),
+  })
+  const { result, error } = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(error))
+  return result
+ }
+ const replay = async (after, limit) => {
+  const result = await eventCall(after, limit)
+  assert.ok(result?.structuredContent && !result.isError)
+  return result.structuredContent
+ }
+ const { cursor: baseline } = await replay()
+ assert.ok(baseline)
+ const input = { scenario: watched.id, department: department.id, line: line.id, name: 'Software expense', kind: 'recurring', start: '2026-01' }
+ const expense = await h.command('expense', { ...input, amount: '1' })
+ await h.command('proposal-create', { from, name: 'Private work', request: 'Review other expenses' })
+ for (let amount = 2; amount <= 103; amount++) {
+  await h.command('expense', { ...input, id: expense.id, amount: String(amount) })
+ }
+ const first = await replay(baseline)
+ const tail = await replay(first.cursor)
+ assert.equal(first.events.length, 100)
+ assert.equal(tail.events.length, 3)
+ const all = [...first.events, ...tail.events]
+ assert.ok(all.every(event => event.uri === `easel://proposals/${watched.id}` && event.type === 'proposal.updated'))
+ assert.equal(new Set(all.map(event => event.id)).size, 103)
+ assert.deepEqual(await replay(baseline, 200), { events: all, cursor: tail.cursor })
+ assert.deepEqual(await replay(tail.cursor), { events: [], cursor: tail.cursor })
+ const unknown = await eventCall(randomUUID())
+ assert.equal(unknown.isError, true)
+ assert.equal(unknown._meta['com.runeditrun/error'].code, 'invalid_cursor')
+})
+
 test('BASE-AGENT-003 person erasure transforms MCP attribution without changing captures', async t => {
  const h = await harness()
  t.after(() => h.close())
- const email = ['planner', 'example.test'].join('@')
+ const email = ['agent', 'example.test'].join('@')
  await h.command('workspace', { name: 'Synthetic erasure fixture', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const sales = await h.command('department', { name: 'Sales' })
  const contributor = await h.person(email, 'contributor', [sales.id])
@@ -445,14 +496,28 @@ test('BASE-AGENT-003 person erasure transforms MCP attribution without changing 
   return JSON.parse(response.body.result.contents[0].text)
  }
  assert.equal(contents(await read()).scenario.createdBy, email)
+ const proposalEvents = async () => {
+  const { status, body } = await rpc('tools/call', { name: 'easel.events.list', arguments: {} }, h.owner)
+  assert.equal(status, 200)
+  return body.result.structuredContent.events.filter(event => event.uri === uri)
+ }
+ const [originalEvent] = await proposalEvents()
+ assert.equal(originalEvent.type, 'proposal.created')
+ assert.equal(originalEvent.actor.kind, 'agent')
+ assert.equal(originalEvent.actor.label, 'MCP client for agent')
  assert.equal((await rpc('tools/list')).status, 200)
  const capturesBeforeErasure = (await h.db.prepare('SELECT * FROM e_snapshots ORDER BY id').all()).results
  assert.ok(capturesBeforeErasure.length > 0)
- await h.command('member', { email, name: 'planner', role: 'contributor', departments: [sales.id], active: false })
- await h.command('person-erase', { email })
+ await h.command('member', { email, name: 'agent', role: 'contributor', departments: [sales.id], active: false })
+ const { pseudonym } = await h.command('person-erase', { email })
  const erasedProposal = contents(await read(h.owner))
  assert.ok(!JSON.stringify(erasedProposal).includes(email))
  assert.match(erasedProposal.scenario.createdBy, /Erased person/)
+ const [erasedEvent] = await proposalEvents()
+ assert.equal(erasedEvent.id, originalEvent.id)
+ assert.equal(erasedEvent.actor.kind, 'agent')
+ assert.deepEqual(erasedEvent.actor.for, { id: pseudonym, name: pseudonym })
+ assert.equal(erasedEvent.actor.label, `MCP client for ${pseudonym}`)
  assert.deepEqual((await h.db.prepare('SELECT * FROM e_snapshots ORDER BY id').all()).results, capturesBeforeErasure)
  assert.equal((await rpc('tools/list')).status, 401)
  assert.equal((await read()).status, 401)
