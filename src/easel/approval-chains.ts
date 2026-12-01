@@ -1,9 +1,9 @@
 // Department review never grants authority. Recorded versions govern order;
 // current membership, grants and reviewer removal govern every decision.
-import { access, dimensionAllowed, paySafeInput, requireCapability, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
+import { access, dimensionAllowed, paySafeInput, requireCapability, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
 import { hasFullScope } from './access-grants'
 import type { Context } from './context'
-import { INPUT_KINDS, scenarioInputs } from './model'
+import { INPUT_KINDS, scenarioCurrency, scenarioInputs } from './model'
 import { nativeBindings } from './native-input'
 import { workbookDependencies } from './workbook-formula'
 import { visibleNativeInput } from './native-visibility'
@@ -74,10 +74,14 @@ function sourceReason(c: Context, x: Access, sub: Data): string {
  if (!seesDepartmentDetail(x, sub.department)) return 'Department read access is required'
  const inputs = departmentInputs(c.s, sub.scenario, sub.department)
  for (const [kind, rows] of Object.entries(inputs)) for (const input of rows) {
-  if (kind === 'workbook-model' && (x.role !== 'finance' || !x.payDetail)) return 'Workbook source review requires finance and Pay detail'
-  if (kind === 'asset-category' || kind === 'workbook-model') continue
+  if (kind === 'workbook-model') {
+   if (x.role !== 'finance' || !x.payDetail || !hasFullScope(c.s, x)) return 'Workbook source review requires company-wide finance and Pay detail'
+   continue
+  }
   if (!seesDepartmentDetail(x, input.department ?? input.sourceDepartment ?? sub.department) || !dimensionAllowed(c.s, x, input.dimensions, false, input.department ?? input.sourceDepartment ?? sub.department)) return 'Access to every department source and dimension member is required'
   if ((kind === 'position' || find(c.s, 'line', input.line)?.payroll) && !seesPayDetail(x, input.department ?? sub.department)) return 'Pay detail is required for this submission'
+  if (kind !== 'asset-category' && kind !== 'allocation' && !visibleInput(x, kind, input)) return 'Access to every department source is required'
+  if (kind === 'allocation' && input.targets.some((target: Data) => !dimensionAllowed(c.s, x, input.dimensions, false, target.department))) return 'Access to every allocation department is required'
   if (kind === 'formula' && !visibleNativeInput(c.s, x, input)) return 'Access to every formula source is required'
  }
  return ''
@@ -106,7 +110,7 @@ async function pending(c: Context, sub: Data) {
 }
 async function startPass(c: Context, sub: Data, version: Data | null, status: string, reason = '') {
  const content = await reviewContent(c.s, sub.scenario, sub.department), pass = uid()
- put(c.s, 'approval-content', pass, { scenario: sub.scenario, department: sub.department, ...content, createdBy: c.x.actor.email, createdAt: c.now })
+ put(c.s, 'approval-content', pass, { scenario: sub.scenario, department: sub.department, ...content, currency: scenarioCurrency(c.s, get(c.s, 'scenario', sub.scenario)), createdBy: c.x.actor.email, createdAt: c.now })
  const review = { version: version?.id ?? null, pass, content: contentRef(content), decisions: [] }
  if (status === 'chain-submitted') sub = { ...sub, history: sub.history.map((entry: Data, i: number) => i === sub.history.length - 1 ? { ...entry, step: null, chainVersion: review.version, pass, content: review.content } : entry) }
  const next = { ...sub, status: version?.steps.length ? 'reviewing' : 'submitted', review,
@@ -247,5 +251,5 @@ export async function submittedAssumptions(c: Context, scenarioId: string, depar
  requireThat(current.digest === capture.digest, 'The submitted content changed; review the restarted chain', 409)
  const inputs = Object.fromEntries(Object.entries(capture.inputs as Record<string, Data[]>).map(([kind, rows]) =>
   [kind, rows.map(input => paySafeInput(c.x, input, capture.inputs.position ?? []))]))
- return { content: contentRef(capture), inputs }
+ return { content: contentRef(capture), currency: capture.currency ?? scenarioCurrency(c.s, scenario), inputs }
 }

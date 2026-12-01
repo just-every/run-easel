@@ -42,6 +42,7 @@ test('CYCLE-007 ordered department reviews bind live authority, exact content, v
  const submitted = await row(), submittedPath = assumptionsPath(submitted)
  const captured = await h.get(submittedPath, reviewer)
  assert.deepEqual(captured.content, submitted.submission.review.content)
+ assert.equal(captured.currency, 'USD')
  assert.deepEqual(captured.inputs.revenue.map(r => [r.name, r.rateCents]), [['Sales retainers', 10000], ['West retainers', 10000]])
  await h.get(submittedPath, submitter, 403)
  await h.get(submittedPath, viewer, 403)
@@ -147,6 +148,7 @@ test('CYCLE-007 ordered department reviews bind live authority, exact content, v
  assert.ok(bytes.includes('approval-chain-version') && bytes.includes('Head recalls the review'))
  await portability.exports.abort(exportId)
  const restored = await harness(); t.after(() => restored.close())
+ await restored.get(submittedPath, restored.owner, 404)
  const target = await createPortability({ db: restored.db, policy: easelPolicy })
  const records = bytes.trim().split('\n').map(JSON.parse), manifest = records[0], closing = records.at(-1)
  const importId = await target.imports.create(manifest)
@@ -224,4 +226,24 @@ test('CYCLE-007 grid undo, proposal promotion, chain deletion and live reviewer 
  now = '2026-10-27T12:05:00.000Z'
  await (await h.mf.getWorker()).scheduled({ cron: '*/15 * * * *' })
  assert.equal(h.messages.slice(mailBefore).filter(m => m.to.includes('head@example.test')).length, 0, 'A revoked reviewer receives none of the queued pending-step notices')
+})
+
+test('CYCLE-007 submitted assumptions preserve native financing access', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Synthetic Easel financing review', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Operations' })
+ const line = await h.command('line', { name: 'Interest', type: 'operating-expense' })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const reviewer = await h.person('head@example.test', 'contributor', [department.id])
+ const debt = await h.command('debt', { scenario: budget.id, department: department.id, line: line.id, name: 'Private revolving facility',
+  debtKind: 'credit', start: '2026-01', maturity: '2026-12', limit: '50000', annualRate: '12', draws: { '2026-02': '20000' } })
+ const chain = await h.command('approval-chain-save', { department: department.id, steps: [{ name: 'Operations review', members: ['head@example.test', 'owner@example.test'] }] })
+ await h.command('request-submissions', { scenario: budget.id, departments: [department.id] })
+ const sub = await h.command('submit', { scenario: budget.id, department: department.id }, reviewer)
+ const path = `/api/easel/approval-chains/${budget.id}/${department.id}/${chain.steps[0].id}/${sub.review.pass}`
+ assert.deepEqual((await h.get(`/api/easel/scenario/${budget.id}`, reviewer)).inputs.debt, [])
+ await h.get(path, reviewer, 403)
+ const capture = await h.get(path)
+ assert.equal(capture.inputs.debt[0].id, debt.id)
+ assert.equal(capture.inputs.debt[0].drawsCents['2026-02'], 2000000)
 })

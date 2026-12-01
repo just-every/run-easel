@@ -578,7 +578,7 @@ Native finance sessions with Pay detail use `GET /api/easel/connections/sheets` 
 
 `GET /api/easel/approval-chains/:scenario` returns the permitted department chains, recorded submission versions, ordered steps, current eligible reviewers, blocked reasons and attributed history. Finance with company-wide `approvals` also receives the editable configuration and active reviewer choices. A chain grants no data or editing capability.
 
-`GET /api/easel/approval-chains/:scenario/:department/:step/:pass` returns the stored assumptions and their revision and digest for the active review step. The request requires a signed-in reviewer with current eligibility and access to the submitted sources, including required Pay detail. A stale pass or step returns 409 to an eligible reviewer. A removed reviewer receives 403.
+`GET /api/easel/approval-chains/:scenario/:department/:step/:pass` returns the stored assumptions, their revision and digest, and the budget currency for the active review step. Captures created before the currency was stored use the budget's current currency. The request requires a signed-in reviewer with current eligibility and access to the submitted sources, including required finance and Pay detail permissions. A stale pass or step returns 409 to an eligible reviewer. A removed reviewer receives 403.
 
 Commands use the existing session/token and atomic model-revision fences:
 

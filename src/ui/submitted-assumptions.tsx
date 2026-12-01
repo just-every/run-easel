@@ -10,6 +10,7 @@ const FIELD_LABELS: Record<string, string> = {
  startVolume: 'Starting volume', rateCents: 'Rate per unit', startCustomers: 'Starting customers',
  arpaCents: 'Monthly revenue per customer', growthBps: 'Monthly growth', churnBps: 'Monthly churn',
  startSeats: 'Starting seats', startUsage: 'Starting monthly usage', collectionLag: 'Collection lag (months)', values: 'Monthly amounts',
+ bps: 'Share', maximumLeverageBps: 'Maximum debt / EBITDA ratio',
 }
 const HUNDREDTHS = new Set(['startVolume', 'startCustomers', 'newPerMonth', 'newPerRep', 'startSeats', 'startUsage', 'monthlyHours', 'expectedHours'])
 const STORED_KEYS = new Set(['id', 'originId', 'scenario'])
@@ -30,12 +31,15 @@ function AssumptionFields({ fields, state, currency, parent }: { fields: D; stat
    const rows = parent === 'dimensions' ? state.dimensionMembers : /department$/i.test(key) ? state.departments : /line$/i.test(key) ? state.lines : []
    const displayKey = parent === 'dimensions' ? state.dimensions.find((d: D) => d.id === key)?.name ?? key :
     parent === 'cells' || parent === 'overrides' ? key : label(key)
+   const isMonth = PERIOD.test(key)
    let display
    if (Array.isArray(value)) display = <ol>{value.map((item, i) => <li key={i}>{typeof item === 'object' && item !== null ?
     <AssumptionFields fields={item} state={state} currency={currency} parent={key} /> : String(item)}</li>)}</ol>
    else if (typeof value === 'object') display = <AssumptionFields fields={value} state={state} currency={currency} parent={key} />
-   else if (typeof value === 'number' && (key.endsWith('Cents') || parent === 'values' && PERIOD.test(key))) display = money(value, currency)
-   else if (typeof value === 'number' && /bps$/i.test(key)) display = `${decimalText(value)}%`
+   else if (typeof value === 'number' && (key.endsWith('Cents') || parent === 'overrides' ||
+    isMonth && (parent === 'values' || parent?.endsWith('Cents')))) display = money(value, currency)
+   else if (typeof value === 'number' && key === 'maximumLeverageBps') display = `${decimalText(Math.floor(value / 100))}${String(value % 100).padStart(2, '0')}×`
+   else if (typeof value === 'number' && (/bps$/i.test(key) || isMonth && parent?.endsWith('Bps'))) display = `${decimalText(value)}%`
    else if (typeof value === 'number' && HUNDREDTHS.has(key)) display = decimalText(value)
    else if (typeof value === 'boolean') display = value ? 'Yes' : 'No'
    else display = rows.find((row: D) => row.id === value)?.name ?? (typeof value === 'string' && PERIOD.test(value) ? monthLabel(value) : String(value))
@@ -45,7 +49,7 @@ function AssumptionFields({ fields, state, currency, parent }: { fields: D; stat
 }
 
 export function SubmittedAssumptions({ path, name, state }: { path: string; name: string; state: D }) {
- const [capture, setCapture] = useState<{ content: { revision: number }; inputs: Record<string, D[]> } | null>(null)
+ const [capture, setCapture] = useState<{ content: { revision: number }; currency: string; inputs: Record<string, D[]> } | null>(null)
  const groups = Object.entries(capture?.inputs ?? {}).filter(([, inputs]) => inputs.length > 0)
  return <>
   <Action kind="quiet" label={capture ? 'Close submitted assumptions' : `Review ${name} submitted assumptions`}
@@ -59,7 +63,7 @@ export function SubmittedAssumptions({ path, name, state }: { path: string; name
     {inputs.map(input => <details key={input.id}>
      <summary>{input.name || input.title || (kind === 'workbook-model' ? 'Captured workbook cells' : KIND_LABELS[kind])}</summary>
      <AssumptionFields fields={Object.fromEntries(Object.entries(input).filter(([key]) => !STORED_KEYS.has(key) && key !== 'name' && key !== 'title'))}
-      state={state} currency={input.currency || state.workspace.currency} />
+      state={state} currency={input.currency || capture.currency} />
     </details>)}
    </div>)}
   </section>}

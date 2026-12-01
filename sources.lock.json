@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "748a921e8f1941b60c8e33e48e4485f9cb10602b3e4edf9e1b331eb67fb20da3",
+      "sha256": "210676335c41ec0a00ff0d08d48349012a52f865322734db189c466ec4951e12",
       "executable": false
     },
     "base-copies.json": {
@@ -2111,7 +2111,7 @@
       "executable": false
     },
     "src/easel/approval-chains.ts": {
-      "sha256": "ab23eea2982b1e5ee3896c3a8cb7a21755b01ee6330af3a8549d5f21597690b5",
+      "sha256": "13b2ac27af591094b16ab388dc01e6271f8f519fa7c93495bb152d275dff6bc5",
       "executable": false
     },
     "src/easel/approved.ts": {
@@ -2715,7 +2715,7 @@
       "executable": false
     },
     "src/easel/model.ts": {
-      "sha256": "67d09ae937fba20cde80975710fd1925f955d4a347b977a5b8bacc32cb805b3e",
+      "sha256": "a289aae51d66f3f3a79497cb97356b9807d051b283fc302367c6d775bab9d6f4",
       "executable": false
     },
     "src/easel/months.ts": {
@@ -6111,7 +6111,7 @@
       "executable": false
     },
     "src/ui/submitted-assumptions.tsx": {
-      "sha256": "a309abe43e013bf5fb6beaa7061111846a5972cde2038879c50a6be2c8e3f412",
+      "sha256": "c16589a3a43b68927f97113998f9c0ba4d307e007939424d838e31286a6ea5e9",
       "executable": false
     },
     "src/ui/tokens.ts": {
@@ -6247,11 +6247,11 @@
       "executable": false
     },
     "tests/approval-chains-browser.mjs": {
-      "sha256": "56c4fc4930aa923b19d10371b432d3141f156e84a9ce17bb157765a9f2ada3d2",
+      "sha256": "9ca337a4dfad5f5da582064cc3ea1564dec99d6895f6a041d0c089b8189bd8a6",
       "executable": false
     },
     "tests/approval-chains.test.mjs": {
-      "sha256": "398fa000ead0ce5fdc88a00cfb08764a1ca0b588dcf3bb54b0bd392323049c97",
+      "sha256": "f611455b67893aa207fbb3911d1f1f70914668d6903f64034fbf813793d5ea98",
       "executable": false
     },
     "tests/assets-browser-journey.mjs": {

@@ -29,6 +29,10 @@ export function workspace(s: State) {
  return w as Data & CalendarWorkspace
 }
 
+export function scenarioCurrency(s: State, scenario: Data): string {
+ return scenario.currency ?? boundEntity(s, scenario)?.currency ?? workspace(s).currency
+}
+
 export const lines = (s: State) => all(s, 'line').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name)) as Line[]
 export const departments = (s: State) => all(s, 'department').sort((a, b) => a.name.localeCompare(b.name)) as { id: string; name: string; shared?: boolean }[]
 // Inputs in a stable order (by name, then origin) so calculations and their
@@ -40,7 +44,7 @@ export function model(s: State, scenarioId: string): Model {
  const w = workspace(s)
  const scenario = get(s, 'scenario', scenarioId)
  return {
-  workspace: { currency: scenario.currency ?? boundEntity(s, scenario)?.currency ?? w.currency, planStart: w.planStart, horizon: scenario.horizon ?? w.horizon, fiscalYearStart: w.fiscalYearStart, calendar: w.calendar ?? 'calendar-month', ...(w.retailStartDate ? { retailStartDate: w.retailStartDate } : {}) },
+  workspace: { currency: scenarioCurrency(s, scenario), planStart: w.planStart, horizon: scenario.horizon ?? w.horizon, fiscalYearStart: w.fiscalYearStart, calendar: w.calendar ?? 'calendar-month', ...(w.retailStartDate ? { retailStartDate: w.retailStartDate } : {}) },
   lines: lines(s), departments: departments(s), scenario, dimensionStructure: dimensionStructure(s),
   inputs: { formula: scenarioInputs(s, scenarioId, 'formula'), revenue: scenarioInputs(s, scenarioId, 'revenue').map(r => r.kind === 'usage' && r.warehouseMetric ? { ...r, warehouseActuals: warehouseActuals(s, r.warehouseMetric) } : r), position: scenarioInputs(s, scenarioId, 'position'), expense: scenarioInputs(s, scenarioId, 'expense'), schedule: scenarioInputs(s, scenarioId, 'schedule'), allocation: scenarioInputs(s, scenarioId, 'allocation'), 'asset-category': scenarioInputs(s, scenarioId, 'asset-category'), asset: scenarioInputs(s, scenarioId, 'asset'), debt: scenarioInputs(s, scenarioId, 'debt'), equity: scenarioInputs(s, scenarioId, 'equity'), 'tax-policy': scenarioInputs(s, scenarioId, 'tax-policy'), 'workbook-model': scenarioInputs(s,scenarioId,'workbook-model') },
  }
