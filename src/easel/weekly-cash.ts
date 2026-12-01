@@ -1,9 +1,15 @@
 import { bankCashAuthority, plaidCashSource } from './plaid-connection'
 // FIN-007: a dated plan schedule, distinct from bank balances or open-item actuals.
-import { requireFinance } from './access'
+import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
+import { requireFinance, requirePayDetail } from './access'
+import { workingCalculation } from './calculation'
 import type { Context } from './context'
-import { periodForKey } from './fiscal-calendar'
-import { requireEditable } from './model'
+import type { ReadEstimatedPayroll } from './daily-cash'
+import type { Calculation } from './engine'
+import { datePeriod, periodForKey, type CalendarWorkspace } from './fiscal-calendar'
+import { requireEditable, workspace } from './model'
+import { scopedReader } from './group-projections'
+import { readPayrollSchedule } from './payroll-file'
 import { bump } from './plan'
 import { scenarioAccess } from './scenario-access'
 import { scenarioView } from './views'
@@ -16,10 +22,37 @@ export function cashDate(value: unknown): string {
  return value
 }
 export type CashOverlay = { currency: string; asOf: string; digest: string; remove: {date:string;collections:number;payments:number}[]; add: {date:string;collections:number;payments:number}[] }
+type PayrollSource = { rows: Awaited<ReturnType<typeof readPayrollSchedule>>['rows']; estimates: Parameters<ReadEstimatedPayroll>[0] }
+
 export async function weeklyCash(c: Context, id: string, requested?: string, requestedBasis = 'plan', overlay?: CashOverlay) {
- requireThat(['plan', 'bank'].includes(requestedBasis), 'Choose plan or bank cash basis')
+ requireThat(requestedBasis === 'plan' || requestedBasis === 'bank', 'Choose plan or bank cash basis')
  if (requestedBasis === 'bank') bankCashAuthority(c)
- const v = await scenarioView(c, id), calc = v.calculation
+ return cashWindow(c, await scenarioView(c, id), requested, requestedBasis, overlay)
+}
+
+export async function weeklyPayrollCash(c: Context, id: string, input: Data) {
+ requireFinance(c.x)
+ requirePayDetail(c.x)
+ const { token, agent, scheduler, sheetAddon } = c.x.actor
+ requireThat(!token && !agent && !scheduler && !sheetAddon && !scopedReader(c.x), 'Use a native finance session with company-wide access for payroll schedules', 403)
+ const scenario = scenarioAccess(c.s, c.x, id)
+ requireEditable(c.s, c.x, scenario, null)
+ requireThat(scenario.revision === input.revision, 'The scenario changed; review the payroll schedule again', 409)
+ requireThat(input.format === undefined || input.format === 'xlsx', 'Choose a payroll preview or Excel export')
+ const basis = input.basis ?? 'plan'
+ requireThat(basis === 'plan' || basis === 'bank', 'Choose plan or bank cash basis')
+ if (basis === 'bank') bankCashAuthority(c)
+ const source = await readPayrollSchedule(input.csv)
+ let estimates: PayrollSource['estimates'] = new Map()
+ const calculation = await workingCalculation(c, id, undefined, rows => { estimates = rows })
+ const view = await cashWindow(c, { scenario, workspace: workspace(c.s), calculation }, input.start, basis, undefined, { rows: source.rows, estimates })
+ const fingerprint = sha256(canonicalJson({ scenario: id, revision: scenario.revision, sha: source.sha, view }))
+ if (input.format === 'xlsx') requireThat(input.fingerprint === fingerprint, 'The payroll schedule or cash basis changed; review again before exporting', 409)
+ return { ...view, fingerprint }
+}
+
+async function cashWindow(c: Context, v: { scenario: Data; workspace: CalendarWorkspace; calculation: Calculation }, requested: string | undefined, requestedBasis: 'plan' | 'bank', overlay?: CashOverlay, payroll?: PayrollSource) {
+ const calc = v.calculation
  const bank = requestedBasis === 'bank' ? await plaidCashSource(c) : null
  if (bank) {
   requireThat(v.scenario.status === 'working', 'Bank cash is a current observation; captured versions retain their planned cash', 409)
@@ -35,6 +68,33 @@ export async function weeklyCash(c: Context, id: string, requested?: string, req
  if (!calc.dailyCash) return { available: false, reason: 'This captured version predates dated cash schedules; its monthly cash remains available.', currency: calc.currency, start, weeks: [], reconciliation: [] }
  if (anchor) requireThat(start >= anchor, 'Start cash after its observed balance date', 409)
  let scheduledRows=calc.dailyCash
+ const payrollSchedule = payroll?.rows.map(({ line, plannedDate, runDate, payments, currency }) => {
+  requireThat(currency === calc.currency, `Row ${line}: payroll and scenario currencies differ`, 409)
+  for (const date of [plannedDate, runDate]) {
+   requireThat(date >= first && date <= last, `Row ${line}: payroll dates must be within the plan horizon`, 409)
+   requireThat(!calc.actualsThrough || datePeriod(v.workspace, date) > calc.actualsThrough, `Row ${line}: payroll dates must be in open accounting periods`, 409)
+   requireThat(!anchor || date >= anchor, `Row ${line}: payroll dates must be after the bank observation`, 409)
+  }
+  const estimate = payroll.estimates.get(plannedDate)
+  requireThat(estimate && Number.isSafeInteger(estimate.payments) && estimate.payments > 0, `Row ${line}: no positive payroll estimate on ${plannedDate}`, 409)
+  return { plannedDate, runDate, estimatedPayments: estimate.payments, payments }
+ })
+ if (payroll && payrollSchedule) {
+  const byDate = new Map(scheduledRows.map(row => [row.date, { ...row }]))
+  for (const row of payrollSchedule) {
+   const previous = byDate.get(row.plannedDate)!
+   previous.payments -= row.estimatedPayments
+   previous.assumed = payroll.estimates.get(row.plannedDate)!.otherAssumed
+   requireThat(Number.isSafeInteger(previous.payments), 'Cash exceeds exact minor units', 409)
+  }
+  for (const run of payrollSchedule) {
+   const row = byDate.get(run.runDate) ?? { date: run.runDate, collections: 0, payments: 0, assumed: false }
+   row.payments += run.payments
+   requireThat(Number.isSafeInteger(row.payments), 'Cash exceeds exact minor units', 409)
+   byDate.set(run.runDate, row)
+  }
+  scheduledRows = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
+ }
  if(overlay){
   const byDate=new Map(scheduledRows.map(r=>[r.date,{...r}]))
   for(const removed of overlay.remove){
@@ -72,7 +132,8 @@ export async function weeklyCash(c: Context, id: string, requested?: string, req
   const scheduled = baseline + netThrough(date), weekly = scheduled + adjustment
   return [{ month: m.month, date, monthly: m.closing, scheduled, adjustment, weekly, difference: weekly - m.closing, incomplete: !!m.incompleteReasons?.length }]
  })
- return { ...(overlay?{openItems:{asOf:overlay.asOf,digest:overlay.digest},sourcePreview:true}:{}), available: true, currency: calc.currency, start, weeks, reconciliation, ...(bank ? { bank: { asOf: bank.asOf, balanceCents: bank.balanceCents, accountCount: bank.accountCount }, bankBasis: true } : {}), basis: overlay ? `Reviewed Pantry open-item forecast preview as of ${overlay.asOf}. Each source cent replaces explicitly reviewed planned cash or is explicitly marked additional. Monthly plan is unchanged; differences and weekly notes remain visible.${bank ? ' Opening uses the observed Plaid bank balance.' : ' Opening rolls planned cash through the observation date.'}` : bank ? `Planning estimate from Plaid bank balance observed ${bank.asOf}, ${bank.accountCount} depository accounts; not ledger actuals. Forecast events start the next UTC day; posted historical movements are not counted again. Monthly differences remain visible. Overrides before the bank observation are excluded.` : 'Planning estimate from forecast schedules; no bank balance or open invoices or bills feed. Undated cash uses period end; debt draws use period start. Overrides adjust weekly cash only and settle on week end.' }
+ const basis = overlay ? `Reviewed Pantry open-item forecast preview as of ${overlay.asOf}. Each source cent replaces explicitly reviewed planned cash or is explicitly marked additional. Monthly plan is unchanged; differences and weekly notes remain visible.${bank ? ' Opening uses the observed Plaid bank balance.' : ' Opening rolls planned cash through the observation date.'}` : bank ? `Planning estimate from Plaid bank balance observed ${bank.asOf}, ${bank.accountCount} depository accounts; not ledger actuals. Forecast events start the next UTC day; posted historical movements are not counted again. Monthly differences remain visible. Overrides before the bank observation are excluded.` : 'Planning estimate from forecast schedules; no bank balance or open invoices or bills feed. Undated cash uses period end; debt draws use period start. Overrides adjust weekly cash only and settle on week end.'
+ return { ...(overlay?{openItems:{asOf:overlay.asOf,digest:overlay.digest},sourcePreview:true}:{}), available: true, currency: calc.currency, start, weeks, reconciliation, ...(bank ? { bank: { asOf: bank.asOf, balanceCents: bank.balanceCents, accountCount: bank.accountCount }, bankBasis: true } : {}), ...(payrollSchedule ? { payrollSchedule } : {}), basis: payrollSchedule ? `Payroll schedule preview. Uploaded runs replace the reviewed payroll estimates in weekly cash. ${basis}` : basis }
 }
 export async function weeklyCashCommand(c: Context, op: string, b: Data) {
  if (op !== 'weekly-cash-override') return undefined

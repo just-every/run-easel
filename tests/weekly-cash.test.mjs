@@ -3,6 +3,69 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 import { readWorkbook, proveFormulas } from './spreadsheet-proof.mjs'
 
+test('FIN-007 reviewed New Year payroll replaces one estimate across weeks and leaves the month-end difference visible', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Holiday payroll', currency: 'USD', fiscalYearStart: 10, planStart: '2026-10' })
+ const department = (await h.command('department', { name: 'Operations' })).id
+ const payroll = (await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })).id
+ const spend = (await h.command('line', { name: 'Software', type: 'operating-expense' })).id
+ const scenario = (await h.get('/api/easel/state')).scenarios[0].id
+ await h.command('scenario-cash', { scenario, basis: 'estimate', opening: '10000', collectionLag: 0, paymentLag: 0 })
+ await h.command('position', { scenario, department, line: payroll, start: '2027-01', title: 'Private payroll sentinel', annualSalary: '1200', onCostPercent: 0, payDay: 1, secondPayDay: 15 })
+ await h.command('expense', { scenario, department, line: spend, start: '2027-01', kind: 'one-off', name: 'Software renewal', amount: '23', paymentMethod: 'date', paymentDate: '2027-01-01' })
+ await h.command('weekly-cash-override', { scenario, start: '2027-01-01', adjustment: '0.19', note: 'Customer timing' })
+ const planPath = `/api/easel/scenario/${scenario}`
+ const start = '2026-12-25', cashPath = `/api/easel/weekly-cash/${scenario}`
+ const planned = await h.get(planPath), baseline = await h.get(`${cashPath}?start=${start}`)
+ const headers = 'Planned Pay Date,Run Date,Amount,Currency\n'
+ const run = '2027-01-01,2026-12-31,51.23,USD'
+ const request = { csv: headers + run, revision: planned.scenario.revision, start }
+ const post = (body = request, actor = h.owner) => h.send(`${cashPath}/payroll-schedule`, body, actor)
+ const reviewed = await post()
+ assert.equal(reviewed.status, 200, reviewed.text)
+ const view = reviewed.value
+ assert.equal(view.weeks.length, 13)
+ assert.deepEqual(view.payrollSchedule, [{ plannedDate: '2027-01-01', runDate: '2026-12-31', estimatedPayments: 5000, payments: 5123 }])
+ assert.deepEqual(baseline.weeks.slice(0, 4).map(w => w.payments), [0, 7300, 0, 5000])
+ assert.deepEqual(view.weeks.slice(0, 4).map(w => w.payments), [5123, 2300, 0, 5000], 'the run moves once; same-day software and the second paycheck stay put')
+ assert.equal(view.weeks[1].note, 'Customer timing')
+ assert.equal(view.reconciliation[0].monthly, baseline.reconciliation[0].monthly)
+ assert.equal(view.reconciliation[0].difference, -5123, 'December weekly cash reflects the early run')
+ assert.equal(view.reconciliation[1].difference, -104, 'January retains the difference in amount and the existing override')
+ assert.doesNotMatch(reviewed.text, /Private payroll sentinel|Software renewal/)
+ assert.deepEqual((await post()).value, view, 'repeating the review cannot double the run')
+
+ const workbookRequest = { ...request, fingerprint: view.fingerprint, format: 'xlsx' }
+ const xlsx = await h.mf.dispatchFetch(h.origin + cashPath + '/payroll-schedule', { method: 'POST', headers: { cookie: h.owner, origin: h.origin, 'content-type': 'application/json' }, body: JSON.stringify(workbookRequest) })
+ assert.equal(xlsx.status, 200)
+ const book = await readWorkbook(await xlsx.arrayBuffer()); proveFormulas(book)
+ assert.equal(book.getWorksheet('Weekly cash').getCell('E4').value, 5123)
+ assert.equal(book.getWorksheet('Reconciliation').getCell('F3').result, -5123)
+ assert.deepEqual(book.getWorksheet('Payroll replacements').getRow(3).values.slice(1), ['2027-01-01', 5000, '2026-12-31', 5123])
+ for (const [body, status, error] of [
+  [{ csv: headers + run + '\n' + run }, 400, /only once/],
+  [{ csv: headers + run.replace('2026-12-31', '2026-02-30') }, 400, /real calendar date/],
+  [{ csv: headers + run.replace('2026-12-31', '2026-09-30') }, 409, /plan horizon/],
+  [{ csv: headers + run.replace('51.23', '51.234') }, 400, /two decimal places|at most 2 decimal places/],
+  [{ csv: headers + run.replace('USD', 'EUR') }, 409, /currencies differ/],
+  [{ csv: headers + run.replace('2027-01-01', '2027-01-02') }, 409, /no positive payroll estimate/],
+  [{ ...workbookRequest, csv: headers + run.replace('51.23', '51.24') }, 409, /changed/],
+  [{ revision: planned.scenario.revision - 1 }, 409, /scenario changed/],
+ ]) {
+  const refused = await post({ ...request, ...body })
+  assert.equal(refused.status, status, refused.text)
+  assert.match(refused.text, error)
+ }
+ const viewer = await h.person('payroll-viewer@example.test', 'viewer')
+ assert.equal((await post(request, viewer)).status, 403)
+ assert.deepEqual(await h.get(planPath), planned, 'the file does not change monthly forecasts or scenario revision')
+ assert.deepEqual(await h.get(`${cashPath}?start=${start}`, viewer), baseline)
+ await h.command('approve-budget', { scenario, revision: planned.scenario.revision })
+ const frozen = await h.get(planPath)
+ assert.equal((await post({ ...request, revision: frozen.scenario.revision })).status, 409)
+ assert.deepEqual(await h.get(`${cashPath}?start=${start}`), baseline)
+})
+
 test('FIN-007 dated plan collections, payroll, spend and funding reconcile to monthly cash; noted overrides carry forward without changing frozen versions', async t => {
  const h = await harness(); t.after(() => h.close())
  await h.command('workspace', { name: 'Harbor services', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })

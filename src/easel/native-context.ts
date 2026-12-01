@@ -1,6 +1,7 @@
 import { requireIntacctHistory,ledgerEntity } from './ledger-scope'
 import { actualCells } from './actuals-read'
 import type { Context } from './context'
+import type { ReadEstimatedPayroll } from './daily-cash'
 import { prepareCalculation, type Calculation, type Model } from './engine'
 import { historySourceMonths, assertHistorySources, historyOverlay } from './history-sources'
 import { ledgerContext } from './ledger-context'
@@ -12,7 +13,7 @@ import { addMonths, range } from './months'
 import { get, requireThat, type Data } from './types'
 
 /** Load source material once; references consume availability lazily during evaluation. */
-export async function calculateNativeContext(c:Context,scenario:string,through?:string):Promise<Calculation> {
+export async function calculateNativeContext(c:Context,scenario:string,through?:string,readPayroll?:ReadEstimatedPayroll):Promise<Calculation> {
  const models=new Map<string,Model>(),frozen=new Map<string,Calculation>(),ledgers=new Map<string,Awaited<ReturnType<typeof ledgerContext>>>()
  const sourceDefinitions:Data={versions:{},actuals:[]}
  async function load(id:string):Promise<void>{
@@ -34,7 +35,7 @@ export async function calculateNativeContext(c:Context,scenario:string,through?:
  const graphs=new Map<string,NativeGraph>()
  const runtime=nativeRuntime(id=>{
   const saved=frozen.get(id);if(saved)return {frozen:saved}
-  let g=graphs.get(id);if(!g){const m=models.get(id);requireThat(m,`Missing version '${id}'`,409);g=prepareCalculation(m,actualsByScenario.get(id)??[],ledgers.get(id));graphs.set(id,g)}return g
+  let g=graphs.get(id);if(!g){const m=models.get(id);requireThat(m,`Missing version '${id}'`,409);g=prepareCalculation(m,actualsByScenario.get(id)??[],ledgers.get(id),id===scenario?readPayroll:undefined);graphs.set(id,g)}return g
  },(line,department,month,id)=>{
   requireIntacctHistory(c.s,month,ledgerEntity(c.s,id))
   const overlay=overlays.get(id),actuals=actualsByScenario.get(id)??[]

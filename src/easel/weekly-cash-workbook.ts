@@ -11,5 +11,11 @@ export function weeklyCashWorkbook(view: Data): Uint8Array {
   const r = rec.length + 1
   rec.push([m.date, m.monthly, m.scheduled, m.adjustment, { formula: `C${r}+D${r}`, value: m.weekly }, { formula: `E${r}-B${r}`, value: m.difference }, m.incomplete ? 'Incomplete' : 'Current plan schedule'])
  }
- return workbook([{ name: 'Weekly cash', rows }, { name: 'Reconciliation', rows: rec }])
+ const sheets = [{ name: 'Weekly cash', rows }, { name: 'Reconciliation', rows: rec }]
+ if (view.payrollSchedule) sheets.push({ name: 'Payroll replacements', rows: [
+  [`${view.currency} minor units (100 = 1 currency unit)`],
+  ['Planned pay date', 'Estimated payroll removed', 'Run date', 'Run amount'],
+  ...view.payrollSchedule.map((row: Data) => [row.plannedDate, row.estimatedPayments, row.runDate, row.payments]),
+ ] })
+ return workbook(sheets)
 }

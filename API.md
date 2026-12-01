@@ -597,6 +597,12 @@ Native company-wide finance uses `GET /api/easel/connections/plaid` and `POST /a
 
 `cash-alert-rule-save` also accepts `kind: "bank-below-plan"` with the existing amount/percent threshold fields. It compares fresh bank cash with the approved budget's dated cash on that observation date, retaining source labels and the existing deduplication, worsening, interval and acknowledgment rules. Other cash rules keep their existing ledger/forecast semantics. Conservative finance-only bank-data audience approval remains pending in CONTRACT/ACCEPTANCE.
 
+### Reviewed payroll schedule (FIN-007)
+
+`POST /api/easel/weekly-cash/:scenario/payroll-schedule` accepts `csv`, the working scenario's numeric `revision`, optional `start` and `basis` (`plan` or `bank`). Use the CSV headers `Planned Pay Date,Run Date,Amount,Currency` and YYYY-MM-DD dates. Each distinct planned date replaces its entire positive estimated payroll total with the aggregate run amount in the scenario currency. Both dates must fall in open periods within the plan horizon and, on the bank basis, after the observation date. Native company-wide finance with Pay detail can review the result.
+
+The preview returns the 13-week schedule, month-end reconciliation, `payrollSchedule` replacements in minor units and a `fingerprint`. To export the same formula workbook, resend the request with `format: "xlsx"` and that fingerprint. The monthly plan and saved weekly cash remain available independently of the temporary file review.
+
 ## Reviewed owner assumptions and source refreshes
 
 Native finance enables `owner-question-settings {enabled}` before asking `owner-question-ask {scenario,scenarioRevision,kind,originId,field,owner,source,question,dueAt}`. `GET /api/easel/owner-questions` lists only current permitted questions. The bound native owner answers with `owner-question-answer {id,revision,choice:yes|no|new-date,date?}`. Finance can override with `owner-question-override` plus `note`, cancel with `owner-question-cancel` plus `reason`, check unanswered deadlines with `owner-question-escalate`, or prepare a recalculated draft with `owner-question-propose {id,revision}`. All remain separate from ordinary finance submission/promotion. Current explicit fields are contract `startDate`, hire `plannedStartDate` and one-off expense `paymentDate`.
