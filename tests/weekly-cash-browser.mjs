@@ -185,7 +185,32 @@ try {
   await panel().getByRole('button', { name: 'Download combined cash Excel', exact: true }).click()
   const splitBook = await readWorkbook(await readFile(await (await splitDownload).path())); proveFormulas(splitBook)
   assert.equal(splitBook.getWorksheet('Weekly cash').getCell('G7').value.result, 972124)
-  await timing.getByLabel('Collection date 1', { exact: true }).fill('2026-02-09')
+  const exportPath = '**/pantry/cash-forecast'
+  const { promise: fetched, resolve: markFetched, reject: fetchFailed } = Promise.withResolvers()
+  const { promise: release, resolve: finishExport } = Promise.withResolvers()
+  const holdExport = async route => {
+   try {
+    const response = await route.fetch()
+    markFetched(response.status())
+    await release
+    await route.fulfill({ response })
+   } catch (error) { fetchFailed(error) }
+  }
+  let staleDownloads = 0
+  const countDownload = () => { staleDownloads++ }
+  page.on('download', countDownload)
+  await page.route(exportPath, holdExport)
+  const exportResponse = page.waitForResponse(r => r.url().endsWith('/pantry/cash-forecast'))
+  try {
+   await panel().getByRole('button', { name: 'Download combined cash Excel', exact: true }).click()
+   assert.equal(await fetched, 200)
+   await timing.getByLabel('Collection date 1', { exact: true }).fill('2026-02-09')
+  } finally { finishExport() }
+  await (await exportResponse).finished()
+  await settle(page)
+  await page.unroute(exportPath, holdExport)
+  page.off('download', countDownload)
+  assert.equal(staleDownloads, 0, 'Editing timing cancels delivery of an in-flight workbook')
   assert.equal(await panel().getByRole('heading', { name: 'Combined cash forecast', exact: true }).count(), 0)
   assert.equal(await panel().getByRole('button', { name: 'Preview combined cash', exact: true }).count(), 0)
   provider.openInvoiceCents = 5000; provider.reversed = false

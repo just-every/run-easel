@@ -94,8 +94,10 @@ export async function pantryCash(c:Context,env:Bindings,b:Data) {
   else events.push(event)
  }
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))
- // The sorted events bind each finance-entered installment's invoice, date and cents to the digest.
- return {asOf,currency:business[0].currency,events,unresolved,complete:!unresolved.length,digest:pantryDigest({asOf,events,unresolved}),basis:'Pantry open-item source preview only. Current open balances are read now; paid history is bounded by the observation date. No plan, monthly forecast, bank balance or weekly override is changed.'}
+ const {id:businessId,currency}=business[0]
+ // Reconnecting requires a new review even when the replacement source has identical open items.
+ const digest=pantryDigest({connection:key.connectionFingerprint,businessId,currency,asOf,events,unresolved})
+ return {asOf,currency,events,unresolved,complete:!unresolved.length,digest,basis:'Pantry open-item source preview only. Current open balances are read now; paid history is bounded by the observation date. No plan, monthly forecast, bank balance or weekly override is changed.'}
 }
 
 /** Read-only combined view. Finance accounts for every source cent explicitly;

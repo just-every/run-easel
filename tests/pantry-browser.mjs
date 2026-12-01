@@ -56,6 +56,7 @@ try {
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000})
   await page.goto(origin+'/app?tab=settings')
+  await connection().getByRole('row',{name:'Additional scopes for 13-week cash invoices:read, bills:read, payments:read',exact:true}).waitFor()
   await connection().getByLabel('Pantry read credential',{exact:true}).fill(pantryGrant.key)
   await connection().getByLabel('Allow read-only Pantry accounts, periods, posted journals and financial reports',{exact:true}).check()
   await action('/connections/pantry/connect',()=>connection().getByRole('button',{name:'Connect Pantry',exact:true}).click())

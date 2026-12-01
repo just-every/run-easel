@@ -247,6 +247,28 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  const staleBalance=await forecast()
  assert.equal(staleBalance.status,409,staleBalance.text)
  assert.match(staleBalance.value.error,/current open balance/)
+ assert.equal((await forecast({format:'xlsx'})).status,409,'Excel rechecks the source balance')
+ provider.openInvoiceCents=0
+ assert.equal((await forecast()).status,409,'A closed invoice cannot use the reviewed installments')
+ provider.openInvoiceCents=5001
+ provider.reversed=false
+ assert.equal((await forecast()).status,409,'A newly usable history invalidates the curve')
+ const originalDates=provider.openInvoiceDates
+ provider.openInvoiceDates={issue_date:'2026-01-01',due_date:'2026-01-15'}
+ const overdue=await read()
+ assert.equal(overdue.status,200,overdue.text)
+ assert.equal(overdue.value.unresolved[0].date,'2026-01-27')
+ assert.equal(overdue.value.unresolved[0].collectionCurveAllowed,true)
+ assert.equal((await read({collectionCurves})).value.complete,true,'Finance can date an invoice whose expected collection has passed')
+ provider.openInvoiceDates=originalDates
+ provider.reversed=true
+ assert.equal((await forecast()).status,200)
+ assert.equal((await h.send('/api/easel/connections/pantry/disconnect',{},h.owner)).status,200)
+ assert.equal((await h.send('/api/easel/connections/pantry/connect',pantryGrant,h.owner)).status,200)
+ const reconnected=await forecast()
+ assert.equal(reconnected.status,409)
+ assert.match(reconnected.value.error,/preview the source again/,'A different connection needs a new review even if all open items match')
+ provider.openInvoiceCents=5000
  provider.reversed=false
  assert.equal((await h.send('/api/easel/pantry/cash',{asOf:'2026-01-31'},h.owner)).status,400)
  assert.deepEqual((await h.get(`/api/easel/scenario/${scenario}`)),planned)
@@ -257,6 +279,10 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  provider.status=200
  await h.command('approve-budget',{scenario,revision:planned.scenario.revision})
  const frozen=await h.get(`/api/easel/scenario/${scenario}`)
- assert.equal((await h.send('/api/easel/pantry/cash-forecast',{...request,revision:frozen.scenario.revision},h.owner)).status,409)
+ const frozenSource=await read()
+ assert.equal(frozenSource.status,200,frozenSource.text)
+ const frozenReview=await h.send('/api/easel/pantry/cash-forecast',{...request,sourceFingerprint:frozenSource.value.digest,revision:frozen.scenario.revision},h.owner)
+ assert.equal(frozenReview.status,409)
+ assert.match(frozenReview.value.error,/captured cash schedules/)
  assert.deepEqual(await h.get(`/api/easel/scenario/${scenario}`),frozen)
 })

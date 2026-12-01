@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Action, api, decimalText, Field, Form, money, Table, useDate, type D } from './shared'
 
 function minor(value: unknown) {
@@ -55,6 +55,7 @@ function InvoiceCollectionFields({ invoice, currency, onEdit }: { invoice: Colle
 export function PantryCashReview({ scenario, basis, start, render }: { scenario: string; basis: string; start: string; render: (view: D) => ReactNode }) {
  const [review, setReview] = useState<D | null>(null), [result, setResult] = useState<D | null>(null), [request, setRequest] = useState<D | null>(null)
  const date = useDate(), generation = useRef(0)
+ useEffect(() => () => { generation.current++ }, [])
  const [timingDirty, setTimingDirty] = useState(false), [exportError, setExportError] = useState('')
  const invalidate = () => { generation.current++; setResult(null); setRequest(null); setExportError('') }
  const editTiming = () => { invalidate(); setTimingDirty(true) }
@@ -123,11 +124,16 @@ export function PantryCashReview({ scenario, basis, start, render }: { scenario:
   {result && request && <div aria-label="Combined cash forecast">
    <h3>Combined cash forecast</h3>
    <Action label="Download combined cash Excel" run={async () => {
+    const current = generation.current
     try {
      const response = await cashResponse('cash-forecast', { ...request, format: 'xlsx' })
-     const url = URL.createObjectURL(await response.blob()), link = document.createElement('a')
+     const bytes = await response.blob()
+     if (current !== generation.current) return
+     const url = URL.createObjectURL(bytes), link = document.createElement('a')
      link.href = url; link.download = 'easel-combined-cash.xlsx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (error) { invalidate(); setExportError((error as Error).message) }
+    } catch (error) {
+     if (current === generation.current) { invalidate(); setExportError((error as Error).message) }
+    }
    }} />
    {render(result)}
   </div>}

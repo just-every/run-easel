@@ -692,8 +692,12 @@ changed sources, stale revisions and captured scenarios refuse. Bank mode
 requires a bank observation on the source observation date. The thirteen-week
 preview starts after that date, keeps other planned events and noted overrides,
 and displays monthly differences without changing the monthly plan. Set
-`format` to `xlsx` for the same formula workbook. The native review is in
-Overview under 13-week cash and Pantry open items.
+`format` to `xlsx` for the weekly totals, override notes and reconciliation
+in a formula workbook. The workbook has no import path and does not carry
+the individual installments or invoice identifiers. Reconnecting Pantry
+requires a new source preview. In Settings, the Pantry connection lists the
+additional open-item scopes. The native review is in Overview under 13-week
+cash and Pantry open items.
 
 
 ## Native financial connections

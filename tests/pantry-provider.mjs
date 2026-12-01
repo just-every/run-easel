@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 export const pantryGrant={key:'synthetic-easel-1',consent:true}
 export function pantryProvider() {
- const state={amount:10000,revision:'synthetic-easel-revision-1',status:200,changed:false,badCursor:false,pageSize:100,reversed:false,openInvoiceCents:5000,reads:[],extraAccounts:[],extraEntries:[],entries:null,periods:null}
+ const state={amount:10000,revision:'synthetic-easel-revision-1',status:200,changed:false,badCursor:false,pageSize:100,reversed:false,openInvoiceCents:5000,openInvoiceDates:{issue_date:'2026-02-01',due_date:'2026-02-10'},reads:[],extraAccounts:[],extraEntries:[],entries:null,periods:null}
  const accounts=[{id:'synthetic-easel-2',code:'1000',name:'Cash',type:'asset'},{id:'synthetic-easel-3',code:'4000',name:'Services',type:'income'}]
  const entries=()=>[{id:'synthetic-easel-4',entry_date:'2026-01-15',status:'posted',revision:state.revision,lines:[{id:'synthetic-easel-5',account_id:accounts[0].id,debit_cents:state.amount,credit_cents:0,class_name:'Operations',location_name:'East',project_name:''},{id:'synthetic-easel-6',account_id:accounts[1].id,debit_cents:0,credit_cents:state.amount,class_name:'Operations',location_name:'East',project_name:''}]}]
  state.outbound=async request=>{
@@ -23,7 +23,7 @@ export function pantryProvider() {
    return Response.json({basis:'accrual',asOf:u.searchParams.get('to'),balanced:true,debit,credit,rows})
   }
   const invoice=(id,overrides={})=>({id,kind:'invoice',customer_id:'synthetic-easel-7',status:'issued',issue_date:'2026-01-01',due_date:'2026-01-10',total_cents:10000,open_cents:0,...overrides})
-  if(path==='invoices')return page([invoice('synthetic-easel-8'),invoice('synthetic-easel-9',{issue_date:'2026-02-01',due_date:'2026-02-10',open_cents:state.openInvoiceCents})],'invoices')
+  if(path==='invoices')return page([invoice('synthetic-easel-8'),invoice('synthetic-easel-9',{...state.openInvoiceDates,open_cents:state.openInvoiceCents})],'invoices')
   if(path==='bills')return page([{id:'synthetic-easel-10',status:'posted',bill_date:'2026-02-01',due_date:'2026-02-15',total_cents:3000,open_cents:2000}],'bills')
   if(path==='payments')return page([{id:'synthetic-easel-11',direction:'received',payment_date:'2026-01-22',reversal_id:state.reversed?'synthetic-easel-12':null,allocations:[{target_kind:'invoice',target_id:'synthetic-easel-8',amount_cents:10000}]}],'payments')
   assert.fail(`Unexpected Pantry read ${path}`)

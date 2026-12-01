@@ -4,6 +4,7 @@ import { Fault, requireThat, type Data } from './types'
 
 export const PANTRY_PURPOSE = 'easel:pantry:read:v1'
 export const PANTRY_SCOPES = ['business:read', 'accounts:read', 'periods:read', 'journals:read', 'reports:read']
+export const PANTRY_OPEN_ITEM_SCOPES = ['invoices:read', 'bills:read', 'payments:read']
 export type PantryKey = { origin: string; token: string }
 export function pantryOrigin(env: Bindings) {
  let url: URL

@@ -15,7 +15,8 @@ export function PantryConnection() {
    <Table caption="Pantry connection" heads={['Setting','Value']}>
     <tr><td>Status</td><td>{connection.connected?'Connected':'Disconnected'}</td></tr>
     <tr><td>Origin</td><td>{connection.origin??'Not configured'}</td></tr>
-    <tr><td>Read scopes</td><td>{connection.scopes.join(', ')}</td></tr>
+    <tr><td>Ledger read scopes</td><td>{connection.scopes.join(', ')}</td></tr>
+    <tr><td>Additional scopes for 13-week cash</td><td>{connection.openItemScopes.join(', ')}</td></tr>
     <tr><td>Schedule</td><td>{connection.schedule}</td></tr>
     {connection.owner && <tr><td>Owner</td><td>{connection.owner}</td></tr>}
     {connection.suffix && <tr><td>Last credential suffix</td><td>••••{connection.suffix}</td></tr>}
