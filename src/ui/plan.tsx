@@ -31,8 +31,9 @@ export function Plan({ state, refresh }: Shared) {
  const [ticket] = useState({ n: 0 })
  const load = async () => { const mine = ++ticket.n; try { const value = await api(`scenario/${id}`); if (mine === ticket.n) { setView(value); setLoadError('') } } catch (error) { if (mine === ticket.n) { setView(null); setLoadError((error as Error).message) } } }
  useEffect(() => { setView(null); if (id) void load() }, [id, state])
- if (loadError && !view) return <section className="card"><h2>Plan unavailable</h2><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Reload plan</button></section>
- if (!editable.length) return <section className="card"><p>There is nothing for you to edit right now. Contributors edit the budget once finance requests their department's submission, and their own proposals.</p></section>
+ const headcount = <HeadcountPlanning state={state} refresh={refresh} />
+ if (loadError && !view) return <>{headcount}<section className="card"><h2>Plan unavailable</h2><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Reload plan</button></section></>
+ if (!editable.length) return <>{headcount}<section className="card"><p>Contributors edit the budget once finance requests their department's submission. They can also edit their own scenario proposals.</p></section></>
  const save = async (op: string, body: D) => { await command(op, { ...body, ...(!body.id ? { dimensions: body.dimensions ?? newDimensions } : {}), scenario: id }); setEditing(null); setRound(r => r + 1); await load(); await refresh() }
  const remove = async (kind: string, inputId: string) => { await command('input-delete', { kind, id: inputId }); await load(); await refresh() }
  const currency = view?.workspace.currency ?? state.workspace.currency
@@ -52,6 +53,7 @@ export function Plan({ state, refresh }: Shared) {
   <GaugeFreshness rows={view?.gaugeFreshness} />
   <div className="row spread controls"><ScenarioPicker scenarios={editable} value={id} onChange={v => { setId(v); setEditing(null); setNewDimensions({}) }} />{sc && <span>Revision {sc.revision}</span>}</div>
   {sc?.kind === 'proposal' && <p className="notice">Proposal: {sc.request} — changes here stay in this proposal until finance promotes it.</p>}
+  {headcount}
 
   {!!view?.dimensionStructure?.dimension.length && <section className="card" aria-label="Dimensions for new inputs"><h2>Dimensions for new inputs</h2>
    <p>Choose the members for new drivers, positions and expenses in this plan. Existing inputs keep their own members when edited.</p>
@@ -164,4 +166,52 @@ export function Plan({ state, refresh }: Shared) {
    </Form>
   </section>}
  </>
+}
+
+function HeadcountPlanning({ state, refresh }: Pick<Shared, 'state' | 'refresh'>) {
+ const { me } = state
+ if (me.role === 'viewer') return null
+ const finance = me.role === 'finance'
+ const canCost = finance && me.payDetail
+ const forecasts = state.scenarios.filter((s: D) => s.kind === 'forecast' && s.status === 'working' && !s.sandbox)
+ const departments = state.departments.filter((d: D) => finance || me.departments.includes(d.id))
+ const salaryLines = options(state.lines.filter((l: D) => l.payroll && !l.nonCash && ['cost-of-sales', 'operating-expense'].includes(l.type)))
+ const requests = state.headcountProposals ?? []
+ if (!forecasts.length && !requests.length) return null
+ return <section className="card">
+  <h2>Headcount requests</h2>
+  <p>Propose new hires by role and start date. Finance with Pay detail enters the cost and promotes the reviewed revision to the forecast.</p>
+  {forecasts.length > 0 && departments.length > 0 && <Form submit="Submit headcount request" onSubmit={async (values, form) => {
+   const target = forecasts.find((s: D) => s.id === values.scenario)
+   await command('headcount-submit', { ...values, revision: target.revision, dimensions: dimensionValues(values) })
+   form.reset()
+   await refresh()
+  }}>
+   <Field label="Forecast" name="scenario" options={options(forecasts)} defaultValue={defaultScenario(forecasts)} />
+   <Field label="Department" name="department" options={options(departments)} defaultValue={departments.length === 1 ? departments[0].id : undefined} />
+   <Field label="Role title" name="role" hint="Use a job title for the planned hires." />
+   <Field label="Number of hires" name="count" type="number" defaultValue="1" />
+   <Field label="Planned start date" name="plannedStartDate" type="date" />
+   <DimensionFields structure={{ dimension: state.dimensions, 'dimension-member': state.dimensionMembers }} />
+  </Form>}
+  {requests.map((request: D) => {
+   const forecast = state.scenarios.find((s: D) => s.id === request.scenario)
+   const department = state.departments.find((d: D) => d.id === request.department)
+   const { id, revision, cost } = request
+   const status = request.stale ? 'Forecast changed' : { submitted: 'Awaiting costing', costed: 'Ready to promote', promoted: 'Promoted' }[request.status as 'submitted' | 'costed' | 'promoted']
+   return <details key={id}>
+    <summary>{request.role} · {request.count} {request.count === 1 ? 'hire' : 'hires'} · {request.plannedStartDate} · {status}</summary>
+    <p>{department?.name} · {forecast?.name} · Request revision {revision}</p>
+    {request.stale && <p>Submit a new request from the current forecast revision.</p>}
+    {cost && <p>Annual base salary per hire {money(cost.annualSalaryCents, request.currency)} · Annual base salary for all hires {money(cost.annualSalaryCents * request.count, request.currency)} · Department on-cost {decimalText(cost.onCostBps)}%</p>}
+    {canCost && !request.stale && request.status !== 'promoted' && <>
+     {salaryLines.length ? <Form key={revision} submit={cost ? 'Revise headcount cost' : 'Save headcount cost'} onSubmit={async values => { await command('headcount-cost', { ...values, id, revision }); await refresh() }}>
+      <Field label="Salary line" name="line" options={salaryLines} defaultValue={cost?.line ?? (salaryLines.length === 1 ? salaryLines[0].value : undefined)} />
+      <Field label="Annual salary per hire" name="annualSalary" defaultValue={decimalText(cost?.annualSalaryCents)} />
+     </Form> : <p>Add a cash payroll expense line in Settings to cost this request.</p>}
+     {cost && <Action label={`Promote headcount revision ${revision}`} confirm={`Add ${request.count} ${request.role} positions to ${forecast?.name}?`} run={async () => { await command('headcount-promote', { id, revision }); await refresh() }} />}
+    </>}
+   </details>
+  })}
+ </section>
 }

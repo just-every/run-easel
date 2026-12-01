@@ -355,6 +355,13 @@ A position's optional `payDay` (1–31, clamped to month end) and `payMonthOffse
 
 Pay detail (PEOPLE-005) is separate from plan access. The signed-in owner uses `POST /api/easel/command/pay-detail` with `{ "email": "analyst@example.com", "granted": true }` (or false). Contributors are limited to their current departments; viewers cannot receive the grant. Tokens keep their issuance ceiling and recheck the live grant. Complete archives and Activity require pay access; filtered scenario/workbook reads retain totals.
 
+Headcount requests use the Plan tab and the same HTTP command door.
+
+- `headcount-submit` takes `scenario` (a working forecast), its `revision`, `department`, `role` (job title), `count` (1–100), `plannedStartDate` (`YYYY-MM-DD` in an open forecast period) and optional `dimensions`. A contributor needs edit access to the requested department and dimensions.
+- `GET /api/easel/state` returns visible `headcountProposals` with request status and revision. Cost is returned only to finance with current Pay detail.
+- `headcount-cost` takes the request `id` and current `revision`, a cash payroll `line` and `annualSalary` per hire. Finance with Pay detail saves a new request revision, capturing the department on-cost default through normal position validation.
+- `headcount-promote` takes the request `id` and its reviewed `revision`. Finance with Pay detail and approval authority applies the costed request by adding the specified number of unfilled positions in one forecast revision. A stale request or changed forecast returns 409. Submission and costing do not change the forecast.
+
 Person erasure (ERASE-001): deactivate the former planning member with `member` (`active: false`), then a native finance session posts `person-erase` with `{ "email": "former@example.com" }`. The response contains the anonymous receipt id, pseudonym, changed-record counts and time. The installation owner and last finance member are protected; agents and API tokens cannot erase people. Existing sessions and credentials are revoked atomically. Snapshot reads keep their recorded digest while mapping personal attribution; native exports declare the transform and original/exported digests.
 
 ## US tax planning estimates (FIN-006)

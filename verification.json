@@ -45,6 +45,7 @@
       "commands": [
         "pnpm exec rer build",
         "node tests/approval-chains-browser.mjs",
+        "node tests/headcount-requests-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",
         "node tests/netsuite-browser.mjs --existing-build",
@@ -179,6 +180,7 @@
     "tests/gauge-utilization.test.mjs": [],
     "tests/grid.test.mjs": [],
     "tests/groups.test.mjs": [],
+    "tests/headcount-requests-browser.mjs": [],
     "tests/headcount.test.mjs": [],
     "tests/history-browser.mjs": [],
     "tests/history.test.mjs": [],

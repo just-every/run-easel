@@ -83,8 +83,10 @@ export async function stateView(c: Context) {
    const target = find(s, 'scenario', p.scenario)
    if (!target || !canSeeScenario(x, target) || !dimensionAllowed(s, x, p.dimensions, false, p.department)) return []
    if (!finance && (x.role !== 'contributor' || p.createdBy !== x.actor.email || !x.departments.includes(p.department))) return []
-   const { cost, ...request } = p
-   return [{ ...request, stale: target.revision !== p.forecastRevision && p.status !== 'promoted', ...(finance && x.payDetail && cost ? { cost: { line: cost.line, annualSalaryCents: cost.annualSalaryCents, onCostBps: cost.onCostBps } } : {}) }]
+   const { id, scenario, department, role, count, plannedStartDate, currency, revision, status, cost } = p
+   return [{ id, scenario, department, role, count, plannedStartDate, currency, revision, status,
+    stale: status !== 'promoted' && (target.revision !== p.forecastRevision || !find(s, 'department', department)),
+    ...(finance && x.payDetail && cost ? { cost: { line: cost.line, annualSalaryCents: cost.annualSalaryCents, onCostBps: cost.onCostBps } } : {}) }]
   }),
   submissions: scopedReader(x) ? [] : all(s, 'submission'),
   comments: (scopedReader(x) ? [] : all(s, 'comment')).filter(cm => canSeeScenario(x, get(s, 'scenario', cm.scenario)) && (finance || x.departments.includes(cm.department))).sort((a, b) => a.at.localeCompare(b.at)),

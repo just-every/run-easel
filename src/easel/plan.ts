@@ -23,7 +23,7 @@ import { workingCalculation } from './calculation'
 import { unfinishedWorkbook } from './calculation-dispatch'
 import { canReadNotification, financeRecipients, notify } from './notify'
 import { citesProposal, promotionEffect } from './decision-followup'
-import { all, choice, Fault, find, get, integer, optionalText, put, remove, requireThat, text, uid, type Data, type State } from './types'
+import { all, choice, Fault, find, get, integer, optionalText, put, remove, requireThat, text, uid, type Access, type Data, type State } from './types'
 
 export function bump(c: Context, scenario: Data, action: string, record: string, detail: Data = {}) {
  const before = scenario.revision, after = before + 1
@@ -64,8 +64,7 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
   const role = text(b.role, 'Role title')
   const count = integer(b.count, 'Number of hires', 1, 100)
   const plannedStartDate = text(b.plannedStartDate, 'Planned start date', 10)
-  const w = workspace(s), start = datePeriod(w, plannedStartDate)
-  requireThat(start >= w.planStart && start <= addMonths(w.planStart, (target.horizon ?? w.horizon) - 1) && (!target.actualsThrough || start > target.actualsThrough), 'Choose a start date in an open forecast period', 409)
+  const start = headcountStartPeriod(s, target, plannedStartDate)
   const id = uid()
   put(s, 'headcount-proposal', id, { scenario: target.id, forecastRevision: target.revision, department, dimensions, role, count, plannedStartDate, start, currency: model(s, target.id).workspace.currency, createdBy: x.actor.email, createdAt: c.now, revision: 1, status: 'submitted' })
   c.activity.push({ action: op, record: id, scenario: target.id, after: 1 })
@@ -78,10 +77,12 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
   const p = get(s, 'headcount-proposal', b.id, 'headcount request')
   const target = workingHeadcountForecast(s, x, p.scenario, p.forecastRevision)
   requireScenarioEdit(x, target)
+  get(s, 'department', p.department)
   requireDimensionAccess(s, x, entityDimensions(s, target.id, validateDimensions(s, p.dimensions)), p.department)
   const reviewed = integer(b.revision, 'Reviewed headcount revision', 1, Number.MAX_SAFE_INTEGER)
   requireThat(reviewed === p.revision && p.status !== 'promoted', 'The headcount request changed; review its current revision', 409)
   requireThat(p.currency === model(s, target.id).workspace.currency, 'The forecast currency changed; submit a fresh headcount request', 409)
+  requireThat(p.start === headcountStartPeriod(s, target, p.plannedStartDate), 'The forecast calendar changed; submit a fresh headcount request', 409)
   if (op === 'headcount-cost') {
    const line = headcountSalaryLine(s, b.line)
    const cost = validateInput(s, 'position', { line: line.id, department: p.department, dimensions: p.dimensions, title: p.role, start: p.start, plannedStartDate: p.plannedStartDate, annualSalary: b.annualSalary }, target.id)
@@ -306,11 +307,17 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
  return undefined
 }
 
-function workingHeadcountForecast(s: State, x: import('./types').Access, id: unknown, revision: unknown) {
+function workingHeadcountForecast(s: State, x: Access, id: unknown, revision: unknown) {
  const target = scenarioAccess(s, x, id)
  requireThat(target.kind === 'forecast' && target.status === 'working' && !target.sandbox, 'Choose a working forecast', 409)
  requireThat(integer(revision, 'Forecast revision', 1, Number.MAX_SAFE_INTEGER) === target.revision, 'The forecast changed; submit a request from its current revision', 409)
  return target
+}
+
+function headcountStartPeriod(s: State, target: Data, plannedStartDate: string) {
+ const w = workspace(s), start = datePeriod(w, plannedStartDate)
+ requireThat(start >= w.planStart && start <= addMonths(w.planStart, (target.horizon ?? w.horizon) - 1) && (!target.actualsThrough || start > target.actualsThrough), 'Choose a start date in an open forecast period', 409)
+ return start
 }
 
 function headcountSalaryLine(s: State, id: unknown) {
