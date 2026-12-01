@@ -528,11 +528,15 @@ Before pipeline capability ships, REV-001 also inherits REPORT-002 dashboard pip
 
 Before this connector ships, it inherits CONNECT-010 encrypted/excluded custody, masked status, finance-only administration, audit and truthful provider-revocation outcomes.
 
+The native Pipeline tab also imports a complete CRM deal CSV for a working company scenario. Finance maps stable deal IDs, names, stages, decimal amounts and ISO close dates. Optional status, product, owner and currency columns use one row per deal. Unmapped status treats deals as open, and a mapped status distinguishes open, won and lost. Inventory lists every unmapped column before finance previews or accepts the projected data. Finance reviews stage probabilities and slippage, maps products to revenue lines and departments, and sets recognition and collection timing. Inventory and weighted preview leave the plan untouched. Finance can discard a staged CSV review and keep the accepted source. Acceptance binds the exact file, column mapping, assumptions and scenario revision, then applies changes through the pipeline journal. A replacement CSV updates deals by ID and drops omitted CSV deals in that scenario. Revenue and cash cite the originating deal and reviewed arithmetic. The journal records changed files or mappings even when they produce identical deals. Identical imports preserve the model revision and journal history. CSV observations used for forecast learning stay in the selected scenario and are reversed with the import.
+
 *Acceptance:* a HubSpot fake with deals at three stages; the API journey sets probabilities and slippage, reads weighted bookings and revenue traced to deal IDs, moves a deal's close date in the fake, refreshes, and sees the revenue move; one recorded run against a HubSpot developer test account. The same journey against a recorded Salesforce fake of Opportunity, OpportunityLineItem and fiscal-period records: a custom stage whose CRM probability is 60% is overridden by finance to 40%, and weighted bookings use 40% with the trace labeling the override; an opportunity with a one-time setup product and a 12-month subscription product recognizes the first in its close month and the second ratably over 12 months; a close date inside a custom fiscal period lands in that period; one recorded run against a Salesforce Developer Edition org. Two local installations (Orbit and Easel), as in `CONNECT-004`: Easel pulls Orbit's deals, a deal's close date changed in Orbit moves its revenue on Easel's next refresh, and the trace cites the Orbit deal ID.
 
 Also assert inherited CYCLE-002 next-quarter coverage rules: a below-threshold refresh creates a cited owned/due task, a second unchanged refresh does not duplicate it while open, and live task visibility, owner authority and blocked-source handling hold.
 
-*Status:* missing.
+The HTTP and browser journeys map a synthetic export, report its unmapped columns, review its weighted cents, then accept it into a working forecast. Undo restores the prior accepted forecast inputs and mapping. The HTTP journey also accepts and reverses an empty first export and an export whose mapping changed while its projected deals stayed the same. A reimport with the same ID and a later close date moves the traced revenue and collections to their new periods, with one deal. The HTTP journey also proves no-write preview, exact-file refusal, draft discard, replay, scenario and company isolation, and reversal of CSV learning observations.
+
+*Status:* partial. The CRM CSV workflow ships. Live HubSpot and Salesforce qualification and Orbit's required read-only deal fields remain open.
 
 Before REV-001 ships, it inherits PEOPLE-004 weighted-pipeline commission in the slipped booking period, with PEOPLE-004 quota, attainment and marginal-accelerator parity, through a finance-saved CRM-owner → position map, traced to the deal ID, under PEOPLE-005 pay filtering and the same planning-estimate/tax/rounding rules.
 
@@ -1347,7 +1351,8 @@ Every capability the run site's homepage (run-easel.com, `src/site/landing/`) sh
 | Hero | Forecasts P&L, balance sheet and cash | `FIN-001` (`src/easel/statements.ts`) | code |
 | Hero | Keeps Excel live | `SHEET-001` (one-way workbook move-in ships, `src/easel/workbook.ts`) | partly |
 | Hero | Flags any month below your cash floor; runway and lowest cash | `FIN-005` (`src/easel/cash-health.ts`), `AGENT-001` | code (floor and runway); partly (the agent's exception item) |
-| Hero | HubSpot pipeline weighted by stage; FY2027 headcount from Gusto; 13-week cash | `REV-001`, `PEOPLE-001`, `FIN-007` | contract, not yet in code |
+| Hero | HubSpot CSV pipeline weighted by stage | `REV-001` | code |
+| Hero | FY2027 headcount from Gusto; 13-week cash | `PEOPLE-001`, `FIN-007` | partly |
 | Hero, 13 | 100% free, open source, MIT; one-line start | `EASEL-017`, `LICENSE` | code |
 | 02 Actuals | Pantry ledger refreshes on a company-time-zone schedule with visible freshness and closed-month correction review | `CONNECT-004`, `CONNECT-005` | code |
 | 02 Actuals | Ties to the trial balance | `CONNECT-007` (`src/easel/balance-actuals.ts`) | code |
@@ -1414,8 +1419,8 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 17 | 0 | 0 | 17 |
-| Target and push further | 66 | 29 | 6 | 101 |
-| All | 83 | 29 | 6 | 118 |
+| Target and push further | 66 | 30 | 5 | 101 |
+| All | 83 | 30 | 5 | 118 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1470,7 +1475,7 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | `PEOPLE-005` | Compensation access separate from finance | target | done | `tests/compensation-access.test.mjs` `tests/compensation-access-browser.mjs` | — |
 | `PEOPLE-006` | Headcount plan against actual | target | done | `tests/headcount.test.mjs` (Connected Gusto observations require reviewed employee mapping and retain dated hiring, departure, backfill, attrition and department cost through the payroll journal), `tests/gusto-roster-browser.mjs`, `tests/headcount.test.mjs`, `tests/headcount-browser.mjs` | None; connected reviewed Gusto employee/payroll observations, retained day slippage, department headcount/cost, explicit source history, erasure and native 1440/390 journeys passed |
 | `PEOPLE-007` | Roster and payroll-register file import | target | done | `src/easel/payroll-import.ts` `src/easel/payroll-file.ts` `src/easel/payroll-reconciliation.ts` `tests/payroll-files.test.mjs` `tests/payroll-erasure.test.mjs` `tests/payroll-files-browser.mjs` | — |
-| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | target | missing | `tests/pipeline.test.mjs` `tests/pipeline-browser.mjs` | No Orbit, HubSpot or Salesforce connector, stage probabilities, line-item revenue rules or pipeline drivers |
+| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | target | partial | `tests/pipeline.test.mjs` `tests/pipeline-browser.mjs` | HubSpot developer account and Salesforce Developer Edition qualification remain open. Orbit needs close date, owner and product in its scoped read-only API |
 | `REV-002` | Subscription metrics from Stripe Billing and Nectar | target | partial | `tests/billing.test.mjs` — “Subscription billing review reconciles exact movements and cohorts, drives ARR and retains native sealed custody”: three-month bridge, all movements, cohorts, counts and retention; service revenue, deferred balance, refunds, tax and explained ledger differences; imported customer and seat drivers, REPORT-002 personal layouts, audience filtering and aggregate formula Excel; encrypted excluded credentials, native administration, audit, masked health and truthful unsupported revocation. `tests/connectors-browser.mjs` — native billing review, accepted history, finance and board imported ARR, connection and disconnect at 1440 and 390. | Recorded Stripe test-mode qualification requires a restricted read-only test key; all three held Stripe test secrets are unrestricted and are refused. Nectar remains an unimplemented alternative. Supported Stripe history is licensed monthly or annual recurring pricing; unsupported historical statuses and pricing shapes refuse explicitly. |
 | `REV-003` | A revenue driver library | target | done | `tests/revenue-drivers.test.mjs` `tests/revenue-drivers-browser.mjs` `tests/gauge-utilization.test.mjs` `tests/gauge-browser.mjs` | Fixed forms and reviewed Gauge operational actuals; MODEL-004 carries formula-line drivers |
 | `REV-004` | Bookings, billings, revenue and cash | target | done | `tests/revenue-drivers.test.mjs` `tests/contracts-browser.mjs` | Contract billing/recognition/DSO schedules, deferred and unbilled balances, linked statements and formula exports |

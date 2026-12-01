@@ -45,7 +45,7 @@ export async function forecastLearning(c: Context, scenario: unknown) {
  // What the history says. Hire slippage reads pay-detail roster rows, so it is offered only with pay detail.
  const deals = dealHistory(c)
  const observed: Observed[] = [closeSlippage(deals), payOK ? hireSlippage((await headcountView(c, forecast.id)).history) : null, collectionLag(deals, m.inputs.revenue)].filter((x): x is Observed => x !== null)
- observed.push(...stageProbabilities(all(c.s,'pipeline-outcome')))
+ observed.push(...stageProbabilities(all(c.s,'pipeline-outcome').filter(o=>o.provider!=='csv'||o.scenario===forecast.id)))
  const candidates = observed.filter(o => o.samples >= MIN_SAMPLES && o.meanDays !== 0)
 
  // Recalculate each kept forecast unchanged and with every candidate revision.

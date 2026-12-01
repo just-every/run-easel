@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "48bd8a87c69e6ac3c1c06747c0c51b9adf35cb153adfd4429879b2365d366aa9",
+      "sha256": "44223bb0183e702069ef8c916232144db02f952e24bf117daeb360c91d3ce823",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "43cebd4320770c380c65d72a238b120ecb0800cda4bbc6c1ad5f228c106b03ec",
+      "sha256": "7c93ad11faf9e57353181507d3aca753786dd26f3975e55656e388820e73f322",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "77bff167f2fa53e1f4125c489975d5643c2eca43ccf2b3e1a5147b6d94e3355f",
+      "sha256": "79b87bceb82efb5f776321f99a1c4883046748d173bb5e1bc4d3351e34ef4f6c",
       "executable": false
     },
     "DEMO.md": {
@@ -199,7 +199,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "32c45954a18b7272027d41d4e4a319390ae5c12424af2fa21a191ad8f13f997b",
+      "sha256": "476d7ba4c1a010a0e90ae44cd6e920515f16fd1ff2dbe758faa64893e8b826c8",
       "executable": false
     },
     "docs/committed-spend.md": {
@@ -2035,7 +2035,7 @@
       "executable": false
     },
     "src/easel/agents/forecast-learning.ts": {
-      "sha256": "1352377a29f8740adf321e19a486c37075189cf47f152284b7ac5926f3ad4088",
+      "sha256": "ba2231a68096151ae49065d9231af71bc1b6b9c55973c70391ff60c3b988a5b4",
       "executable": false
     },
     "src/easel/agents/governance.ts": {
@@ -2275,7 +2275,7 @@
       "executable": false
     },
     "src/easel/csv.ts": {
-      "sha256": "d869271379acd290610ccb9cccc47da3524d81f84dbbbc3340adc819500bdb8d",
+      "sha256": "fca14a19cedb322cb938948bf2fec5ba80d8aaf57baacce15720ab4b56374d4e",
       "executable": false
     },
     "src/easel/currency-rates.ts": {
@@ -2767,7 +2767,7 @@
       "executable": false
     },
     "src/easel/move-oracle-planning.ts": {
-      "sha256": "299eb39a755f286226f45679e0235b28595b0c04930730264732787305afd1f6",
+      "sha256": "57e1afb5b9b00d909cf5b7a91dcfd7bb09f3e35d0977d4a8ad16352a4ab1e313",
       "executable": false
     },
     "src/easel/move-sap-planning.ts": {
@@ -2990,8 +2990,12 @@
       "sha256": "f37647d437a0758d7868b04df4278b2a889bce08f31c0048e156a854a4028bff",
       "executable": false
     },
+    "src/easel/pipeline-csv.ts": {
+      "sha256": "5f19004a8e1bce3e2942434665c545c3bbfebe7d956f1db07e7fe91502a27b52",
+      "executable": false
+    },
     "src/easel/pipeline-journal.ts": {
-      "sha256": "93986991a028d07c2f21c347e24d0795f2c214a9b8a9453d88ce08721c0af88f",
+      "sha256": "3bfbd7e23d322d646648b396292d6a84732b3f6a21aeb3f9ff66072394393842",
       "executable": false
     },
     "src/easel/pipeline-provider.ts": {
@@ -3003,7 +3007,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "21604711edf410934ecd5d415114ff140dadb6eeefb69fa01cf35bd96945eee8",
+      "sha256": "5145dd2c3dfa51e8fd77917c99cf989dd296cf39c346c8f2a5476e51f7a7d0a4",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -5651,7 +5655,7 @@
       "executable": false
     },
     "src/site/landing/sections/Hero.tsx": {
-      "sha256": "2fba762a89a396891a3af8c2be4bd178146804378e6e7ab760634c78d5c22dd2",
+      "sha256": "cdb3da396890a4810656c5450436433b0cf7304a0cc6c5dfc6e130ad2856a93c",
       "executable": false
     },
     "src/site/landing/sections/Interlude.tsx": {
@@ -6031,7 +6035,7 @@
       "executable": false
     },
     "src/ui/pipeline.tsx": {
-      "sha256": "5eed62043a894c132376b59138c943b73c9eb3e68942862f288752b96660377e",
+      "sha256": "2f324cb3a5cd01675dba57c5bd5f5046fe20e812dd0be9736ae00768ed05dbb9",
       "executable": false
     },
     "src/ui/plaid-connection.tsx": {
@@ -6959,7 +6963,7 @@
       "executable": false
     },
     "tests/pipeline-browser.mjs": {
-      "sha256": "c7031c6a4482d46a9a193568c1cfde2aadc514c2aa715e6fa01163ef68dec996",
+      "sha256": "c54c36a3823939574c9bca9b610dc97a3c6754646d98d7799355f06c86ac23ec",
       "executable": false
     },
     "tests/pipeline-fixture.mjs": {
@@ -6967,7 +6971,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "0028ec1c4e3f7556dcd18553c0ba72627028195732749b900fa7e76cd71b45a8",
+      "sha256": "b05a7d8f33b67d19f7a610a66d2dc78e2b7acc57a9c3ae8eaba272a594044106",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

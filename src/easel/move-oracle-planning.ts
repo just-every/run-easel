@@ -74,7 +74,7 @@ export async function parseOraclePlanning(originals: { file: MoveArtifact; bytes
  const seen = new Map<string, { exact: string; year: string; location: string }>()
  const parts = await csvParts(originals, source.unmapped)
  for (const { name, bytes } of parts) {
-  const { headers, rows } = parseCsv(decodeMoveText(bytes, name), true)
+  const { headers, rows } = parseCsv(decodeMoveText(bytes, name), { allowQuotePadding: true })
   const columns = new Map(headers.map((header, index) => [header, index]))
   const periodColumns = headers.filter(h => months.includes(h))
   requireThat(dataHeaders.every(h => columns.has(h)) && periodColumns.length > 0, `${name}: expected Account, English month columns, Point-of-View and Data Load Cube Name`)
@@ -91,7 +91,7 @@ export async function parseOraclePlanning(originals: { file: MoveArtifact; bytes
    requireThat(row.cells.length === headers.length, `${location}: the row does not match its headings`)
    const cell = (header: string) => row.cells[columns.get(header)!].trim()
    requireThat(cell('Data Load Cube Name') === cube, `${location}: expected data from Oracle cube ${cube}`)
-   const povRows = parseCsvRows(cell('Point-of-View'), true)
+   const povRows = parseCsvRows(cell('Point-of-View'), { allowQuotePadding: true })
    requireThat(povRows.length === 1 && povRows[0].cells.length === pov.length && povRows[0].cells.every(v => v.trim()),
     `${location}: Point-of-View does not match the configured dimension order or contains a blank member`)
    const values = new Map(pov.map((dimension, index) => [dimension, povRows[0].cells[index].trim()]))

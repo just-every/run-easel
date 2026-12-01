@@ -2,7 +2,7 @@
 
 Generated from [CONTRACT.md](../CONTRACT.md) by `node scripts/contract-docs.mjs write`. The contract retains the acceptance text, evidence and gaps. Partial and missing clauses make no completed capability claim.
 
-83 done, 29 partial, 6 missing; 118 clauses.
+83 done, 30 partial, 5 missing; 118 clauses.
 
 | Clause | Title | Status |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ Generated from [CONTRACT.md](../CONTRACT.md) by `node scripts/contract-docs.mjs 
 | `PEOPLE-005` | Compensation access separate from finance | done |
 | `PEOPLE-006` | Headcount plan against actual | done |
 | `PEOPLE-007` | Roster and payroll-register file import | done |
-| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | missing |
+| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | partial |
 | `REV-002` | Subscription metrics from Stripe Billing and Nectar | partial |
 | `REV-003` | A revenue driver library | done |
 | `REV-004` | Bookings, billings, revenue and cash | done |
