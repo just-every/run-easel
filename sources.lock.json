@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "8fcc4e970b670e6e7cf662c51b9df79c3c5e84d1401adb46d3cd51129108b6eb",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "4b9b26aefd66eca859b492f294b60b5c03d4f8aa93e7b085674f91f884d8dbc4",
       "executable": false
     },
     "DEMO.md": {
@@ -2019,7 +2019,7 @@
       "executable": false
     },
     "src/easel/agents/forecast-learning.ts": {
-      "sha256": "c6d62c6fe8530feb55ffbc78294cdb3dcae50a30561ba987058f44572c776807",
+      "sha256": "415a98ce3889f61feff5fc96707d3b29caf8a6a0e39363e9ef254c2c24fcf036",
       "executable": false
     },
     "src/easel/agents/governance.ts": {
@@ -2027,15 +2027,15 @@
       "executable": false
     },
     "src/easel/agents/learning-backtest.ts": {
-      "sha256": "69468bc5861ae50ea63b4e5e39b3486180c223b62bb93212ffc84fdb0a59fb18",
+      "sha256": "10b1b5c3f3806bb031b1d1673ed00dfdf23dc61ce3e60337cdfb493ac8b9c0ce",
       "executable": false
     },
     "src/easel/agents/learning-commands.ts": {
-      "sha256": "7b608949988e0bf9707ee8ecc2330fa5ce1101dbd74ccad7652abcacd4ef5ec5",
+      "sha256": "07688c9fed07958ec682d960d3ee6b7ab73d55c09d579c164c4bdbb1b3c093cd",
       "executable": false
     },
     "src/easel/agents/learning-measures.ts": {
-      "sha256": "908cfc45ba6a9daf26d7fd2690773fcf13e2f060e397c56ea9f6f498066043dd",
+      "sha256": "10252467e73f2c7e8d16f644e76c38564dbf9d62480a52c4c318904eee14af5f",
       "executable": false
     },
     "src/easel/agents/levers.ts": {
@@ -2159,7 +2159,7 @@
       "executable": false
     },
     "src/easel/billing-import.ts": {
-      "sha256": "42d9ba010bf3a9b7e8f5ea52c2d8ffe4dd8c6b520cca6e948860e6851bffb9ac",
+      "sha256": "64c20b7e0ed6951204b5627faaa84e89689eba67823e8f11458f9c171f3fa9a2",
       "executable": false
     },
     "src/easel/billing-metrics.ts": {
@@ -2347,7 +2347,7 @@
       "executable": false
     },
     "src/easel/engine.ts": {
-      "sha256": "ea8665e2728b6e0e8b810ca62cb01357cf2e2312857cee79b0106ac0f170a128",
+      "sha256": "ee7a0298411515bed5a5e5090792b45e0a45eb98d6bed5fe70b39be14619a57d",
       "executable": false
     },
     "src/easel/enterprise-identity/config.ts": {
@@ -2979,7 +2979,7 @@
       "executable": false
     },
     "src/easel/plan.ts": {
-      "sha256": "cec6dfde22fa31211b0bb82e9dfa6779ecdd239c846942e828d8382d5d78971d",
+      "sha256": "c285a40a2a04017881bd9a3ea8e9872313c2f5877d1c8767fe0edc985dc8f054",
       "executable": false
     },
     "src/easel/qbo-connection.ts": {
@@ -5863,7 +5863,7 @@
       "executable": false
     },
     "src/ui/forecast-learning.tsx": {
-      "sha256": "0b98c1ba4ea49f0a84d15c0841c02fe656d4e7860c0e40dd13db1d358649294c",
+      "sha256": "84e3b62facac9d381c834dc327253b57de5287853fac7cb469b29d6170134e49",
       "executable": false
     },
     "src/ui/gauge-connection.tsx": {
@@ -6539,11 +6539,11 @@
       "executable": false
     },
     "tests/forecast-learning-browser.mjs": {
-      "sha256": "168ac15e1616b2a018060af07ef845896c544904f77ed0f28d82809bbd762de1",
+      "sha256": "bb03a2aec04405a988bcbbb3a4c0a6824f209b3392cc07f569df7afff98047fb",
       "executable": false
     },
     "tests/forecast-learning.test.mjs": {
-      "sha256": "3a51a17a50d5aee7acbaddc0cd1c7eec05f8b7d5ceb91427ab5135bc8bd372dd",
+      "sha256": "faf180bbea5c9b0ae541c13126a91b9303debd287964f168d136accc19f782f8",
       "executable": false
     },
     "tests/formula-import-browser.mjs": {

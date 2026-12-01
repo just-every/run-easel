@@ -52,7 +52,7 @@ export async function billingImport(c: Context, env: Bindings, op: string, b: Da
  const before = driver.billingActuals ?? {}, actuals = { ...before }
  for (const period of months) {
   const row = metrics.bridge.find((r: Data) => r.month === period)
-  actuals[period] = { amountCents: row?.endingMrrCents ?? 0, customers: row?.activeCustomers ?? 0, openingCustomers: row?.openingCustomers ?? 0, churnedCustomers: row?.churnedCustomers ?? 0, arrCents: row?.arrCents ?? 0, digest, source: 'Stripe Billing', acceptedBy: c.x.actor.email, acceptedAt: c.now }
+  actuals[period] = { amountCents: row?.endingMrrCents ?? 0, customers: row?.activeCustomers ?? 0, openingCustomers: row?.openingCustomers ?? 0, churnedCustomers: row?.churnedCustomers ?? 0, arrCents: row?.arrCents ?? 0, currency: w.currency, digest, source: 'Stripe Billing', acceptedBy: c.x.actor.email, acceptedAt: c.now }
  }
  put(c.s, 'revenue', driver.id, { ...driver, billingActuals: actuals, billingUndo: { before, resultingRevision: sc.revision + 1 } })
  put(c.s, 'billing-review', `${sc.id}:${driver.originId}:${from}:${to}`, { ...result, acceptedBy: c.x.actor.email, acceptedAt: c.now })

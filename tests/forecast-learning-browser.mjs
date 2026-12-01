@@ -61,10 +61,12 @@ try {
   }
   await section.getByRole('heading', { name: 'Deal close-date slippage: +34 days', exact: true }).waitFor()
   assert.match(await section.innerText(), /Backtest on 8 kept forecasts: error \$[\d,]+\.\d\d now, \$[\d,]+\.\d\d with this revision; lower on 8, higher on 0/)
-  assert.match(await section.innerText(), /Stage probabilities: Unavailable until REV-001/)
+  assert.match(await section.innerText(), /Stage probabilities: No reviewed open-to-closed CRM stage outcomes yet/)
+  assert.match(await section.innerText(), /Churn: Review and accept closed months in Billing for a customer driver to measure churn/)
   await noOverflow(page, `AGENT-004 learning ${width}`)
   await section.screenshot({ path: join(evidence, `forecast-learning-${width}.png`) })
   if (width === 1440) {
+   page.once('dialog', dialog => dialog.accept())
    await section.getByRole('button', { name: 'Create proposal', exact: true }).click()
    await section.getByRole('status').filter({ hasText: 'Draft proposal' }).waitFor()
    const state = await call('state')
