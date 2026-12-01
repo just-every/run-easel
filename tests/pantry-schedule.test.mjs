@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { harness } from './harness.mjs'
 import { pantryGrant, pantryProvider } from './pantry-provider.mjs'
+import { readWorkbook } from './spreadsheet-proof.mjs'
 
 test('CONNECT-005 Pantry schedule retains the last good ledger and opens one review for a closed-month correction', async t => {
  let now = '2026-03-07T10:00:00.000Z'
@@ -38,8 +39,11 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  const published = await h.command('pack-publish', { pack: pack.id })
  const packPath = `/api/easel/snapshot/${published.snapshot}`, keptPath = `/api/easel/snapshot/${keptId}`
  const beforePack = await h.get(packPath), beforeKept = await h.get(keptPath)
- const actual = async () => (await h.get('/api/easel/variance/2026-01')).rows.find(row => row.line === revenue.id && row.department === department.id).actual
+ const variancePath = '/api/easel/variance/2026-01'
+ const variance = () => h.get(variancePath)
+ const actual = async () => (await variance()).rows.find(row => row.line === revenue.id && row.department === department.id).actual
  assert.equal(await actual(), 10000)
+ assert.deepEqual((await variance()).pantryFreshness, { stale: true, lastRefresh: null, coverage: null, message: null })
 
  const schedule = { cadence: 'nightly', fromMonth: '2026-01', consent: true }
  assert.equal((await h.get(connection)).schedule, 'manual')
@@ -62,8 +66,12 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  assert.equal(good.lastGood.accountCount, 2)
  assert.equal(good.lastGood.to, '2026-03-08')
  assert.deepEqual(good.restatements, [])
+ const current = (await variance()).pantryFreshness
+ assert.deepEqual(current, { stale: false, lastRefresh: now, coverage: { from: '2026-01-01', to: '2026-03-08' }, message: null })
+ assert.equal((await h.get(variancePath, viewer)).pantryFreshness, undefined)
  now = '2026-03-09T09:06:00.000Z'
  assert.equal((await h.get(connection)).stale, true, 'The prior success ages out even without a new attempt')
+ assert.deepEqual((await variance()).pantryFreshness, { ...current, stale: true })
  provider.status = 503
  const mailBeforeFailure = h.messages.length
  await run(now)
@@ -73,6 +81,15 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  assert.equal(failed.lastRefresh, good.lastRefresh)
  assert.deepEqual(failed.lastGood, good.lastGood)
  assert.equal(await actual(), 10000)
+ assert.deepEqual((await variance()).pantryFreshness, { ...current, stale: true, message: failed.error })
+ const workbook = async cookie => {
+  const response = await h.mf.dispatchFetch(h.origin + variancePath + '/document.xlsx', { headers: { cookie } })
+  assert.equal(response.status, 200)
+  return readWorkbook(await response.arrayBuffer())
+ }
+ const sheet = (await workbook(h.owner)).getWorksheet('Pantry freshness')
+ assert.deepEqual(sheet.getRow(2).values.slice(1), ['Pantry ledger', 'Stale', current.lastRefresh, '2026-01-01', '2026-03-08', failed.error])
+ assert.equal((await workbook(viewer)).getWorksheet('Pantry freshness'), undefined)
  const failedMail = h.messages.slice(mailBeforeFailure)
  assert.equal(failedMail.length, 1)
  assert.match(failedMail[0].text, /Pantry ledger refresh failed/)
@@ -137,4 +154,14 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  assert.deepEqual(await h.get(packPath), beforePack)
  assert.deepEqual(await h.get(keptPath), beforeKept)
  assert.equal((await post('refresh')).restatements[0].status, 'resolved')
+ await post('schedule', { ...schedule, fromMonth: '2026-02' })
+ assert.equal((await post('refresh')).stale, false, 'The new configured range reconciled successfully')
+ assert.deepEqual((await variance()).pantryFreshness, {
+  stale: true, lastRefresh: now, coverage: { from: '2026-02-01', to: '2026-03-11' },
+  message: 'The latest refresh did not cover this entire period.',
+ })
+ await post('disconnect')
+ assert.equal((await variance()).pantryFreshness.message, 'Reconnect Pantry to refresh these actuals.')
+ assert.equal(await actual(), 17500)
+ assert.deepEqual(await h.get(packPath), beforePack)
 })

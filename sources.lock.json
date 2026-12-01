@@ -2107,7 +2107,7 @@
       "executable": false
     },
     "src/easel/api.ts": {
-      "sha256": "ad59fea00d5eb87da94370dd7c4e788fdffbcaf46eadc31bac6b225c4f78d0ad",
+      "sha256": "5ed28fb35a1530971e8725c815c5f966fd5d6942a59e7f3b48a006492d84bc4a",
       "executable": false
     },
     "src/easel/approval-chains.ts": {
@@ -2895,7 +2895,11 @@
       "executable": false
     },
     "src/easel/pantry-connection.ts": {
-      "sha256": "88d18cd165d807580f076d31469f00153fce1ccc93b1b1894c2f74c2be65d0d9",
+      "sha256": "e507ae9445debe0d68272278bf0712e5623966deedf3bd5fd73b0768943a768b",
+      "executable": false
+    },
+    "src/easel/pantry-freshness.ts": {
+      "sha256": "539839f048c0c719420c69ee76bc5d58f6daae92e626af0bab604bbcca8834e3",
       "executable": false
     },
     "src/easel/pantry-import.ts": {
@@ -3027,7 +3031,7 @@
       "executable": false
     },
     "src/easel/report-workbooks.ts": {
-      "sha256": "65c83b32f8b3ad1d6f280d77833eac410ea76c9fd68ce2b1377486ddea9cd2ab",
+      "sha256": "376e72fc20a7ef600e1139b73b4cc01d37aa3a88d79a8d40a3d359dce640e0fd",
       "executable": false
     },
     "src/easel/revenue-drivers.ts": {
@@ -6047,7 +6051,7 @@
       "executable": false
     },
     "src/ui/review.tsx": {
-      "sha256": "4fa1c79a01f849dba71793e3fbaabc19c0a1c37562a8d34d3116251d5a8c5bb3",
+      "sha256": "ff58f65881bec899b26690aa316af9dd3022807f9ad3b77bd8f19fabf0308e99",
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
@@ -6867,7 +6871,7 @@
       "executable": false
     },
     "tests/pantry-browser.mjs": {
-      "sha256": "a4059f7890d5c6159bd30a6cc9b8ef0323db5271529cbb0cd313ac9ed881fae7",
+      "sha256": "9bf15855821bac0bb06d6c6dc0c8d2d8a27efc166df07e1eb787ed7ea8bf924f",
       "executable": false
     },
     "tests/pantry-live.mjs": {
@@ -6879,7 +6883,7 @@
       "executable": false
     },
     "tests/pantry-schedule.test.mjs": {
-      "sha256": "12af43fc3d1aa579b8d1a0a57bae70441a494606601bb42ce97f365f9df124df",
+      "sha256": "303c37bbc6a34a8511ff876dad8671dd09e2d3bc1899ec504edf08e2e7081fdb",
       "executable": false
     },
     "tests/parallel-month-browser.mjs": {

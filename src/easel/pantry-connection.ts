@@ -28,9 +28,11 @@ export async function pantryStatus(c: Context,env: Bindings) {
  const row=find(c.s,'connection','pantry'),stored=await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind('pantry').first()
  const connected=!!(stored&&row?.connected&&env.PANTRY_ORIGIN&&row.origin===pantryOrigin(env))
  const w=find(c.s,'workspace','main')
- const sameRange=row?.lastGood?.from === `${row?.refreshSchedule?.fromMonth ?? w?.planStart}-01`
+ const lastGood: { from: string; to: string } | undefined = row?.lastGood
+ const lastRefresh: string | undefined = row?.lastRefresh
+ const sameRange=lastGood?.from === `${row?.refreshSchedule?.fromMonth ?? w?.planStart}-01`
  return {...row,origin:typeof row?.origin==='string'?row.origin:undefined,configured:!!env.PANTRY_ORIGIN,connected,scopes:PANTRY_SCOPES,
-  schedule:row?.refreshSchedule?.cadence??'manual',timeZone:w?.timeZone??'America/New_York',
+  schedule:row?.refreshSchedule?.cadence??'manual',timeZone:w?.timeZone??'America/New_York',lastGood,lastRefresh,
   defaultFromMonth:w?.planStart,stale:!connected||!sameRange||refreshStale(row??{},c.now),ownerStep:PANTRY_REVOKE,
   error:row?.connected&&!stored?'Reconnect Pantry after restore; credentials are excluded from archives':row?.error??null}
 }
