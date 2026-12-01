@@ -6339,7 +6339,7 @@
       "executable": false
     },
     "tests/calendar-browser.mjs": {
-      "sha256": "325cb31387fd39664880f0d5eea6bd178655f744700702ae208dae0a5536b148",
+      "sha256": "e3152d1c5cdf08ce4878dc203ea090f996f90b172eef3720442abcdbc467c539",
       "executable": false
     },
     "tests/calendar.test.mjs": {

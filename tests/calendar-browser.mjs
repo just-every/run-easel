@@ -49,7 +49,8 @@ try {
  assert.ok(metricTask, 'Closing the month triggered the assigned task')
  const otherDepartment = await call('command/department', { name: 'Operations' })
  await call('command/member', { email: 'board@dev.localhost', name: 'Board', role: 'viewer' })
- const prior = { filename: 'prior-january.csv', csv: 'Date,Account,Department,Amount\n2025-01-01,500,Consulting,350\n', columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' }
+ const history = Array.from({ length: 12 }, (_, month) => `2025-${String(month + 1).padStart(2, '0')}-01,500,Consulting,350`)
+ const prior = { filename: 'prior-year.csv', csv: ['Date,Account,Department,Amount', ...history].join('\n'), columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' }
  await kit('commit', { ...prior, fingerprint: (await kit('preview', prior)).fingerprint })
  const budget = await call('command/budget-from-actuals', { name: 'Next budget from actuals' })
  await call('command/request-submissions', { scenario: budget.id, departments: [department.id], due: '2026-10-30' })
