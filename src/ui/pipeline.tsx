@@ -11,7 +11,7 @@ function QuarterlyStages({ summary, currency }: { summary: QuarterlyPipeline; cu
  const selected = summary.quarters.find(q => q.id === quarter) ?? summary.quarters.find(q => q.stages.length) ?? summary.quarters[0]
  return <div>
   <h3>Quarterly pipeline by stage</h3>
-  <label>Fiscal quarter<select value={selected?.id ?? ''} onChange={e => setQuarter(e.target.value)}>
+  <label>Fiscal quarter<select aria-label="Fiscal quarter" value={selected?.id ?? ''} onChange={e => setQuarter(e.target.value)}>
    {summary.quarters.map(q => <option key={q.id} value={q.id}>{q.id}</option>)}
   </select></label>
   {summary.unavailable ? <p role="status">Quarterly pipeline unavailable. {summary.unavailable}</p> : selected?.stages.length ?

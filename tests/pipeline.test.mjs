@@ -110,6 +110,7 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.get(`/api/easel/dashboards/${privateReport.id}`,reviewingFinance,404)
  await h.command('revenue',{...current.inputs.revenue[0],scenario:f.scenario},h.owner,409)
  const approval=await h.command('approve-budget',{scenario:f.scenario,revision}),frozen=await view()
+ assert.equal((await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly,undefined,'the live quarter summary is for working pipeline scenarios')
  f.scenario=approval.forecast.id
  await h.command('forecast-window',{scenario:f.scenario,revision:approval.forecast.revision,months:24})
  const frozenSnapshots=await Promise.all((await h.get('/api/easel/state')).snapshots.map(s=>h.get(`/api/easel/snapshot/${s.id}`)))

@@ -815,7 +815,7 @@ Pipeline administration and pulls require a current, company-wide native finance
 | `POST /api/easel/pipeline/stage` | Save the mapped review and hold its working dependencies. |
 | `POST /api/easel/pipeline/accept` | Refetch and accept the exact staged `digest` with a finance review `reason`. Any source, assumption or revision change refuses. Identical data does not duplicate inputs or revise arithmetic. |
 | `POST /api/easel/pipeline/status\|resume\|undo` | Takes import `id` and exact current scenario `revision`; native finance with Pay detail inspects/resumes the journal or reverses its latest import. Undo refuses later edits and closed booking periods, restores exact inputs and holds the scenario for a new source review. |
-| `GET /api/easel/pipeline/:scenario` | Last accepted, department-filtered deal estimates and source-hold status. Native finance also receives `quarterly` stage totals. Commission choices require Pay detail; full review history is finance/Pay-only. |
+| `GET /api/easel/pipeline/:scenario` | Last accepted, department-filtered deal estimates and source-hold status. Company-wide native finance also receives `quarterly` stage totals for scenarios selectable on the Pipeline page. Commission choices require Pay detail; full review history is finance/Pay-only. |
 
 Preview/stage/accept take these explicit arrays, plus `provider`, `scenario`, `revision`, a future ISO `nextExpectedAt`, and positive decimal-money `coverageTarget` (the company quarterly bookings target):
 
