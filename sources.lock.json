@@ -6371,7 +6371,7 @@
       "executable": false
     },
     "tests/board-pack-browser.mjs": {
-      "sha256": "57ab45e0f08aedd9e3781db1256b6eca3a3953bd5ec7b8ac301abdd5eb9ae00d",
+      "sha256": "ac301b03f71014cb6bb72c52da6c91193c4060477ed7e06b5c80125b1aa83091",
       "executable": false
     },
     "tests/board-pack.test.mjs": {
