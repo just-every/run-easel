@@ -1,6 +1,6 @@
 // Department review never grants authority. Recorded versions govern order;
 // current membership, grants and reviewer removal govern every decision.
-import { access, dimensionAllowed, requireCapability, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
+import { access, dimensionAllowed, paySafeInput, requireCapability, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
 import { hasFullScope } from './access-grants'
 import type { Context } from './context'
 import { INPUT_KINDS, scenarioInputs } from './model'
@@ -225,4 +225,27 @@ export async function approvalChainView(c: Context, scenarioId: string) {
   rows.push({ department: department.id, name: department.name, recordedVersion: version?.number ?? null, history: (sub?.history ?? []).map((event: Data) => { const saved = event.chainVersion ? find(c.s, 'approval-chain-version', event.chainVersion) : null, next = event.nextChainVersion ? find(c.s, 'approval-chain-version', event.nextChainVersion) : null; return { ...event, versionNumber: saved?.number ?? next?.number ?? null, nextVersionNumber: next?.number ?? null, stepName: saved?.steps.find((step: Data) => step.id === event.step)?.name ?? null } }), nextVersion: chain ? { number: chain.number, steps: chain.steps.map((step: Data) => ({ name: step.name })) } : null, configuration: manage ? chain ?? null : null, submission: sub ? { ...sub, ...(changed ? { status: 'reviewing' } : {}) } : null, steps, changed, canReturn: !!sub && scenario.status === 'working' && ['reviewing', 'submitted'].includes(sub.status) && await mayReturn(c, sub) })
  }
  return { scenario: scenario.id, manage, departments: rows, people: manage ? active.filter(p => ['finance', 'contributor'].includes(personAccess(c, p).role ?? '')).map(p => ({ email: p.email, name: p.name })) : [], groups: manage ? all(c.s, 'access-group').map(g => ({ id: g.id, name: g.name })) : [] }
+}
+
+export async function submittedAssumptions(c: Context, scenarioId: string, department: string, stepId: string, pass: string) {
+ requireMember(c.x)
+ const { token, agent, sheetAddon } = c.x.actor
+ requireThat(!token && !agent && !sheetAddon, 'Use a signed-in reviewer session to view submitted assumptions', 403)
+ const scenario = scenarioAccess(c.s, c.x, scenarioId)
+ requireThat(scenario.kind === 'budget', 'Budget not found', 404)
+ const sub = get(c.s, 'submission', `${scenario.id}|${department}`)
+ const step = recorded(c.s, sub)?.steps.find((s: Data) => s.id === stepId)
+ requireThat(step, 'You are not a current reviewer for this step', 403)
+ const reason = eligible(c, c.x, sub, step)
+ requireThat(!reason, reason, 403)
+ requireThat(scenario.status === 'working' && sub.status === 'reviewing' && sub.review.pass === pass && currentStep(c.s, sub)?.id === stepId,
+  'The review changed; reopen the current step from Budget cycle', 409)
+ const capture = find(c.s, 'approval-content', pass)
+ requireThat(capture && capture.scenario === scenario.id && capture.department === department &&
+  capture.revision === sub.review.content.revision && capture.digest === sub.review.content.digest, 'The submitted assumptions are unavailable for this review', 409)
+ const current = await reviewContent(c.s, scenario.id, department)
+ requireThat(current.digest === capture.digest, 'The submitted content changed; review the restarted chain', 409)
+ const inputs = Object.fromEntries(Object.entries(capture.inputs as Record<string, Data[]>).map(([kind, rows]) =>
+  [kind, rows.map(input => paySafeInput(c.x, input, capture.inputs.position ?? []))]))
+ return { content: contentRef(capture), inputs }
 }

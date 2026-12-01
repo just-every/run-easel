@@ -38,7 +38,7 @@ import { beginCommentary, authorizeCommentary, finishCommentary } from './agents
 import { performCommentary } from './agents/commentary-provider'
 import { sourceGuardCommands, sourceGuardView } from './agents/source-guard'
 import { ownerQuestions, ownerQuestionView } from './agents/owner-questions'
-import { approvalChains, approvalChainView } from './approval-chains'
+import { approvalChains, approvalChainView, submittedAssumptions } from './approval-chains'
 import { sheetConnection, sheetStatus } from './sheet-connection'
 import { sheetLinkCommands, sheetLinks } from './sheet-links'
 import { CalculationPending } from './calculation-status'
@@ -544,6 +544,8 @@ api.post('/api/easel/sheet-links/:op', async c => {
 })
 const newNotifications = (ctx: Awaited<ReturnType<typeof open>>) => [...ctx.s.values()].filter(r => r.kind === 'notification' && !ctx.before.has(`notification:${r.id}`)).map(r => r.id)
 api.get('/api/easel/approval-chains/:scenario', c => read(c, ctx => approvalChainView(ctx, c.req.param('scenario'))))
+api.get('/api/easel/approval-chains/:scenario/:department/:step/:pass', c => read(c, ctx =>
+ submittedAssumptions(ctx, c.req.param('scenario'), c.req.param('department'), c.req.param('step'), c.req.param('pass'))))
 api.get('/api/easel/mobile/devices', c => read(c, ctx => mobileDevices(ctx, c.env)))
 api.post('/api/easel/mobile/devices/:op', async c => {
  const ctx = await open(c), result = await mobileDeviceCommand(ctx, c.env, c.req.param('op'), await body(c, 10_000))

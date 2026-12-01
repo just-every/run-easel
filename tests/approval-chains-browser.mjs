@@ -44,7 +44,10 @@ try {
  await cmd('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const sales = await cmd('department', { name: 'Sales' }), eng = await cmd('department', { name: 'Engineering' }), line = await cmd('line', { name: 'Services', type: 'revenue' })
  const budget = (await get(owner, 'state')).scenarios[0]
- await cmd('revenue', { scenario: budget.id, department: sales.id, line: line.id, name: 'Service retainers', kind: 'volume', start: '2026-01', startVolume: '10', rate: '250' })
+ const retainer = { scenario: budget.id, department: sales.id, line: line.id, name: 'Service retainers', kind: 'volume', start: '2026-01', startVolume: '10', rate: '250' }
+ const savedRetainer = await cmd('revenue', retainer)
+ await cmd('revenue', { ...retainer, department: eng.id, name: 'Engineering services', rate: '990' })
+ await cmd('schedule', { scenario: budget.id, department: sales.id, line: line.id, name: 'Service credits', values: { '2026-01': '-12.34', '2026-02': '0' } })
  const member = async (email, name, role, departments) => {
   await cmd('member', { email, name, role, departments }); const before = messages.length
   await post(owner, '/api/easel/invite', { email })
@@ -56,14 +59,27 @@ try {
  const head = await member('head@example.test', 'Dana Department Head', 'contributor', [sales.id])
  const planner = await member('planner@example.test', 'Pat Planner', 'finance', [])
  await cmd('member', { email: 'head@example.test', name: 'Dana Department Head', role: 'contributor', departments: [], groupOnly: true })
- const group = await cmd('group-save', { name: 'Department heads', members: ['head@example.test'], departments: { read: [sales.id] } })
+ let group = await cmd('group-save', { name: 'Department heads', members: ['head@example.test'], departments: { read: [sales.id] } })
+ await cmd('group-save', { name: 'Sales readers', members: ['head@example.test'], departments: { read: [sales.id] } })
  await owner.page.goto(origin + '/setup'); await owner.page.getByLabel('I confirm this owner account is ready to use.', { exact: true }).check(); await owner.page.getByRole('button', { name: 'Finish setup', exact: true }).click()
  const open = async session => { await session.page.goto(origin + '/app?tab=cycle'); await session.page.getByRole('heading', { name: 'Department approval chains', exact: true }).waitFor(); await settle(session.page) }
  const panel = session => session.page.getByRole('article', { name: 'Sales approval chain', exact: true })
+ const reviewButton = session => panel(session).getByRole('button', { name: 'Review Sales submitted assumptions', exact: true })
+ const assumptions = session => panel(session).getByRole('region', { name: 'Sales submitted assumptions', exact: true })
+ const headApproval = () => panel(head).getByRole('button', { name: 'Approve Sales: Department head', exact: true })
  const action = async (session, op, click) => { const response = session.page.waitForResponse(r => r.url().endsWith(`/command/${op}`)); await click(); const r = await response; assert.equal(r.status(), 200, await r.text()); await settle(session.page); return r.json() }
  const shoot = async (session, name, width) => { await noOverflow(session.page, `${name} ${width}`); await panel(session).screenshot({ path: join(evidence, `${name}-${width}.png`) }) }
  const submit = async () => { await open(submitter); await action(submitter, 'submit', () => submitter.page.getByRole('button', { name: 'Submit Sales', exact: true }).click()) }
- const headApprove = async () => { await open(head); await action(head, 'approval-step', () => panel(head).getByRole('button', { name: 'Approve Sales: Department head', exact: true }).click()) }
+ const headApprove = async () => { await open(head); await action(head, 'approval-step', () => headApproval().click()) }
+ const showRetainer = async (session, rate) => {
+  await reviewButton(session).click()
+  const capture = assumptions(session)
+  await capture.getByText('Service retainers', { exact: true }).click()
+  const details = capture.locator('details').filter({ hasText: 'Service retainers' })
+  await details.getByText(rate, { exact: true }).waitFor()
+  await details.getByText('10.00', { exact: true }).waitFor()
+  return capture
+ }
  for (const width of [1440, 390]) {
   for (const s of sessions) await s.page.setViewportSize({ width, height: 1000 })
   await open(owner)
@@ -109,6 +125,34 @@ try {
   assert.equal(new URL(owner.page.url()).searchParams.get('tab'), 'cycle')
   await open(head); await shoot(head, 'waiting-first-step', width)
   await open(planner); assert.equal(await panel(planner).getByRole('button', { name: 'Approve Sales: Finance planner', exact: true }).count(), 0)
+  assert.equal(await reviewButton(planner).count(), 0)
+  const capture = await showRetainer(head, width === 1440 ? '$250.00' : '$375.50')
+  await capture.getByText('Service credits', { exact: true }).click()
+  await capture.getByText('-$12.34', { exact: true }).waitFor()
+  await capture.getByText('$0.00', { exact: true }).waitFor()
+  assert.equal(await capture.getByText('Engineering services', { exact: true }).count(), 0)
+  assert.equal(await capture.locator('input, select, textarea, [contenteditable=true]').count(), 0)
+  await shoot(head, 'submitted-assumptions', width)
+  const rate = width === 1440 ? '375.50' : '412.75'
+  await cmd('revenue', { ...retainer, id: savedRetainer.id, rate })
+  assert.equal(await capture.getByText(`$${rate}`, { exact: true }).count(), 0)
+  const staleStep = head.page.waitForResponse(r => r.url().endsWith('/command/approval-step'))
+  await headApproval().click()
+  assert.equal((await staleStep).status(), 409)
+  await panel(head).getByRole('alert').getByText('The submitted content changed; review the restarted chain', { exact: true }).waitFor()
+  await settle(head.page)
+  await showRetainer(head, `$${rate}`)
+  await panel(head).getByRole('button', { name: 'Close submitted assumptions', exact: true }).click()
+  group = await cmd('group-save', { ...group, payDetail: undefined, members: [] })
+  assert.ok((await get(head, 'state')).me.readDepartments.includes(sales.id), 'Removing the reviewer leaves their separate department read grant')
+  const denied = head.page.waitForResponse(r => new URL(r.url()).pathname.startsWith(`/api/easel/approval-chains/${budget.id}/${sales.id}/`))
+  await reviewButton(head).click()
+  assert.equal((await denied).status(), 403)
+  await panel(head).getByRole('alert').getByText('You are not a current reviewer for this step', { exact: true }).waitFor()
+  assert.equal(await assumptions(head).count(), 0)
+  await open(head)
+  assert.equal(await reviewButton(head).count(), 0)
+  group = await cmd('group-save', { ...group, payDetail: undefined, members: ['head@example.test'] })
   await headApprove(); await open(planner)
   await panel(planner).getByLabel('Reason to return Sales', { exact: true }).fill(`Review the assumptions at ${width}`)
   await action(planner, 'return-submission', () => panel(planner).getByRole('button', { name: 'Return Sales', exact: true }).click())
@@ -120,7 +164,7 @@ try {
   const result = (await get(owner, `approval-chains/${budget.id}`)).departments.find(d => d.department === sales.id)
   assert.equal(result.submission.status, 'submitted'); assert.equal(result.submission.review.decisions.length, 2)
   if (width === 1440) await cmd('return-submission', { scenario: budget.id, department: sales.id, reason: 'Next planning review' })
-  console.log(`CYCLE-007 ${width}: native finance configuration, ordered review, return, resubmission, retained history and no page overflow passed`)
+  console.log(`CYCLE-007 ${width}: submitted assumptions, stale approval refusal, reviewer removal, ordered review and no page overflow passed`)
  }
 } catch (error) {
  for (let i = 0; i < sessions.length; i++) await sessions[i].page.screenshot({ path: join(evidence, `failed-${i}.png`), fullPage: true }).catch(() => {})

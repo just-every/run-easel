@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Action, api, command, Field, Form, useDate, type D } from './shared'
+import { SubmittedAssumptions } from './submitted-assumptions'
 import type { Shared } from './app'
 
 function ChainEditor({ row, view, reload }: { row: D; view: D; reload: () => Promise<void> }) {
@@ -28,7 +29,7 @@ export function ApprovalChains({ state, refresh, budget }: Pick<Shared, 'state' 
  useEffect(() => { void read() }, [state, budget.id])
  if (state.me.role === 'viewer') return null
  return <section className="card" id="approval-chains"><h2>Department approval chains</h2>
-  <p className="muted">Review the submitted department inputs in Plan before approving. Each step approves that exact content. Changed inputs restart the review; other departments keep their progress.</p>
+  <p className="muted">Open the submitted assumptions from your step before approving. Changes to those inputs restart the review.</p>
   {error && <p role="alert" className="error">{error}</p>}
   {view?.departments.map((row: D) => {
    const sub = row.submission, review = sub?.review
@@ -36,11 +37,15 @@ export function ApprovalChains({ state, refresh, budget }: Pick<Shared, 'state' 
     <h3>{row.name}</h3>
     {review && <p>Submitted revision {review.content.revision} · chain version {row.recordedVersion} · {sub.status}. <small>Content {review.content.digest.slice(0, 12)}</small></p>}
     {row.changed && <p role="status">Department inputs changed. Review will restart at step one.</p>}
-    {row.steps.length ? <ol className="plain">{row.steps.map((step: D, i: number) => <li key={step.id}>
+    {row.steps.length ? <ol className="plain">{row.steps.map((step: D) => <li key={step.id}>
      <strong>{step.name}</strong> — <span className="pill">{step.status}</span>
      {step.reason && <p role="status">Blocked: {step.reason}</p>}
      {step.reviewers.length > 0 && <p className="muted">Eligible now: {step.reviewers.join(', ')}</p>}
-     {step.canApprove && <Action label={`Approve ${row.name}: ${step.name}`} confirm="Approve this department's exact submitted content?" run={async () => { await command('approval-step', { scenario: budget.id, department: row.department, step: step.id, pass: review.pass, digest: review.content.digest }); await reload() }} />}
+     {step.canApprove && <>
+      <SubmittedAssumptions key={`${budget.id}:${review.pass}`} name={row.name} state={state}
+       path={['approval-chains', budget.id, row.department, step.id, review.pass].map(encodeURIComponent).join('/')} />
+      <Action label={`Approve ${row.name}: ${step.name}`} confirm="Approve this department's exact submitted content?" run={async () => { await command('approval-step', { scenario: budget.id, department: row.department, step: step.id, pass: review.pass, digest: review.content.digest }); await reload() }} />
+     </>}
     </li>)}</ol> : row.nextVersion?.steps.length ? <p>Next submission uses version {row.nextVersion.number}: {row.nextVersion.steps.map((step: D) => step.name).join(' → ')}.</p> : <p>No department review steps. The finance approval step still applies.</p>}
     {row.canReturn && <Form submit={`Return ${row.name}`} onSubmit={async v => { await command('return-submission', { scenario: budget.id, department: row.department, reason: v.reason }); await reload() }}><Field label={`Reason to return ${row.name}`} name="reason" /></Form>}
     {view.manage && budget.status === 'working' && <>

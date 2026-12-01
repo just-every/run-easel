@@ -17,7 +17,7 @@ import { restrictDrivers } from './cash-drivers'
 // server, by the reader's role: individual positions, salaries and the rows
 // and traces behind other departments' numbers never leave for people who
 // may not see them.
-import { dimensionAllowed, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
+import { dimensionAllowed, paySafeInput, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
 import { closedImportPeriods, reconciliation } from './actuals'
 import { actorNames } from './actor-names'
 import type { Context } from './context'
@@ -58,12 +58,6 @@ export function filterCalculation(x: Access, calc: Calculation, payrollLines: st
 const filterHistory = (x: Access, history: Data) => scopedReader(x) ? { cells: [], months: [], blockedMonths: [], missingMonths: [], status: 'unavailable-for-scope' }
  : { ...history, cells: history.cells.map((cell: Data) => seesDepartmentDetail(x, cell.department) ? cell : { ...cell, rows: 0, batches: [], dimensionSources: [] }) }
 
-const paySafeInput = (x: Access, input: Data, positions: Data[]) => {
- const position = positions.find(p => p.originId === input.commissionPosition)
- if (!input.commissionPosition || position && seesPayDetail(x, position.department)) return input
- const { commissionPosition: _link, ...safe } = input
- return safe
-}
 const filterInputs = (x: Access, inputs: Record<string, Data[]>, payrollLines: string[] = [], state?: State) =>
  Object.fromEntries(Object.entries(inputs).map(([k, list]) => [k, list.filter(i => (!state || dimensionAllowed(state, x, i.dimensions, false, i.department ?? i.sourceDepartment)) && (k !== 'formula' || !state || visibleNativeInput(state,x,i,new Set(),inputs.formula??[])) && (k === 'asset-category' || visibleInput(x, k, i) && (!payrollLines.includes(i.line) || seesPayDetail(x, i.department)))).map(i => paySafeInput(x, i, inputs.position ?? []))]))
 

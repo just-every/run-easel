@@ -102,6 +102,13 @@ button.danger{background:none;border-color:transparent;color:var(--red-ink);font
 button.danger:hover{background:var(--red-soft)}
 button:disabled{opacity:.6;cursor:progress}
 .action{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 8px 2px 0}
+.assumption-capture{margin:10px 0;padding:12px;border:1px solid var(--rule);border-radius:var(--radius-field)}
+.assumption-capture h4,.assumption-capture h5{margin:8px 0}
+.assumption-fields{margin:6px 0 12px}
+.assumption-fields>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;padding:4px 0;border-top:1px solid var(--rule)}
+.assumption-fields dd{margin:0}
+.assumption-fields dd>ol{padding-inline-start:1.25em}
+.assumption-fields .assumption-fields>div{display:block}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:14px 16px;align-items:start;margin:18px 0 0;padding-top:18px;border-top:1px solid var(--rule)}
 .form .form-end,.form .wide,.form>.wide-select,.form>.field:has(.wide-select){grid-column:1/-1}
 .form>*{min-width:0}

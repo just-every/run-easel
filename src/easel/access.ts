@@ -98,4 +98,11 @@ export function visibleInput(x: Access, kind: string, input: Data) {
  return seesDepartmentDetail(x, input.department)
 }
 export const seesPayDetail = (x: Access, department: string) => x.payDetail === true && x.role !== 'viewer' && seesDepartmentDetail(x, department)
+export function paySafeInput(x: Access, input: Data, positions: Data[]) {
+ if (!input.commissionPosition) return input
+ const position = positions.find(p => p.originId === input.commissionPosition)
+ if (position && seesPayDetail(x, position.department)) return input
+ const { commissionPosition: _link, ...safe } = input
+ return safe
+}
 export function requirePayDetail(x: Access) { requireThat(x.payDetail === true, 'Pay detail permission is required for this complete record or export', 403) }
