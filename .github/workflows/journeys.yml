@@ -109,6 +109,11 @@ jobs:
         env:
           NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
           EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/revenue-drivers
+      - name: REV-004 contracts and incomplete cash at desktop and phone widths
+        run: node tests/contracts-browser.mjs
+        env:
+          EASEL_PLAYWRIGHT_MODULE: ${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
+          EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/contracts
       - name: US-001 native defaults, date and currency screens
         run: perl -e 'setpgrp(0,0); exec @ARGV' -- node tests/us-defaults-browser.mjs
         env:

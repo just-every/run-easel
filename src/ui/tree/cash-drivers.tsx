@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Shared } from '../app'
-import { api, command, monthLabel, type D } from '../shared'
+import { api, command, money, monthLabel, Table, type D } from '../shared'
 import { Dots } from '../dots'
 import { defaultScenario } from '../overview'
 import { TreeLinks, type Edge } from './tree-links'
@@ -44,19 +44,31 @@ export function CashDrivers({ state, refresh, go }: Shared) {
  if (!home) return <EmptyTree title="No working plan yet" go={go} text="Easel reads cash from the working budget or forecast. Finance sets up the plan first." />
  if (error) return <section className="card"><p role="alert" className="error">{error}</p></section>
  if (!homeView) return <section className="card"><p role="status">Tracing this plan’s cash…</p></section>
- if (homeView.health.incomplete) return <><div className="page-head t-head"><h1>What drives cash</h1></div><IncompleteCash reasons={homeView.health.incompleteReasons} /></>
+ if (homeView.health.incomplete) return <><div className="page-head t-head"><h1>What drives cash</h1></div><IncompleteCash reasons={homeView.health.incompleteReasons}>
+  <IncompleteCashBalances months={homeView.cash} currency={homeView.currency} />
+ </IncompleteCash></>
  if (!tree || !homeView.drivers.length) return <EmptyTree title="Nothing drives cash yet" go={go} text={`${home.name} has no revenue, people, spend or financing yet, so every month closes at its opening cash. Add revenue drivers, positions and expenses under Plan, or move in actuals under Actuals, and this page traces the lowest month back to them.`} />
  return <Board tree={tree} state={state} refresh={refresh} go={go} home={home} homeView={homeView} baseline={baseline} baseView={baseView} options={options} option={option} optionView={optionView} views={views} choose={choose} />
 }
 
-function IncompleteCash({ reasons, name }: { reasons: string[]; name?: string }) {
+function IncompleteCash({ reasons, name, children }: { reasons: string[]; name?: string; children?: ReactNode }) {
  return <section className="card t-empty">
   <h2>{name ? `${name} cash is incomplete` : 'Cash is incomplete'}</h2>
   <div role="status">
    <p>Closing balances and cash floor comparisons are unavailable for affected months.</p>
    <ul>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
   </div>
+  {children}
  </section>
+}
+
+function IncompleteCashBalances({ months, currency }: { months: { month: string; closing: number | null }[]; currency: string }) {
+ if (!months.some(month => month.closing !== null)) return null
+ return <Table caption="Cash balances by month" heads={['Month', 'Closing cash']}>
+  {months.map(({ month, closing }) => <tr key={month}>
+   <th scope="row">{monthLabel(month)}</th><td>{closing === null ? 'Unavailable' : money(closing, currency)}</td>
+  </tr>)}
+ </Table>
 }
 
 function EmptyTree({ title, text, go }: { title: string; text: string; go: Shared['go'] }) {

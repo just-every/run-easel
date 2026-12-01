@@ -118,18 +118,23 @@ try {
   await publisher.page.locator('.t-floor-kept').waitFor()
   for (let i = 0; i < createdLines.length; i++) await send('account-map', { account: String(400 + i), target: createdLines[i].id })
   await send('department-map', { source: 'Delivery', department: dept.id })
-  const actuals = { filename: 'january-contracts.csv', csv: 'Date,Account,Department,Amount\n' + createdLines.map((_, i) => `2026-01-31,${400 + i},Delivery,-${i === 0 ? 9000 : 10000}\n`).join(''), columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' }
+  const ledgerRows = ['2026-01-31', '2026-02-28'].flatMap(date => createdLines.map((_, i) => `${date},${400 + i},Delivery,-${date === '2026-02-28' && i === 0 ? 9000 : 10000}`))
+  const actuals = { filename: 'contract-actuals.csv', csv: ['Date,Account,Department,Amount', ...ledgerRows].join('\n'), columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' }
   const preview = await api(publisher.context, server.origin, 'import/actuals/preview', actuals)
   await api(publisher.context, server.origin, 'import/actuals/commit', { ...actuals, fingerprint: preview.fingerprint })
   await send('close-month', { scenario: approved.forecast.id, month: '2026-01' })
   const driversPath = `drivers/${approved.forecast.id}`
+  const matched = await api(publisher.context, server.origin, driversPath)
+  assert.equal(matched.health.incomplete, false)
+  assert.deepEqual(matched.cash[0], { month: '2026-01', closing: 25000000, floorBreached: false })
+  await send('close-month', { scenario: approved.forecast.id, month: '2026-02' })
   const drivers = await api(publisher.context, server.origin, driversPath)
-  assert.ok(drivers.cash.length > 1)
-  assert.deepEqual(drivers.cash[0], { month: '2026-01', closing: null, floorBreached: null })
-  assert.ok(drivers.cash.every(month => month.closing === null && month.floorBreached === null))
+  assert.deepEqual(drivers.cash[0], matched.cash[0])
+  assert.ok(drivers.cash.length > 2)
+  assert.ok(drivers.cash.slice(1).every(month => month.closing === null && month.floorBreached === null))
   assert.equal(drivers.health.lowestCash, null)
   assert.equal(drivers.health.firstFloorBreach, null)
-  assert.ok(drivers.health.runway.every(month => month.runwayHundredths === null && month.basis === null))
+  assert.ok(drivers.health.runway.slice(1).every(month => month.runwayHundredths === null && month.basis === null))
   for (const width of [1440, 390]) {
    const finance = await session(browser, root, server.origin, 'owner', width)
    try {
@@ -138,7 +143,9 @@ try {
     const status = cash.getByRole('status')
     await status.waitFor()
     assert.match(await status.innerText(), /Closing balances and cash floor comparisons are unavailable/)
-    assert.match(await status.innerText(), /2026-01: incomplete cash and receivables reconciliation on line Contract 1440, department Delivery: accepted revenue \$9,000\.00 versus scheduled contract recognition \$10,000\.00/)
+    assert.match(await status.innerText(), /2026-02: incomplete cash and receivables reconciliation on line Contract 1440, department Delivery: accepted revenue \$9,000\.00 versus scheduled contract recognition \$10,000\.00/)
+    const balances = cash.getByRole('table', { name: 'Cash balances by month' })
+    assert.deepEqual(await balances.getByRole('cell').allInnerTexts(), ['$250,000.00', ...Array(drivers.cash.length - 1).fill('Unavailable')])
     assert.equal(await finance.page.getByRole('img', { name: /Closing cash by month/ }).count(), 0)
     assert.equal(await finance.page.getByRole('heading', { name: /Lowest cash/ }).count(), 0)
     assert.equal(await finance.page.locator('.t-floor').count(), 0)
@@ -150,7 +157,7 @@ try {
     await health.screenshot({ path: join(evidence, `contract-incomplete-health-${width}.png`) })
     for (const heading of ['Balance sheet', 'Indirect cash flow']) {
      const section = card(finance.page, heading)
-     await section.getByRole('button', { name: `${heading} reconciliation for Jan 2026: Incomplete`, exact: true }).click()
+     await section.getByRole('button', { name: `${heading} reconciliation for Feb 2026: Incomplete`, exact: true }).click()
      assert.match(await section.getByRole('status').innerText(), /Incomplete/)
      await section.screenshot({ path: join(evidence, `contract-incomplete-${heading === 'Balance sheet' ? 'balance' : 'cash-flow'}-${width}.png`) })
     }
@@ -160,11 +167,15 @@ try {
   const viewer = await session(browser, root, server.origin, 'board', 390)
   try {
    const view = await api(viewer.context, server.origin, driversPath)
-   assert.deepEqual(view.health.incompleteReasons, ['2026-01: contract receipt allocation is unresolved.'])
+   assert.deepEqual(view.health.incompleteReasons, ['2026-02: contract receipt allocation is unresolved.'])
    assert.deepEqual(view.cash, drivers.cash)
+   await nav(viewer.page, 'Cash')
+   const status = card(viewer.page, 'Cash is incomplete').getByRole('status')
+   await status.waitFor()
+   assert.deepEqual(await status.getByRole('listitem').allInnerTexts(), view.health.incompleteReasons)
   } finally { await viewer.context.close() }
-  console.log('REV-004 1440/390: Cash shows the mismatch without plotting balances or assessing the floor')
-  const pack = await send('pack-create', { forecast: approved.forecast.id, month: '2026-01', title: 'Contract review' })
+  console.log('REV-004 1440/390: Cash keeps the reconciled balance and shows the mismatch without plotting affected balances or assessing the floor')
+  const pack = await send('pack-create', { forecast: approved.forecast.id, month: '2026-02', title: 'Contract review' })
   await send('pack-publish', { pack: pack.id })
   const response = await publisher.context.request.get(`${server.origin}/api/easel/pack/${pack.id}/document.html`)
   assert.equal(response.status(), 200)

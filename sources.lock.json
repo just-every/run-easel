@@ -91,7 +91,7 @@
   ],
   "files": {
     ".github/workflows/journeys.yml": {
-      "sha256": "70c99b31d9412c5ba6217a90df064077c2e2fef743f3d5d18aa062cdb57d13eb",
+      "sha256": "b16df9bfd19f85f4d64268d9ee476271ae7055a138e82d9cfcf6185d414ca353",
       "executable": false
     },
     ".github/workflows/model-recalculation.yml": {
@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63f8d2ebe9057c2217b27f9c1f8d92a2cc5678516e9e27f287c17ae1265d8bb5",
+      "sha256": "d26839c09a3a14b83917e58144f23fa6a2105536970d0070a7640cc3567aaa82",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d627e6eec64a68ec4c7a0937ed95cab97fa1ae8672ab3bb24c1de8526d382d50",
+      "sha256": "4c8438e9923ee0b446b89e9e0959d8c18441e4416f489df9cdc27112ae2a325e",
       "executable": false
     },
     "DEMO.md": {
@@ -6127,7 +6127,7 @@
       "executable": false
     },
     "src/ui/tree/cash-drivers.tsx": {
-      "sha256": "1145624bd1d57cbed1ff89b8fe4139b8710879a63f969c15053619a5f4183e1a",
+      "sha256": "e804e63d1da9b8433b51baafc787de08f89dbe732d0d3a05231416fac7fd024c",
       "executable": false
     },
     "src/ui/tree/sparkline.tsx": {
@@ -6403,11 +6403,11 @@
       "executable": false
     },
     "tests/contracts-browser.mjs": {
-      "sha256": "0acddb46da350e5e625542d1ececdb4b7c0f513caedaa9200a0d4f68f83a9563",
+      "sha256": "865b357ad56735de92417d51299d357767199749baab16640e969efbaee52a83",
       "executable": false
     },
     "tests/contracts.test.mjs": {
-      "sha256": "8fe02ae6a64299e849c007d1fd1649933a970e81b99003db4b088da9e0f44537",
+      "sha256": "c23e55c1270c76817e092b14c58ce96364e954bf91a08e157659cf2eb09623f5",
       "executable": false
     },
     "tests/dashboard-fixture.mjs": {
@@ -7131,7 +7131,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "fb482c7e2d6b3692bfd849e84a4ce9ba55169c708fc29a7bc01c99b66ba78a5f",
       "executable": false
     },
     "vite.config.ts": {
