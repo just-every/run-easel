@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8bb68dea880c4f5c41c6b6323db2de0e6571aba33632ec081a1f786f433c1b51",
+      "sha256": "8c5545d367cafe1f9b640f7c74b5073b963d6138290f2e23258f9fb5bd76fcbd",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "32447861c51c84f1c69b617776f8b1e2e5c714e067c8516588f239822b26e91c",
+      "sha256": "11436d614f848ee8aeccc7083785a47cb5ddb104f543bb5f6eda0148d053c86c",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "60dc4678e69354a5481d224f9194e59b1cde7ebe277fc4820b70862042cc7a81",
+      "sha256": "4df36d403943da9ac6e5d813ac1fd1ba7bcd326c74666b060f291cd666e20981",
       "executable": false
     },
     "DEMO.md": {
@@ -2575,7 +2575,7 @@
       "executable": false
     },
     "src/easel/grid.ts": {
-      "sha256": "dbbde3b443da141fd18d8ca0ef021da989eb957484ff687cffce3fef09baf619",
+      "sha256": "bf74ecf82d20cbdf2e14be767603eaba34976f600e278813ba82cca63de1fafa",
       "executable": false
     },
     "src/easel/group-projections.ts": {
@@ -3215,7 +3215,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "6c1608217063658b5ba188ac38fb65344729c442f550a54a613803f247c33554",
+      "sha256": "8574f8112ddd5c64f92ed1a9d8295a8a02d02f34693f41076a71430c98e61003",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -6047,7 +6047,7 @@
       "executable": false
     },
     "src/ui/planning-grid.tsx": {
-      "sha256": "ea8df0ea17a0e7e9092aa7539d6845ea2177d927901179b6245410f8bb71f9a9",
+      "sha256": "39dc312e95829dda1363f551ffa300ff6e99a9a0867dcd85ce734c68c19535a8",
       "executable": false
     },
     "src/ui/position-payroll-fields.tsx": {
@@ -6639,15 +6639,15 @@
       "executable": false
     },
     "tests/grid-browser.mjs": {
-      "sha256": "4498103c976f34e9e8fcd792916b1c71db2b878ff10140b3063d8f3aeac5e277",
+      "sha256": "673ea0bcb269df7dfbcc696c158f80c624d5a134ed762bbd900290885df944f7",
       "executable": false
     },
     "tests/grid-fixture.mjs": {
-      "sha256": "874bf7f8b3f1e91effc6fd9a4490c0982baff3b0271609985c9a5c70d97893e5",
+      "sha256": "19dfb857b3dbd51fe51fdf5bcab610cc3b39230f655ff5ea0101b14ba61732af",
       "executable": false
     },
     "tests/grid.test.mjs": {
-      "sha256": "8d031c496f5a5eb9d8873839378298979df42ac32faa2165021ca113bd9a10c8",
+      "sha256": "d462223a0ae7b60215c5e0d95fd106f9769968f1159a12be361c7ed48fed988d",
       "executable": false
     },
     "tests/groups-browser.mjs": {
@@ -7191,7 +7191,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "c813a4d0f0aff316ab633786d9fa217024a6db9b63233153d897784ca4d3da54",
+      "sha256": "d5080b431d88fc6c33d4d3c8841670f1aa1419482ef287cf814fdf25f7e75cc5",
       "executable": false
     },
     "vite.config.ts": {

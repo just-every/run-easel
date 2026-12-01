@@ -1,15 +1,23 @@
 import { useRef, useState, type ClipboardEvent } from 'react'
-import { addMonths, command, decimalText, Field, Form, money, monthLabel, Table, type D } from './shared'
+import { addMonths, command, decimalText, Field, Form, money, monthLabel, options, Table, type D } from './shared'
 import './planning-grid.css'
+import { DimensionFields, dimensionValues } from './dimensions'
 import { Dots, glue } from './dots'
 
 type Address = { schedule: string; month: string }
 type Split = { name: string; amount: string }
+type NewRow = { name: string; line: string; department: string; dimensions: D }
 type Props = { state: D; view: D; refresh: () => Promise<void> }
+const NEW_ROW = 'new'
 const cellKey = (cell: Address) => `${cell.schedule}:${cell.month}`
 const columnName = (index: number): string => index < 26 ? String.fromCharCode(65 + index) : columnName(Math.floor(index / 26) - 1) + columnName(index % 26)
 const coordinate = (row: number, column: number) => `${columnName(column)}${row + 1}`
 const named = (rows: D[], id: string) => rows.find(row => row.id === id)?.name ?? 'Unavailable'
+
+function dimensionLabels(structure: D, dimensions: D = {}) {
+ return Object.entries(dimensions).map(([dimension, member]) =>
+  `${named(structure.dimension, dimension)}: ${named(structure['dimension-member'], member)}`)
+}
 
 function ActualAmounts({ view, row, month }: { view: D; row: D; month: string }) {
  const amount = (sourceMonth: string) => {
@@ -22,7 +30,9 @@ function ActualAmounts({ view, row, month }: { view: D; row: D; month: string })
 
 /** Every edit is reviewed without writing, then saved as one fenced revision. */
 export function PlanningGrid({ state, view, refresh }: Props) {
+ const [newRow, setNewRow] = useState<NewRow | null>(null)
  const schedules: D[] = (view.inputs.schedule ?? []).filter((row: D) => row.values && !row.history)
+ if (newRow) schedules.push({ ...newRow, id: NEW_ROW, values: {} })
  const months: string[] = view.calculation.months
  const [draft, setDraft] = useState<Record<string, string>>({})
  const [selection, setSelection] = useState<Set<string>>(new Set())
@@ -38,9 +48,19 @@ export function PlanningGrid({ state, view, refresh }: Props) {
  const scope = { scenario: view.scenario.id, revision: view.scenario.revision }
  const lines: D[] = view.lines ?? state.lines
  const departments: D[] = view.departments ?? state.departments
+ const structure = view.dimensionStructure
+ const rowLines = lines.filter(line => !line.payroll || state.me.payDetail)
+ const rowDepartments = departments.filter(department => view.gridDepartments.includes(department.id))
  const selected = schedules.flatMap(row => months.map(month => ({ schedule: row.id, month }))).filter(cell => selection.has(cellKey(cell)))
  const valueAt = (cell: Address) => draft[cellKey(cell)] ?? decimalText(schedules.find(row => row.id === cell.schedule)?.values[cell.month])
  const invalidate = () => { ++sequence.current; setReview(null); setError(''); setMessage('') }
+ const discardNewRow = () => {
+  invalidate()
+  setNewRow(null)
+  setDraft(old => Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith(`${NEW_ROW}:`))))
+  setSelection(old => new Set([...old].filter(key => !key.startsWith(`${NEW_ROW}:`))))
+  if (chosen?.schedule === NEW_ROW) setChosen(null)
+ }
  const choose = (cell: Address) => {
   if (chosen && cellKey(chosen) === cellKey(cell)) return
   const row = schedules.find(item => item.id === cell.schedule)
@@ -51,7 +71,8 @@ export function PlanningGrid({ state, view, refresh }: Props) {
   if (busy) return
   const ticket = ++sequence.current
   setReview(null); setError(''); setMessage(''); setBusy(true)
-  const request = { ...scope, ...body }
+  const includesNewRow = (body.changes ?? body.cells).some((cell: Address) => cell.schedule === NEW_ROW)
+  const request = { ...scope, ...body, ...(includesNewRow ? { newRow } : {}) }
   try {
    const result = await command('grid-preview', request)
    if (ticket === sequence.current) setReview({ request, result })
@@ -100,17 +121,33 @@ export function PlanningGrid({ state, view, refresh }: Props) {
   }
  }
  const chosenRow = schedules.find(row => row.id === chosen?.schedule)
+ const reviewedRow = review?.result.newRow
  return <section className="card planning-grid" aria-label="Planning grid" data-revision={view.scenario.revision}>
   <div className="row spread"><h2>Planning grid</h2><button type="button" className="quiet" disabled={busy} onClick={() => void undo()}>Undo last grid save</button></div>
   <p className="muted">Enter {currency} amounts or paste a spreadsheet rectangle into an entered cell. Review every change before applying it. Coordinates start at A1 in the first entered schedule and month.</p>
-  {schedules.length === 0 ? <p>Add an entered monthly schedule below to start entering amounts.</p> : <>
+  {!newRow && !!rowLines.length && !!rowDepartments.length && <details className="card-row">
+   <summary>Add budget row</summary>
+   <Form submit="Add draft row" onSubmit={async values => {
+    if (busy) return
+    const name = values.name.trim()
+    if (!name || name.length > 200) throw new Error('Enter a row name of 1 to 200 characters.')
+    invalidate()
+    setNewRow({ name, line: values.line, department: values.department, dimensions: dimensionValues(values) })
+   }}>
+    <Field label="Budget row name" name="name" />
+    <Field label="Budget row line" name="line" options={options(rowLines)} />
+    <Field label="Budget row department" name="department" options={options(rowDepartments)} defaultValue={rowDepartments.length === 1 ? rowDepartments[0].id : ''} />
+    <DimensionFields structure={structure} />
+   </Form>
+  </details>}
+  {schedules.length === 0 ? <p>No entered rows in this grid.</p> : <>
    <Table caption="Planning grid monthly inputs" className="planning-grid-table" heads={['Line / department / schedule', ...months.map((month, column) => `${columnName(column)} · ${monthLabel(month)}`)]}>
     {schedules.map((row, rowIndex) => <tr key={row.id}>
      <th scope="row"><span>{rowIndex + 1}. {named(lines, row.line)}</span><small>{named(departments, row.department)}</small><small>{row.name}</small>{Object.entries(row.dimensions ?? {}).map(([dimension, member]) => <small key={dimension}>{view.dimensionStructure?.dimension.find((d: D) => d.id === dimension)?.name}: {view.dimensionStructure?.['dimension-member'].find((m: D) => m.id === member)?.name}</small>)}<button type="button" className="quiet" disabled={busy} onClick={() => {
       invalidate(); const next = new Set(selection), all = months.every(month => next.has(cellKey({ schedule: row.id, month })))
       for (const month of months) { const key = cellKey({ schedule: row.id, month }); if (all) next.delete(key); else next.add(key) }
       setSelection(next)
-     }}>Select {row.name} months</button></th>
+     }}>Select {row.name} months</button>{row.id === NEW_ROW && <><small>Draft row</small><button type="button" className="quiet" disabled={busy} onClick={discardNewRow}>Discard draft row</button></>}</th>
      {months.map((month, column) => {
       const cell = { schedule: row.id, month }, key = cellKey(cell), label = `${row.name} ${monthLabel(month)}`
       return <td key={month} data-selected={selection.has(key)}>
@@ -158,6 +195,7 @@ export function PlanningGrid({ state, view, refresh }: Props) {
   {message && <p role="status">{message}</p>}
   {review && <div className="planning-grid-review" aria-label="Grid change preview">
    <h3>Review grid changes</h3><p>Revision {review.result.revision}. Nothing has been saved.</p>
+   {reviewedRow && <p>New row <strong>{reviewedRow.name}</strong> · {[named(lines, reviewedRow.line), named(departments, reviewedRow.department), ...dimensionLabels(structure, reviewedRow.dimensions)].join(' · ')}</p>}
    {(review.result.refused ?? []).length > 0 && <><p role="alert" className="error">The whole change is refused. Correct these cells and preview again.</p><ul>{review.result.refused.map((item: D, index: number) => <li key={index}>{typeof item.address === 'string' ? item.address : JSON.stringify(item.address)}: {item.error}</li>)}</ul></>}
    <Table caption="Grid change preview" heads={['Schedule / month', 'New amount', 'Note and sub-rows']}>
     {(review.result.changes ?? []).map((change: D, index: number) => <tr key={index}><th scope="row">{schedules.find(row => row.id === change.schedule)?.name ?? change.schedule}<small>{monthLabel(change.month)}</small></th><td className="num">{money(change.value, currency)}</td><td className="wrap">{change.note}{(change.subrows ?? []).map((split: D, splitIndex: number) => <div key={splitIndex}>{split.name}: {money(split.amount, currency)}</div>)}</td></tr>)}
