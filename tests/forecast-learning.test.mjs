@@ -1,60 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createPortability } from '@runeditrun/rer/modules/portability'
+import { exportArchive, importArchive } from '@runeditrun/rer/modules/portability/files'
+import { easelPolicy } from '../scripts/installer/easel-policy.mjs'
 import { harness } from './harness.mjs'
 import { billingGrant } from './billing-fixture.mjs'
+import { churnBillingHistory, churnExplanations, closeMonths, csv, months, prepareChurnForecast } from './forecast-learning-fixture.mjs'
 
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
-const months = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
-const csv = (month, rows) => ({ filename: `gl-${month}.csv`, csv: `Date,Account,Department,Amount\n${rows.map(([account, amount]) => `${month}-28,${account},Sales,${amount}`).join('\n')}\n`, columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' })
-
-function churnBillingHistory() {
- const timestamp = date => Date.parse(`${date}T00:00:00Z`) / 1000
- const subscriptions = new Map(), invoices = [], lines = new Map()
- const invoice = (customer, subscription, month, next, cents, ends) => {
-  const id = `invoice-${customer}-${subscription}-${month}`
-  if (!subscriptions.has(subscription)) subscriptions.set(subscription, {
-   id: subscription, customer, currency: 'usd', created: timestamp(`${month}-01`),
-   status: ends ? 'canceled' : 'active', ended_at: ends ? timestamp(ends) : null,
-  })
-  invoices.push({ id, customer, currency: 'usd', created: timestamp(`${month}-01`), status: 'open', total_excluding_tax: cents, total: cents, amount_paid: 0 })
-  lines.set(id, [{ id: `line-${id}`, currency: 'usd', amount: cents, subscription, period: { start: timestamp(`${month}-01`), end: timestamp(`${next}-01`) }, price: { id: 'monthly' } }])
- }
- for (const [i, month] of months.slice(0, 8).entries()) {
-  const next = months[i + 1]
-  // Eight customers stay while two leave and are replaced each month.
-  for (let n = 1; n <= 8; n++) invoice(`kept-${n}`, `subscription-kept-${n}`, month, next, n === 1 && i < 2 ? 6000 : 10000)
-  // One retained customer drops an add-on in March. Losing a subscription is not losing that customer.
-  if (i < 2) invoice('kept-1', 'add-on', month, next, 4000, '2026-03-01')
-  for (let n = 1; n <= 2; n++) invoice(`replacement-${i}-${n}`, `subscription-${i}-${n}`, month, next, 10000, `${next}-01`)
- }
- return async request => {
-  const url = new URL(request.url)
-  assert.equal(url.origin, 'https://api.stripe.com')
-  const list = data => Response.json({ data, has_more: false })
-  const cutoff = Number(url.searchParams.get('created[lt]'))
-  if (url.pathname === '/v1/subscriptions') return list([...subscriptions.values()].filter(s => s.created < cutoff))
-  if (url.pathname === '/v1/invoices') return list(cutoff ? invoices.filter(i => i.created < cutoff) : invoices.slice(0, 1))
-  if (url.pathname === '/v1/credit_notes') return list([])
-  if (url.pathname === '/v1/prices/monthly') return Response.json({ id: 'monthly', type: 'recurring', currency: 'usd', recurring: { usage_type: 'licensed', interval: 'month', interval_count: 1 } })
-  const id = url.pathname.split('/')[3]
-  if (url.pathname.endsWith('/lines') && lines.has(id)) return list(lines.get(id))
-  assert.fail(`Unexpected Stripe read ${url.pathname}`)
- }
-}
-
 test('AGENT-004 reviewed customer churn improves kept forecasts and changes the working rate only on promotion', async t => {
  const h = await harness({ now: () => '2026-09-15T12:00:00.000Z', outbound: churnBillingHistory() }); t.after(() => h.close())
- await h.command('workspace', { name: 'Subscription Co', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
- const department = await h.command('department', { name: 'Sales' })
- const line = await h.command('line', { name: 'Subscription revenue', type: 'revenue' })
- await h.command('account-map', { account: '400', target: line.id })
- await h.command('department-map', { source: 'Sales', department: department.id })
- const budget = (await h.get('/api/easel/state')).scenarios[0]
- const driver = { kind: 'customers', department: department.id, line: line.id, start: '2026-01', startCustomers: '10', newPerMonth: '2', arpa: '100', churnPercent: '0' }
- const reviewed = await h.command('revenue', { ...driver, scenario: budget.id, name: 'Subscriptions' })
- const other = await h.command('revenue', { ...driver, scenario: budget.id, name: 'Unreviewed subscribers', startCustomers: '1', newPerMonth: '0', arpa: '300', churnPercent: '5' })
- const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
- await closeMonths(h, forecast, 8, () => [['400', '-1300.00']])
+ const { forecast, reviewed, other, line, department } = await prepareChurnForecast(h)
  const scenario = id => h.get(`/api/easel/scenario/${id}`)
  const current = () => scenario(forecast.id)
  const learning = () => h.get(`/api/easel/forecast-learning/${forecast.id}`)
@@ -70,16 +29,17 @@ test('AGENT-004 reviewed customer churn improves kept forecasts and changes the 
  await post('connections/stripe/connect', billingGrant)
  const pull = async (from, to) => {
   const view = await current()
-  const explanations = Object.fromEntries(months.map(month => [month, 'Ledger includes $300 from an unrelated subscription driver.']))
-  const payload = { scenario: forecast.id, driver: input(view).id, scenarioRevision: view.scenario.revision, from, to, explanations }
+  const payload = { scenario: forecast.id, driver: input(view).id, scenarioRevision: view.scenario.revision, from, to, explanations: churnExplanations }
   const preview = await post('billing/preview', payload)
   assert.equal(await churn(), undefined, 'preview alone supplies no evidence')
   return post('billing/accept', { ...payload, digest: preview.digest })
  }
  assert.match((await learning()).churn, /review and accept closed months/i)
- await pull('2026-02', '2026-05')
+ await pull('2026-01', '2026-05')
  const short = await churn()
  assert.equal(short.rateBps, 2000)
+ assert.equal(short.samples, 4, 'A month without opening customers does not provide a churn observation')
+ assert.equal(short.backtest.forecasts[0].baseline, 300000, 'A reviewed month with no opening customers still provides an MRR comparison')
  assert.equal(short.backtest.keptForecasts, 5, 'unreviewed months cannot add backtests')
  assert.equal(short.suggestion.eligible, false)
  assert.match(short.suggestion.reasons.join(' '), /at least 6 kept forecasts with comparable reviewed billing/)
@@ -126,6 +86,25 @@ test('AGENT-004 reviewed customer churn improves kept forecasts and changes the 
  assert.deepEqual(promoted.calculation.cells.filter(c => c.basis === 'actual'), before.calculation.cells.filter(c => c.basis === 'actual'))
  for (const snapshot of kept) assert.deepEqual(await h.get(`/api/easel/snapshot/${snapshot.id}`), snapshot)
  assert.equal((await churn()).suggestion.eligible, false, 'the working forecast already uses the learned rate')
+
+ const dir = await mkdtemp(join(tmpdir(), 'easel-churn-archive-'))
+ t.after(() => rm(dir, { recursive: true, force: true }))
+ const destination = await harness(); t.after(() => destination.close())
+ const path = join(dir, 'churn.rer')
+ await exportArchive(await createPortability({ db: h.db, policy: easelPolicy }), path, [])
+ await importArchive(await createPortability({ db: destination.db, policy: easelPolicy }), path, [])
+ const records = async ({ db }) => (await db.prepare('SELECT * FROM e_records ORDER BY kind, id').all()).results
+ assert.deepEqual(await records(destination), await records(h), 'Restore preserves every source, driver and proposal field')
+ assert.deepEqual(await destination.get(`/api/easel/forecast-learning/${forecast.id}`), await learning())
+ assert.equal((await destination.mf.dispatchFetch(destination.origin + `/api/easel/forecast-learning/${forecast.id}`, { headers: { cookie: h.owner } })).status, 401)
+
+ await h.stepUp()
+ const token = await post('tokens/issue', { label: 'Finance integration', kind: 'personal', scope: 'write' })
+ await h.command('department', { name: 'New restricted department' })
+ const scopedProposal = await h.mf.dispatchFetch(h.origin + '/api/easel/command/learning-propose', {
+  method: 'POST', headers: { authorization: `Bearer ${token.token}`, 'content-type': 'application/json' }, body: JSON.stringify(propose),
+ })
+ assert.equal(scopedProposal.status, 403)
 })
 
 test('AGENT-004 deals that close 34 days late produce a backtested slippage proposal that changes nothing until finance promotes it', async t => {
@@ -214,15 +193,6 @@ test('AGENT-004 deals that close 34 days late produce a backtested slippage prop
  assert.equal(after.inputs.revenue.find(r => r.name === 'Deal 2026-09').startDate, '2026-10-14')
  for (const sn of keptBefore) assert.deepEqual(await h.get(`/api/easel/snapshot/${sn.id}`), sn, 'kept forecasts stay reproducible after promotion')
 })
-
-const GL = (month, rows) => csv(month, rows)
-async function closeMonths(h, forecast, count, rowsFor) {
- for (const month of months.slice(0, count)) {
-  const body = GL(month, rowsFor(month).filter(([, amount]) => Number(amount) !== 0)), preview = await h.kit('actuals', 'preview', body)
-  await h.kit('actuals', 'commit', { ...body, fingerprint: preview.fingerprint })
-  await h.command('close-month', { scenario: forecast.id, month })
- }
-}
 
 test('AGENT-004 hire start slippage from accepted roster history and collection lag from paid invoices are backtested and proposed through the same doors', async t => {
  const h = await harness(); t.after(() => h.close())

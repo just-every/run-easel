@@ -31,6 +31,7 @@ export async function entityCommands(c: Context, op: string, b: Data): Promise<D
  requireThat(!all(c.s, 'entity').some(e => e.id !== id && e.scenario === scenario.id), 'Each entity needs its own source plan', 409)
  const inherited = boundEntity(c.s, scenario)
  const inputs = [...c.s.values()].filter(r => INPUT_KINDS.includes(r.kind as any) && r.value.scenario === scenario.id)
+ requireThat(prior || !inputs.some(r => r.kind === 'revenue' && Object.keys(r.value.billingActuals ?? {}).length), 'Use a plan without accepted subscription billing to bind a new entity, then review billing for that entity', 409)
  if (!prior && inputs.some(r => r.kind === 'position' || r.value.line && find(c.s, 'line', r.value.line)?.payroll)) requirePayDetail(c.x)
  requireThat(prior || !inherited || !all(c.s, 'scenario').some(sc => sc.parent === scenario.id), 'Bind this source plan before creating its derived versions', 409)
  requireThat(!all(c.s, 'entity').some(e => e.id !== id && e.name.toLowerCase() === name.toLowerCase()), 'An entity with this name exists')

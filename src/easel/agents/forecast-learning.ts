@@ -29,10 +29,12 @@ export async function forecastLearning(c: Context, scenario: unknown) {
  requireAgent(c, 'learning')
  requireFinance(c.x)
  const forecast = scenarioAccess(c.s, c.x, scenario)
+ requireThat(!scopedReader(c.x), 'Forecast learning requires company-wide finance access', 403)
  requireThat(forecast.kind === 'forecast' && forecast.status === 'working' && forecast.actualsThrough, 'Learning reads a working forecast with at least one closed month', 409)
  const m = model(c.s, forecast.id), payOK = c.x.payDetail === true
  const current = await workingCalculation(c, forecast.id)
- const actuals = await actualCells(c.db,c.s,undefined,ledgerEntity(c.s,forecast.id))
+ const entity = ledgerEntity(c.s, forecast.id)
+ const actuals = await actualCells(c.db, c.s, undefined, entity)
  const kept = await keptForecasts(c, forecast)
  const lineById = new Map(m.lines.map(l => [l.id, l])), deptName = new Map(m.departments.map(d => [d.id, d.name]))
  const firstOpen = addMonths(forecast.actualsThrough, 1)
@@ -46,8 +48,7 @@ export async function forecastLearning(c: Context, scenario: unknown) {
  const deals = dealHistory(c)
  const observed: Observed[] = [closeSlippage(deals), payOK ? hireSlippage((await headcountView(c, forecast.id)).history) : null, collectionLag(deals, m.inputs.revenue)].filter(x => x !== null)
  observed.push(...stageProbabilities(all(c.s,'pipeline-outcome')))
- const billingVisible = !scopedReader(c.x)
- const churn = billingVisible ? customerChurn(m.inputs.revenue, forecast.actualsThrough, m.workspace.currency) : []
+ const churn = customerChurn(m.inputs.revenue, forecast.actualsThrough, m.workspace.currency, entity ?? null)
  observed.push(...churn)
  const candidates = observed.filter(o => o.samples >= MIN_SAMPLES && ('rateBps' in o || o.meanDays !== 0))
 
@@ -66,7 +67,7 @@ export async function forecastLearning(c: Context, scenario: unknown) {
     const revision = revise(o.key, measuredValue(o), k.body.inputs, k.body.workspace, k.month)
     const calc = revision.changes.length ? await rebuild(c, k, revision.inputs, actuals) : base
     if ('rateBps' in o) {
-     const scored = churnErrors(k, calc, o.billing)
+     const scored = churnErrors(k, base, calc, o.billing)
      if (scored) billingErrors.set(o.key, scored)
      continue
     }
@@ -164,6 +165,6 @@ export async function forecastLearning(c: Context, scenario: unknown) {
   rules: { minKeptForecasts: MIN_KEPT, maxKeptForecasts: MAX_KEPT, minObservations: MIN_SAMPLES, metric: 'Absolute error in minor units summed over line, department and closed month. Collection lag uses collections from linked invoices. Customer churn uses the driver’s monthly recurring revenue from reviewed billing.' },
   kept: perForecast, excluded, decomposition: rows, measures, payDetail: payOK,
   deals: deals.length, stageProbabilities: observed.some(o=>o.key.startsWith('stage-probability:'))?'Reviewed CRM stage outcomes are backtested with the same six-to-twelve-kept-forecast gate':'No reviewed open-to-closed CRM stage outcomes yet',
-  churn: !billingVisible ? 'Churn learning requires company-wide finance access' : churn.length ? 'Measured from accepted Stripe Billing history on this forecast' : 'Review and accept closed months in Billing for a customer driver to measure churn',
+  churn: churn.length ? 'Measured from accepted Stripe Billing history on this forecast' : 'Review and accept closed months in Billing for a customer driver to measure churn',
  }
 }

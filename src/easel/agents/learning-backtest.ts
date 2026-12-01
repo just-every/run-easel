@@ -52,19 +52,21 @@ export const sameCells = (kept: Cell[], rebuilt: Cell[], window: string[]) => {
 export const isFault = (e: unknown): e is Fault => e instanceof Fault
 
 /** Score the matching driver against its reviewed month-end run rate. */
-export function churnErrors(k: Kept, revised: Calculation, { originId, line, department, currency, months }: ChurnMeasure['billing']) {
+export function churnErrors(k: Kept, rebuilt: Calculation, revised: Calculation, { originId, line, department, currency, entity, months }: ChurnMeasure['billing']) {
  const input = k.body.inputs.revenue.find((r: Data) => r.originId === originId)
- if (input?.kind !== 'customers' || input.line !== line || input.department !== department || k.body.workspace.currency !== currency) return null
+ if (input?.kind !== 'customers' || input.line !== line || input.department !== department ||
+     k.body.workspace.currency !== currency || (k.body.scenario.entity ?? null) !== entity) return null
  const planned = (cells: Cell[]) => new Map(cells.filter(c => c.line === line && c.department === department && c.basis === 'plan').flatMap(c => {
   const source = c.sources.find(s => s.kind === 'revenue' && s.id === originId)
   return source ? [[c.month, source.amount] as const] : []
  }))
- const before = planned(k.body.calculation.cells), after = planned(revised.cells)
+ const before = planned(k.body.calculation.cells), rebuiltBefore = planned(rebuilt.cells), after = planned(revised.cells)
  let baseline = 0, revision = 0, scored = 0
  for (const { month, amountCents } of months) {
   if (!k.window.includes(month) || input.billingActuals?.[month]) continue
   const a = before.get(month), b = after.get(month)
   if (a === undefined || b === undefined) continue
+  if (rebuiltBefore.get(month) !== a) return null
   baseline += Math.abs(amountCents - a)
   revision += Math.abs(amountCents - b)
   scored++

@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8fcc4e970b670e6e7cf662c51b9df79c3c5e84d1401adb46d3cd51129108b6eb",
+      "sha256": "b196f1bfacf7ba13a7801b4f19fc7f45053a36a3db1a69df39d3a82138275ccc",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4b9b26aefd66eca859b492f294b60b5c03d4f8aa93e7b085674f91f884d8dbc4",
+      "sha256": "b27960893ed4ee28933f2f19f987693cb2f7eeee010f43b6e4cd7fc3863f8274",
       "executable": false
     },
     "DEMO.md": {
@@ -2019,7 +2019,7 @@
       "executable": false
     },
     "src/easel/agents/forecast-learning.ts": {
-      "sha256": "415a98ce3889f61feff5fc96707d3b29caf8a6a0e39363e9ef254c2c24fcf036",
+      "sha256": "646a77f80d29fed301409f1c0b7e9e5ff327a61da5950909b06b8613ddb19081",
       "executable": false
     },
     "src/easel/agents/governance.ts": {
@@ -2027,7 +2027,7 @@
       "executable": false
     },
     "src/easel/agents/learning-backtest.ts": {
-      "sha256": "10b1b5c3f3806bb031b1d1673ed00dfdf23dc61ce3e60337cdfb493ac8b9c0ce",
+      "sha256": "569847c63e1d4492ab58748099cde2c818dcdd9c90aaf6d3757f12f50336b013",
       "executable": false
     },
     "src/easel/agents/learning-commands.ts": {
@@ -2035,7 +2035,7 @@
       "executable": false
     },
     "src/easel/agents/learning-measures.ts": {
-      "sha256": "10252467e73f2c7e8d16f644e76c38564dbf9d62480a52c4c318904eee14af5f",
+      "sha256": "a73741e89f0e583014706bdacb7129a81c06288588dccf77ec1adb0921ca3c63",
       "executable": false
     },
     "src/easel/agents/levers.ts": {
@@ -2159,7 +2159,7 @@
       "executable": false
     },
     "src/easel/billing-import.ts": {
-      "sha256": "64c20b7e0ed6951204b5627faaa84e89689eba67823e8f11458f9c171f3fa9a2",
+      "sha256": "e57f4260eb0d39a7d1ceb1a7501405fbeda8e015323e9cbbc1a9f57091a495c1",
       "executable": false
     },
     "src/easel/billing-metrics.ts": {
@@ -2423,7 +2423,7 @@
       "executable": false
     },
     "src/easel/entity.ts": {
-      "sha256": "3faaa51828187e1ffbe1abdd6e157f8dba990750ad20d07fa7ed208851afeb0f",
+      "sha256": "bbac7c90b7af67f125e10a6c79a2bd6d56bc721b496a1b8c1896a5018c222f5c",
       "executable": false
     },
     "src/easel/erasure-archive/journals.mjs": {
@@ -5779,7 +5779,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "79e18cc9aa69023f7f17d8c6bc1c4a665408d798d5650949b325f8105f5cc5c5",
+      "sha256": "e76cabf5742ad1d7bfe7acf7dbc32517aa121fc7dc72c82e13448ac0a30a6f17",
       "executable": false
     },
     "src/ui/calculation-request.ts": {
@@ -5863,7 +5863,7 @@
       "executable": false
     },
     "src/ui/forecast-learning.tsx": {
-      "sha256": "84e3b62facac9d381c834dc327253b57de5287853fac7cb469b29d6170134e49",
+      "sha256": "818b7361f7df6a81d9d45199031d47470b8855f48b0894cc224e55067756df35",
       "executable": false
     },
     "src/ui/gauge-connection.tsx": {
@@ -6295,7 +6295,7 @@
       "executable": false
     },
     "tests/billing.test.mjs": {
-      "sha256": "a7aec3298ce518b54c3609bfc5c79b0d4dcabf3c3980e8714b330dc925325d94",
+      "sha256": "e84e4e391183181c4acbe6c13c084494a32e1b69a04fd208dd0288dc5349c470",
       "executable": false
     },
     "tests/board-pack-browser.mjs": {
@@ -6539,11 +6539,15 @@
       "executable": false
     },
     "tests/forecast-learning-browser.mjs": {
-      "sha256": "bb03a2aec04405a988bcbbb3a4c0a6824f209b3392cc07f569df7afff98047fb",
+      "sha256": "8ec0ae7b0e9bb5a43ab81f41edd3ed3199011bb7047f21fc55378787aabadc44",
+      "executable": false
+    },
+    "tests/forecast-learning-fixture.mjs": {
+      "sha256": "ebf18a2c94166028c5475c58d0bf8d9b540f699320d69060338b44ded93822f2",
       "executable": false
     },
     "tests/forecast-learning.test.mjs": {
-      "sha256": "faf180bbea5c9b0ae541c13126a91b9303debd287964f168d136accc19f782f8",
+      "sha256": "ff332e6d44fab7bb57bfd86808989aa332750a60c0bb74aaec40daee5c9c9eff",
       "executable": false
     },
     "tests/formula-import-browser.mjs": {

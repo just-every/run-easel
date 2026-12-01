@@ -36,28 +36,30 @@ type OffsetMeasure = { key: OffsetKey; samples: number; meanDays: number; median
 type BillingMonth = { month: string; openingCustomers: number; churnedCustomers: number; amountCents: number; digest: string }
 export type ChurnMeasure = {
  key: ChurnKey; samples: number; rateBps: number; evidence: string
- billing: { originId: string; name: string; line: string; department: string; currency: string; months: BillingMonth[] }
+ billing: { originId: string; name: string; line: string; department: string; currency: string; entity: string | null; months: BillingMonth[] }
 }
 export type Observed = OffsetMeasure | ChurnMeasure
 export const measuredValue = (o: Observed) => 'rateBps' in o ? o.rateBps : o.meanDays
 
-export function customerChurn(drivers: Data[], actualsThrough: string, currency: string): ChurnMeasure[] {
+export function customerChurn(drivers: Data[], actualsThrough: string, currency: string, entity: string | null): ChurnMeasure[] {
  const measures: ChurnMeasure[] = []
  for (const driver of drivers) {
   if (driver.kind !== 'customers') continue
   const months: BillingMonth[] = []
   for (const [month, row] of Object.entries<Data>(driver.billingActuals ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
-   if (month > actualsThrough || row.currency !== currency || !Number.isSafeInteger(row.openingCustomers) || row.openingCustomers <= 0 ||
+   if (month > actualsThrough || row.currency !== currency || (row.entity ?? null) !== entity ||
+       !Number.isSafeInteger(row.openingCustomers) || row.openingCustomers < 0 ||
        !Number.isSafeInteger(row.churnedCustomers) || row.churnedCustomers < 0 || row.churnedCustomers > row.openingCustomers) continue
    months.push({ month, openingCustomers: row.openingCustomers, churnedCustomers: row.churnedCustomers, amountCents: row.amountCents, digest: row.digest })
   }
-  if (!months.length) continue
   const opening = months.reduce((n, row) => n + row.openingCustomers, 0)
+  if (!opening) continue
   const churned = months.reduce((n, row) => n + row.churnedCustomers, 0)
+  const samples = months.filter(row => row.openingCustomers > 0).length
   measures.push({
-   key: `customer-churn:${driver.originId}`, samples: months.length, rateBps: mulDiv(churned, 10000, opening),
-   evidence: `${churned} customer losses across ${opening} opening customers summed over ${months.length} reviewed closed Stripe Billing months`,
-   billing: { originId: driver.originId, name: driver.name, line: driver.line, department: driver.department, currency, months },
+   key: `customer-churn:${driver.originId}`, samples, rateBps: mulDiv(churned, 10000, opening),
+   evidence: `${churned} customer losses across ${opening} opening customers summed over ${samples} reviewed closed Stripe Billing months`,
+   billing: { originId: driver.originId, name: driver.name, line: driver.line, department: driver.department, currency, entity, months },
   })
  }
  return measures

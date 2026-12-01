@@ -11,7 +11,7 @@ const parseDeals = (text: string) => text.split(/\r?\n/).map(l => l.trim()).filt
 /** Finance reviews what the company's own kept forecasts got wrong and turns a backtested revision into a draft proposal. */
 export function ForecastLearning({ state, forecast, refresh }: { state: D; forecast: D; refresh: () => Promise<unknown> }) {
  const [view, setView] = useState<D | null>(null), [error, setError] = useState(''), [proposal, setProposal] = useState<D | null>(null)
- const currency = state.workspace.currency
+ const currency = view?.currency ?? state.workspace.currency
  const load = () => api(`forecast-learning/${forecast.id}`).then(setView, e => setError(e.message))
  useEffect(() => { setView(null); setError(''); load() }, [forecast.id, forecast.revision, forecast.actualsThrough])
  return <section className="card" aria-label="Forecast learning">
