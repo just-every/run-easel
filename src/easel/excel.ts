@@ -3,7 +3,7 @@ import { dimensionAllowed, requireDepartment, requireMember, seesDepartmentDetai
 import { workingCalculation } from './calculation'
 import type { Context } from './context'
 import { grid, gridCellRestrictions } from './grid'
-import { scenarioInputs, workspace } from './model'
+import { scenarioCurrency, scenarioInputs } from './model'
 import { officeReport } from './office-report'
 import { plan } from './plan'
 import { canSeeScenario, scenarioAccess } from './scenario-access'
@@ -70,7 +70,7 @@ export async function excelWriteTargets(c: Context, id?: string) {
   const mode = writeMode(c, sc, row.department)
   return mode ? [{ row, line, mode, tags }] : []
  })
- if (!rows.length) return { budget: budget(sc), currency: sc.currency ?? workspace(s).currency, inputs: [] }
+ if (!rows.length) return { budget: budget(sc), currency: scenarioCurrency(s, sc), inputs: [] }
  const calc = await workingCalculation(c, sc.id)
  const restriction = gridCellRestrictions(c, sc, calc)
  const inputs = rows.flatMap(({ row, line, mode, tags }) => {
@@ -105,6 +105,7 @@ export async function spreadsheetWrite(c: Context, b: Data, channel: 'Excel' | '
  const mode = writeMode(c, source, row.department)
  if (reviewedMode !== undefined) {
   requireThat(mode !== null && reviewedMode === mode, 'The submission status changed. Reload budget inputs and review the change again.', 409)
+  requireThat(b.expectedCurrency === scenarioCurrency(c.s, source), 'The budget currency changed. Reload budget inputs and review the change again.', 409)
  }
  let target = source, targetRow = row
  if (mode === 'proposal') {

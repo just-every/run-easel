@@ -83,7 +83,7 @@ export function setupWriteBack(document, fetcher) {
   const { id, name, revision } = selection.budget
   const value = amount.value
   const current = cell.amount ?? 'blank'
-  reviewed = { scenario: id, revision, schedule: row.id, month: cell.month, value, expectedMode: row.mode }
+  reviewed = { scenario: id, revision, schedule: row.id, month: cell.month, value, expectedMode: row.mode, expectedCurrency: selection.currency }
   const outcome = row.mode === 'entry' ? 'Save directly to the budget.' : 'Submit a proposal for finance review.'
   status.textContent = error.textContent = ''
   node('summary').textContent = `${name} (revision ${revision}). ${row.label}, ${cell.month}. Current amount ${current}. New amount ${value} ${selection.currency}. ${outcome}`

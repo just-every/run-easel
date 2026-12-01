@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9db9032ab3e00887d86d08c4a82f948ffde4ce10bf2993c73ffac85d9f411194",
+      "sha256": "319a86dbf88b7f7c5d2a95d83f7d1aeba94af7be6c648e73ad6169817630ab9c",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "512e934e571d2c8f659cdad6267f97e3539fea0072fab66cb325d91070090837",
+      "sha256": "ad77b04f197fdfe1e872c333b0ee64b94776180e436e0b5bb2ceb7cec3f9c905",
       "executable": false
     },
     "DEMO.md": {
@@ -211,7 +211,7 @@
       "executable": false
     },
     "docs/excel-bridge.md": {
-      "sha256": "d9c3350bdc4d540329ecec44853502401f460e37c22980aceed365fb6896d53a",
+      "sha256": "f65b7e03068c7574299e4d7debe09681a708ad565bf66ee9d8674485df01b394",
       "executable": false
     },
     "docs/first-plan.md": {
@@ -847,7 +847,7 @@
       "executable": false
     },
     "public/excel/write-back.mjs": {
-      "sha256": "8e3e44a893afc9fedf4e18d3fa006b73f80134b23b5e61e957eb4263d9a959cd",
+      "sha256": "c17be0c004b040e359fd3de3c2cd74ab04d0d972362bdc4e42f087663537ecff",
       "executable": false
     },
     "public/favicon.ico": {
@@ -2483,7 +2483,7 @@
       "executable": false
     },
     "src/easel/excel.ts": {
-      "sha256": "d88563ffc5330ac469c51e7d980e0333404f4131434dcf4280adb1fd45eaf43e",
+      "sha256": "5d0239ca1c0d6c5953b569f4cb8478723f3cdb9c249f4795339c8858d733eb93",
       "executable": false
     },
     "src/easel/financing-input.ts": {
@@ -2719,7 +2719,7 @@
       "executable": false
     },
     "src/easel/model.ts": {
-      "sha256": "67d09ae937fba20cde80975710fd1925f955d4a347b977a5b8bacc32cb805b3e",
+      "sha256": "a9aed40a1f8676401dc17b0204df6a6d90d1e37d5292f4fd565e9117684e4b08",
       "executable": false
     },
     "src/easel/months.ts": {
@@ -6495,7 +6495,7 @@
       "executable": false
     },
     "tests/excel-browser.mjs": {
-      "sha256": "487c71daef284adcbfd14e6dbe0420727457b2aa6ef93818e285a674fe76ae05",
+      "sha256": "a36b4873ea3e1623dd6069fc0d8d5a19d40c39ced0910ceaf96409eb2cf30f37",
       "executable": false
     },
     "tests/excel-host.mjs": {

@@ -179,6 +179,20 @@ try {
  const staleBudget = await budgetView()
  assert.equal(staleBudget.scenario.revision, direct.scenario.revision + 1)
  assert.deepEqual(staleBudget.inputs.schedule.find(input => input.id === row.id).values, { '2026-01': 15000, '2026-02': 26000 })
+
+ await writeBack.getByRole('button', { name: 'Reload budget inputs', exact: true }).click()
+ await review('195')
+ await writeBack.getByText(/New amount 195 USD/).waitFor()
+ const setCurrency = currency => cmd('workspace', { name: 'synthetic-easel-1', currency, planStart: '2026-01' })
+ await setCurrency('CAD')
+ assert.equal((await budgetView()).scenario.revision, staleBudget.scenario.revision)
+ assert.match((await apply(409)).error, /budget currency changed/)
+ await writeBack.getByRole('alert').filter({ hasText: 'The budget currency changed' }).waitFor()
+ await writeBack.getByRole('button', { name: 'Reload budget inputs', exact: true }).click()
+ await writeBack.getByLabel('New amount (CAD)', { exact: true }).waitFor()
+ assert.deepEqual((await budgetView()).inputs.schedule.find(input => input.id === row.id).values, { '2026-01': 15000, '2026-02': 26000 })
+ await setCurrency('USD')
+
  const plans = (await api(contributor, server.origin, 'state')).scenarios
  assert.deepEqual(plans.filter(plan => plan.kind === 'proposal').map(plan => plan.id), [proposed.proposal.id])
  await pane.close()
