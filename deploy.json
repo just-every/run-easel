@@ -42,7 +42,8 @@
     {
       "binding": "MAIL_FROM",
       "environment": "MAIL_FROM",
-      "optional": true
+      "optional": true,
+      "verifyStandIn": "Easel <noreply@run-easel.com>"
     },
     {
       "binding": "MAIL_RELAY_URL",
