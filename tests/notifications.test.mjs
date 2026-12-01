@@ -92,6 +92,47 @@ test('CYCLE-003 mentions, returns, pending approval and triggered tasks notify e
  assert.equal(activity[0].actor,'scheduler:calendar')
 })
 
+test('CYCLE-003 comment links and digests respect revoked scenario shares within the same department', async t => {
+ let now = '2026-10-26T15:00:00.000Z'
+ const h = await harness({ now: () => now })
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Sales' })
+ const author = await h.person('author@example.test', 'contributor', [department.id])
+ const reader = await h.person('reader@example.test', 'contributor', [department.id])
+ await h.command('calendar-schedule-save', { enabled: true, channels: [], revision: 0 })
+ assert.equal((await h.send('/api/easel/notifications/preference', { mode: 'digest' }, reader)).status, 200)
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const sandbox = await h.command('sandbox-create', { from: budget.id, name: 'Confidential expansion' }, author)
+ const share = async mode => {
+  const { scenario } = await h.get(`/api/easel/scenario/${sandbox.id}`, author)
+  return h.command('scenario-share', { scenario: sandbox.id, revision: scenario.revision, email: 'reader@example.test', mode }, author)
+ }
+ await share('read')
+ const mention = scenario => h.command('comment', { scenario, department: department.id, text: 'Please check this, @reader@example.test' }, author)
+ const privateComment = await mention(sandbox.id)
+ const publicComment = await mention(budget.id)
+ const inbox = async () => (await h.get('/api/easel/notifications', reader)).notifications
+ const state = () => h.get('/api/easel/state', reader)
+ assert.match((await inbox()).find(n => n.record === privateComment.id).title, /Confidential expansion/)
+ assert.ok((await state()).comments.some(c => c.id === privateComment.id))
+ await share('remove')
+ const redacted = (await inbox()).find(n => n.record === privateComment.id)
+ assert.equal(redacted.status, 'unavailable')
+ assert.equal(redacted.title, 'Open notification record')
+ assert.equal(redacted.department, undefined)
+ assert.ok(!(await state()).comments.some(c => c.id === privateComment.id))
+ const before = h.messages.length
+ now = '2026-10-27T12:05:00.000Z'
+ await (await h.mf.getWorker()).scheduled({ cron: '*/15 * * * *' })
+ const sent = h.messages.slice(before).filter(m => m.to.includes('reader@example.test'))
+ assert.equal(sent.length, 1)
+ assert.match(sent[0].subject, /1 notification$/)
+ assert.ok(sent[0].text.includes(publicComment.id))
+ assert.ok(!sent[0].text.includes(privateComment.id))
+ assert.doesNotMatch(sent[0].text, /Confidential expansion/)
+})
+
 test('Private Slack notifications require the mapped native person’s consent and recheck exact human, team, private IM and live authority without fallback', async t => {
  const { privateSlackProvider } = await import('./private-slack-runtime.mjs')
  const provider = privateSlackProvider()

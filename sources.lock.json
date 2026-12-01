@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "71400c88277ad5da1fc9b6ad727b0209fca0bd1f5b916216d4a0d9c083032407",
+      "sha256": "e4111f93a500ee2379377790b0d35f8c9ba635b2b0aed1d3619eb35e1022effd",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41c3e3866569223fcdd424ea576815de5f0880252cbc5b86e39d2c3038b6959d",
+      "sha256": "e88ba58b028550db4f1701cdc733057c0961e3dc4b329231a92f06bd823e7073",
       "executable": false
     },
     "DEMO.md": {
@@ -2215,7 +2215,7 @@
       "executable": false
     },
     "src/easel/calendar.ts": {
-      "sha256": "f00f4135b36a660d052714da5cb39445e1040cff23cb4eca19e29449242dae2a",
+      "sha256": "52dc37af4870924ec5a47e47fb94831bc706a8e9a5faca6c1550d6e15cf8f5a7",
       "executable": false
     },
     "src/easel/cash-alert-check.ts": {
@@ -2847,7 +2847,7 @@
       "executable": false
     },
     "src/easel/notify.ts": {
-      "sha256": "082995045057a97b58b08c1f11b91567a2e803369cbf5234b243bfbc50be145e",
+      "sha256": "ea7971ec59ed8a849142614db339342bbc764806125514c0031c848d1a1a6643",
       "executable": false
     },
     "src/easel/office-manifest.ts": {
@@ -3223,7 +3223,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "8574f8112ddd5c64f92ed1a9d8295a8a02d02f34693f41076a71430c98e61003",
+      "sha256": "008d1b9997fa9ab87c6f50b4b27ee13cedc0e6a0033e5d80d571614945ca53c8",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5803,7 +5803,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "71b05c8a776cc4e5e506cc28839c853d8828360cc76fe3cabcba3e5a5407d9ed",
+      "sha256": "0e2b8abefd88318efc327c832e3be963f0cc62bcef733bbd28936644a710be95",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -5839,7 +5839,7 @@
       "executable": false
     },
     "src/ui/calendar.tsx": {
-      "sha256": "5053906de08906600ce2039de9b490c43546412f65aaf68dec299c2f352a54b9",
+      "sha256": "0c8fd5fba511ac45ad5a7aa62b854cf90f188ed5d2dda635054ecc0985380a4d",
       "executable": false
     },
     "src/ui/cash-alerts.tsx": {
@@ -5871,7 +5871,7 @@
       "executable": false
     },
     "src/ui/cycle.tsx": {
-      "sha256": "cfc8cc9f58aff5f361f4eeb205ccfb4c357e03e8490d417c9d0c293f65b64d16",
+      "sha256": "81b0a24c13408dcd0dcc258e8aeab510095c689bba98cf36d08b87b8f29ea311",
       "executable": false
     },
     "src/ui/dashboards.tsx": {
@@ -5967,7 +5967,7 @@
       "executable": false
     },
     "src/ui/metric-tasks.tsx": {
-      "sha256": "a59f55874fdba67c3797763ec875e60ff7e091a54f068274c2360e11ff23936c",
+      "sha256": "ad41f8f9be60f87abe1da30b26728908009ac60fa81a9da0cab5f2239a0b772f",
       "executable": false
     },
     "src/ui/modeler.tsx": {
@@ -6115,7 +6115,7 @@
       "executable": false
     },
     "src/ui/shared.tsx": {
-      "sha256": "939f83584ca97a9ea5625428657af88fd7c34d63a78b755ae4bbf8d1b47e3191",
+      "sha256": "7c01217ba62cccddbb8a08394eab68b00b6671bb4bfaee99f23f48abdc42284c",
       "executable": false
     },
     "src/ui/sheet-addon.css": {
@@ -6155,7 +6155,7 @@
       "executable": false
     },
     "src/ui/style.ts": {
-      "sha256": "54c90229657985b6c15a481e93d87a8509b4d0468f66e4cc739a8992ab879e8b",
+      "sha256": "c1fdf263468b0455b4a0ea2ece295acd91d7b914af8bfe733c715964a7183f95",
       "executable": false
     },
     "src/ui/tokens.ts": {
@@ -6391,11 +6391,11 @@
       "executable": false
     },
     "tests/calendar-browser.mjs": {
-      "sha256": "639b760c79fa53e442105fcabccd471af951bd0168b73b3c095ae7200fd50d15",
+      "sha256": "fd93260a43b53dea7e9dfa5404b825a5580cb997febe5ec963f6a0120808039c",
       "executable": false
     },
     "tests/calendar.test.mjs": {
-      "sha256": "6df028268ef64d166d50e4ec3314e12a1301c30a12d50bb223aa304061303a79",
+      "sha256": "05a6d839cef73dfb3e446c5bb0461f9d3c2c202a78c710d5c91a6a18114232a2",
       "executable": false
     },
     "tests/cash-alerts-browser.mjs": {
@@ -6875,7 +6875,7 @@
       "executable": false
     },
     "tests/notifications.test.mjs": {
-      "sha256": "c85ad9d0245bcb877d9ff10e2f85844e556a64ae9b41341a063025dd498f1aa4",
+      "sha256": "f975d2f07a830fd1911c20eccbe4dc3c7e8b8af6921e6b99842a7b87f1758199",
       "executable": false
     },
     "tests/office-browser-host.mjs": {

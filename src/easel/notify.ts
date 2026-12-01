@@ -10,9 +10,11 @@ import type { Bindings } from '../auth.server'
 import { access, requireMember } from './access'
 import { canSeeScenario } from './scenario-access'
 import { CHAT_CHANNELS, chatReady } from './calendar-channels'
-import { financeEmails } from './calendar'
+import { financeEmails, seesPlanningTask } from './calendar'
 import type { Context } from './context'
-import { all, choice, find, put, requireThat, uid, type Data } from './types'
+import { scopedReader } from './group-projections'
+import { seesMetricTask } from './metric-rules'
+import { all, choice, find, put, requireThat, uid, type Actor, type Data } from './types'
 
 export const MODES = ['email', 'digest', 'chat'] as const
 export const EVENT_LABEL: Record<string, string> = { 'pantry-restatement': 'Closed ledger correction', 'refresh-failed': 'Source refresh failed', 'approval-step-pending': 'Department review pending', mention: 'You were mentioned', returned: 'Submission returned', 'approval-pending': 'Budget ready for approval', 'metric-task': 'New task assigned to you', 'calendar-task': 'New task assigned to you', 'action-chase': 'Update due on your action', 'cash-alert': 'Cash alert', 'decision-item': 'Decision needed', 'owner-question': 'Owner assumption question', 'owner-question-escalation': 'Unanswered owner assumption' }
@@ -53,8 +55,31 @@ export async function notificationView(c: Context, env: Bindings) {
  const channels = []
  for (const ch of CHAT_CHANNELS) if (await chatReady(c, env, ch)) channels.push(ch)
  const permitted: Data[] = []
- for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'pantry-restatement', 'calendar-task'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
+ for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) {
+  if (isCycleRecordNotice(n)) {
+   permitted.push(visibleCycleNotice(c, n) ?? { id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
+  } else if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'pantry-restatement'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
+ }
  return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
+}
+
+const isCycleRecordNotice = (n: Data) => n.tab === 'cycle' && ['mention', 'returned', 'metric-task', 'calendar-task'].includes(n.event)
+
+function visibleCycleNotice(c: Context, n: Data): Data | undefined {
+ if (!c.x.role || scopedReader(c.x)) return
+ if (n.event === 'calendar-task') {
+  const task = find(c.s, 'calendar-task', n.record)
+  if (task && seesPlanningTask(c, task.department, [task.owner])) return { ...n, title: task.name, department: task.department }
+  return
+ }
+ if (n.event === 'metric-task') {
+  const task = find(c.s, 'metric-task', n.record)
+  if (task && seesMetricTask(c, task)) return n
+  return
+ }
+ const record = find(c.s, n.event === 'mention' ? 'comment' : 'submission', n.record)
+ const scenario = record && find(c.s, 'scenario', record.scenario)
+ if (scenario && canSeeScenario(c.x, scenario) && (c.x.role === 'finance' || c.x.departments.includes(record.department))) return n
 }
 
 export async function savePreference(c: Context, env: Bindings, b: Data) {
@@ -72,7 +97,11 @@ const get = (c: Context) => preference(c, c.x.actor.email)
 export async function canReadNotification(c: Context, n: Data) {
  if (n.event === 'calendar-task') {
   const task = find(c.s, 'calendar-task', n.record)
-  return !!task && task.status === 'open' && task.owner === n.recipient && task.revision === n.taskRevision && await canRead(c, n.recipient, task.department)
+  if (!task || task.status !== 'open' || task.owner !== n.recipient || task.revision !== n.taskRevision) return false
+ }
+ if (isCycleRecordNotice(n)) {
+  const native = await c.db.prepare("SELECT id,email,display_name AS name,role AS baseRole,version FROM oa_operators WHERE email=? AND status='active'").bind(n.recipient).first<Omit<Actor, 'session'>>()
+  return !!native && !!visibleCycleNotice({ ...c, x: access(c.s, { ...native, session: '' }) }, n)
  }
  if (n.event === 'approval-pending' && n.tab === 'scenarios') {
   const proposal = find(c.s, 'scenario', n.record)

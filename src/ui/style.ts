@@ -17,6 +17,7 @@ body{margin:0;background:var(--graph-paper);background-color:var(--paper);color:
 a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--hair-strong)}
 a:hover{text-decoration-color:var(--magenta)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[data-linked-record]:focus{outline:3px solid var(--focus);outline-offset:-3px}
 h1,h2,h3{font-family:var(--display);color:var(--ink);margin:0;text-wrap:balance}
 h2{font-size:21px;line-height:1.2;font-weight:800;letter-spacing:-.025em;margin:0 0 6px}
 h3{font-size:16px;line-height:1.3;font-weight:700;letter-spacing:-.01em;margin:24px 0 8px}

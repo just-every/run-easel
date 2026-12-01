@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dashboards } from './dashboards'
 import { Activity } from './activity'
 import { Actuals } from './actuals'
-import { Cycle } from './cycle'
+import { Cycle, CycleRecordUnavailable } from './cycle'
 import { Overview } from './overview'
 import { Plan } from './plan'
 import { Pipeline } from './pipeline'
@@ -35,6 +35,14 @@ const TABS = [
 
 export type Shared = { state: D; refresh: () => Promise<void>; go: (tab: string) => void }
 
+function appLocation(): { tab: string; cycleRecord?: string } {
+ // The server renders the loading state without a browser URL.
+ if (typeof window === 'undefined') return { tab: 'cash' }
+ const params = new URLSearchParams(window.location.search)
+ const tab = params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id ?? 'cash'
+ return { tab, cycleRecord: tab === 'cycle' ? params.get('record') ?? undefined : undefined }
+}
+
 export function App() {
  const strip = useScrollEdges()
  const [state, setState] = useState<D | null>(null)
@@ -42,12 +50,7 @@ export function App() {
  const [signedOut, setSignedOut] = useState(false)
  const request = useRef(0)
  const [calculation, setCalculation] = useState<D | null>(null)
- const [tab, setTab] = useState(() => {
-  // The server renders the loading state with no URL; the tab is read once the browser has one.
-  if (typeof window === 'undefined') return 'cash'
-  const params = new URL(window.location.href).searchParams
-  return params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id ?? 'cash'
- })
+ const [{ tab, cycleRecord }, setLocation] = useState(appLocation)
  const refresh = useCallback(async () => {
   const current = ++request.current
   try { const next = await api('state'); if (current === request.current) { setState(next); setError(''); setSignedOut(false) } }
@@ -58,13 +61,14 @@ export function App() {
   url.searchParams.set('tab', next)
   if (next !== 'review') url.searchParams.delete('departmentStatement')
   if (next !== 'cycle') url.searchParams.delete('calendar')
+  url.searchParams.delete('record')
   window.history.pushState(window.history.state, '', url)
-  setTab(next)
+  setLocation({ tab: next })
  }, [])
- useEffect(() => { void refresh() }, [refresh, tab])
+ useEffect(() => { void refresh() }, [refresh, tab, cycleRecord])
  useEffect(() => {
   const conflict = () => { void refresh() }
-  const back = () => { const params = new URL(window.location.href).searchParams; setTab(params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id ?? 'cash') }
+  const back = () => setLocation(appLocation())
   window.addEventListener('easel-conflict', conflict)
   window.addEventListener('popstate', back)
   return () => { window.removeEventListener('easel-conflict', conflict); window.removeEventListener('popstate', back) }
@@ -78,12 +82,15 @@ export function App() {
   const reveal = () => { const selected = strip.ref.current?.querySelector<HTMLElement>('[aria-current]'); if (selected) revealHorizontally(selected); strip.update() }
   reveal(); window.addEventListener('resize', reveal); return () => window.removeEventListener('resize', reveal)
  }, [tab, state, strip.update])
- if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href="/signin?returnTo=%2Fapp">Sign in</a></section></main>
+ if (signedOut) {
+  const returnTo = cycleRecord ? `/app?tab=cycle&record=${encodeURIComponent(cycleRecord)}` : '/app'
+  return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href={`/signin?returnTo=${encodeURIComponent(returnTo)}`}>Sign in</a></section></main>
+ }
  if (!state) return <main className="shell"><p className="status" role={error ? 'alert' : 'status'}>{error || 'Loading the plan…'}</p></main>
  const role = state.me.role
  const header = (nav?: ReactNode) => <TopBar state={state} nav={nav} />
- if (!role) return <main className="shell">{header()}<section className="card solo"><h2 className="lead">Waiting for finance</h2><p className="muted">You are signed in, but finance has not added you to this plan yet. Ask them to add you under Settings → People.</p><EmptyYear start={state.workspace?.planStart} /></section></main>
- if (!state.workspace) return <main className="shell">{header()}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
+ if (!role) return <main className="shell">{header()}<section className="card solo"><h2 className="lead">Waiting for finance</h2>{cycleRecord && <CycleRecordUnavailable />}<p className="muted">You are signed in, but finance has not added you to this plan yet. Ask them to add you under Settings → People.</p><EmptyYear start={state.workspace?.planStart} /></section></main>
+ if (!state.workspace) return <main className="shell">{header()}{cycleRecord && <CycleRecordUnavailable />}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
  const shared: Shared = { state, refresh, go }
  const tabs = TABS.filter(t => t.roles.includes(role))
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>
@@ -100,7 +107,7 @@ export function App() {
   {tab === 'plan' && <Plan {...shared} />}
   {tab === 'pipeline' && <Pipeline {...shared} />}
   {tab === 'actuals' && <Actuals {...shared} />}
-  {tab === 'cycle' && <Cycle {...shared} />}
+  {tab === 'cycle' && <Cycle key={cycleRecord} {...shared} record={cycleRecord} />}
   {tab === 'scenarios' && <Scenarios {...shared} />}
   {tab === 'review' && <Review {...shared} />}
   {tab === 'settings' && <Settings {...shared} />}

@@ -140,7 +140,7 @@ test('CYCLE-001 planning calendar reminds owners in the company zone, cancels on
 
  // Inherited REPORT-005: open department calendar tasks appear only in that department's statement.
  await h.command('submit',{scenario:budget.id,department:eng.id},ec)
- await h.command('calendar-task-save',{kind:'other',name:'Engineering vendor renewals',department:eng.id,owner:'engineering@example.test',due:'2026-11-20'})
+ const renewals=await h.command('calendar-task-save',{kind:'other',name:'Engineering vendor renewals',department:eng.id,owner:'engineering@example.test',due:'2026-11-20'})
  await h.command('calendar-task-save',{kind:'other',name:'Sales commission plan',department:sales.id,owner:'sales@example.test',due:'2026-11-20'})
  for(const [department,amount]of[[eng.id,'1000'],[sales.id,'2000']])await h.command('expense',{scenario:budget.id,name:'Run rate',kind:'recurring',line:expense.id,department,start:'2026-01',amount})
  const approved=await h.command('approve-budget',{scenario:budget.id,revision:(await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision})
@@ -157,4 +157,11 @@ test('CYCLE-001 planning calendar reminds owners in the company zone, cancels on
  const engStatement=(await h.get('/api/easel/department-statements',ec))[0]
  const engDetail=await h.get(`/api/easel/department-statements/${engStatement.id}`,ec)
  assert.ok(engDetail.tasks.some(x=>x.name==='Engineering vendor renewals'));assert.ok(!engDetail.tasks.some(x=>x.name==='Sales commission plan'))
+
+ // An existing link follows the live task after a move without showing its old department's title.
+ await h.command('member',{email:'engineering@example.test',name:'Engineer',role:'contributor',departments:[sales.id]})
+ const moved=await h.command('calendar-task-save',{id:renewals.id,revision:renewals.revision,kind:'other',name:'Sales vendor renewals',department:sales.id,owner:'engineering@example.test',due:'2026-11-20'})
+ const notice=(await h.get('/api/easel/notifications',ec)).notifications.find(n=>n.record===moved.id)
+ assert.equal(notice.title,'Sales vendor renewals')
+ assert.equal(notice.department,sales.id)
 })
