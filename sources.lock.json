@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "5bb01a1dff019deee985e7fe5b6dc2a755f01083b45dff0b4ffa9e47fde9b654",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "2dd9e2ca78ecaf6e8b072ed14a666b9f7c17df9ee9db8c3d6f97b307af234075",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "e2f97a959f23cfc42c1253affed626720d3db446bcd66de8bc967c51ff5e6cc3",
       "executable": false
     },
     "DEMO.md": {
@@ -3031,7 +3031,7 @@
       "executable": false
     },
     "src/easel/review.ts": {
-      "sha256": "e619f74063303049df6bc25148eebba739bd98fb711383a02b5c7a9e4f25f397",
+      "sha256": "622320e532dc91dbec3559882fd3254d7b7b17b406604bdde781d0458ed34af9",
       "executable": false
     },
     "src/easel/sandboxes.ts": {
@@ -6039,7 +6039,7 @@
       "executable": false
     },
     "src/ui/review.tsx": {
-      "sha256": "4fa1c79a01f849dba71793e3fbaabc19c0a1c37562a8d34d3116251d5a8c5bb3",
+      "sha256": "70a9fbc4ae204cafd4b5a8e16a21a881d6ebc620ff2b56b2887e6e173841eaac",
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
@@ -7091,11 +7091,11 @@
       "executable": false
     },
     "tests/variance-commentary-browser.mjs": {
-      "sha256": "dc7c704fa7a7532025f33eb967d311930673ef03c704a6616846bf89cf20482e",
+      "sha256": "740a2e335e8fc53827a741cabd983bf50662121cb2ca3a8e443815db9efef755",
       "executable": false
     },
     "tests/variance-commentary.test.mjs": {
-      "sha256": "10d0799abcf2ec26b3e33b91ca578d1e1ebac452e76da97b9545dc0e215cd8f5",
+      "sha256": "03c0cade422a7ab02b46a92660c4cd83bd23cb5078d4666c9c6616443fac0f2d",
       "executable": false
     },
     "tests/weekly-cash-browser.mjs": {
