@@ -1,0 +1,11 @@
+{
+  "files": [{ "name": "FY26-FactData.csv" }],
+  "options": { "currency": "USD", "entity": "1000" },
+  "mapping": {
+    "levels": { "Commercial, North": "create", "Équipe \"Nord\"": "create" },
+    "accounts": {
+      "400100": { "name": "Subscription revenue", "type": "revenue" },
+      "620200": { "name": "Marketing programs", "type": "operating-expense" }
+    }
+  }
+}

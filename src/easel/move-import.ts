@@ -8,24 +8,34 @@ import { mapMove } from './move-mapping'
 import { parseAdaptive } from './move-adaptive'
 import { parseTabular } from './move-tabular'
 import { moveBytes, type MoveArtifact } from './move-source'
+import { parseSapPlanning } from './move-sap-planning'
+import { workspace } from './model'
 import { filterCalculation } from './views'
 import { all, choice, find, get, put, requireThat, text, type Data } from './types'
 
 export async function previewMove(c: Context, b: Data) {
  requireMember(c.x)
- const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment'] as const, 'an export provider')
+ const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment','sap-planning'] as const, 'an export provider')
  requireThat(Array.isArray(b.files) && b.files.length > 0 && b.files.length <= 40, 'Choose between 1 and 40 export files')
  const files = b.files as MoveArtifact[]
  for (const file of files) file.name = text(file.name, 'Export filename', 200)
  requireThat(new Set(files.map(f=>f.name)).size === files.length, 'Export filenames must be unique')
  const originals = files.map(f=>({file:f,bytes:moveBytes(f)}))
  requireThat(originals.reduce((n,f)=>n+f.bytes.length,0) <= 6_000_000, 'Split export bundles larger than 6 MB')
- const source = provider === 'adaptive' ? await parseAdaptive(files,b.options ?? {}) : await parseTabular(provider,files,b.options ?? {})
+ const source = provider === 'sap-planning' ? parseSapPlanning(files,b.options ?? {},workspace(c.s).currency)
+  : provider === 'adaptive' ? await parseAdaptive(files,b.options ?? {}) : await parseTabular(provider,files,b.options ?? {})
  requireThat(source.versions.length && source.data.length, 'The export needs versions and monthly account data')
  requireThat(source.data.length <= 5000 && source.personnel.length <= 2000, 'Split this export into smaller version bundles')
  const mapping = b.mapping ?? {}
  const identity = sha256(canonicalJson({provider,artifacts:originals.map(({file:{text:_text,base64:_base64,...context},bytes})=>({...context,sha256:sha256(bytes)})),options:b.options ?? {},mapping}))
- const id = `move-${identity.slice(0,24)}`, destination = `incumbent:${identity.slice(0,24)}`
+ let sourceIdentity = identity
+ if (provider === 'sap-planning') {
+  const hashes = new Set(originals.map(({bytes})=>sha256(bytes)))
+  const prior = all(c.s,'move-import').filter(row=>row.provider===provider && !['undone','failed'].includes(row.status))
+  requireThat(!prior.some(row=>row.files.some((file:Data)=>hashes.has(file.sha256))), 'This SAP CSV is already imported or awaiting continuation; continue it or undo it first',409)
+  sourceIdentity = sha256(canonicalJson({provider,hashes:[...hashes].sort()}))
+ }
+ const id = `move-${sourceIdentity.slice(0,24)}`, destination = `incumbent:${sourceIdentity.slice(0,24)}`
  const prior = find(c.s,'move-import',id)
  requireThat(!prior || ['undone','failed'].includes(prior.status),'This export is already imported or awaiting continuation; continue it or undo it first',409)
  const mapped = mapMove(source,c.s,mapping,id,c.x.actor.email,provider)

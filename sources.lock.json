@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "8fcfe76167a2dc86c3c9ee5c1b8a1309ec8f5fa042e8dd375ae9c9ff8d84db87",
+      "sha256": "3289db57b1892a2335fbbb11283b75462b3b2857f9a4045ff198da2e2e5be98e",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -492,6 +492,14 @@
     },
     "fixtures/runway/Workforce - Positions - Main.csv": {
       "sha256": "792e07a14b9c6b0e0f2d4cb99c533d9145c2a5d0fcd1536a5490eb054e80a80e",
+      "executable": false
+    },
+    "fixtures/sap-planning/FY26-FactData.csv": {
+      "sha256": "f9a01f580079fa03486f29a88b828206a7d2ccbe53196e7c42dbf92de96d75da",
+      "executable": false
+    },
+    "fixtures/sap-planning/manifest.json": {
+      "sha256": "e634ced8b2a656dd93c67b91135aef7efcc6c10dc200471e62f14a8e8db823ec",
       "executable": false
     },
     "IMPORTING.md": {
@@ -2739,7 +2747,7 @@
       "executable": false
     },
     "src/easel/move-import.ts": {
-      "sha256": "3bee9e5623e1286f4635ee23446f49be40f27774d63e6bd44bea5a8f88a1dc51",
+      "sha256": "74d55a13d15aaf16b0552783ef31d9a8ac4321d8ef809bfac7314f82ec3c6a48",
       "executable": false
     },
     "src/easel/move-journal.ts": {
@@ -2748,6 +2756,10 @@
     },
     "src/easel/move-mapping.ts": {
       "sha256": "589924ff5cc93155141b107419b3e79c210f0536979b0b5ec3dccb0dcabc568c",
+      "executable": false
+    },
+    "src/easel/move-sap-planning.ts": {
+      "sha256": "ab7a33b337649e3675fe6d5e7d09eafaaa9a2ace7828699c4448b05a195649e0",
       "executable": false
     },
     "src/easel/move-source.ts": {
@@ -5927,7 +5939,7 @@
       "executable": false
     },
     "src/ui/move-import.tsx": {
-      "sha256": "ce2dbe1046247f70b17cbfd9cd7a88435d23223d320f2ebaa7cbff7ba9c37d2a",
+      "sha256": "93a16254585ac41c984ede9c7430155c419c75dafa4c04f3c3657bf79b2d96b3",
       "executable": false
     },
     "src/ui/native-formulas-form.tsx": {

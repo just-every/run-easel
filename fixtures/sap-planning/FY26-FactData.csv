@@ -1,0 +1,18 @@
+Version,Date,Account,CostCenter,CompanyCode,Currency,SignedData,Comment
+public.Budget,202601,400100,"Commercial, North",1000,USD,126350.25,"Launch, phase 1"
+public.Budget,202602,400100,"Commercial, North",1000,USD,133215.7000,
+public.Budget,202603,400100,"Commercial, North",1000,USD,141250.00,
+public.Budget,202601,400100,"Équipe ""Nord""",1000,USD,45281.76,"Marché élargi"
+public.Budget,202602,400100,"Équipe ""Nord""",1000,USD,48019.64,
+public.Budget,202603,400100,"Équipe ""Nord""",1000,USD,51680.00,
+public.Budget,202601,620200,"Commercial, North",1000,USD,18045.54,"Agency, media"
+public.Budget,202602,620200,"Commercial, North",1000,USD,0,
+public.Budget,202603,620200,"Commercial, North",1000,USD,-725.40,Vendor credit
+public.Budget,202604,620200,"Commercial, North",1000,USD,,Unbooked
+public.Forecast,202601,400100,"Commercial, North",1000,USD,124319.33,
+public.Forecast,202602,400100,"Commercial, North",1000,USD,135880.11,
+public.Forecast,202603,400100,"Commercial, North",1000,USD,145710.02,
+public.Forecast,202601,620200,"Commercial, North",1000,USD,17629.51,
+public.Forecast,202602,620200,"Commercial, North",1000,USD,18359.82,"Renewed, ""Tier A"""
+public.Forecast,202602,620200,"Commercial, North",1000,USD,18359.82,"Renewed, ""Tier A"""
+public.Forecast,202603,620200,"Commercial, North",1000,USD,19120.69,

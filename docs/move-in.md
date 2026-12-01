@@ -19,6 +19,14 @@ Press **Preview**. Easel shows how many rows it read, how many can be accepted a
 
 A file can hold up to 5,000 rows and 2 MB; split larger exports by month.
 
+## SAP Analytics Cloud
+
+In the SAP model, open **Data Management → Export Model As File → Create New Schedule**. Export **Fact Data Only** to a local comma-separated CSV. Select leaf accounts, booked monthly data, one company and one reporting currency. Include the version, account, month, amount and cost center fields. Keep calendar months as `YYYYMM` or `YYYY-MM` and export unformatted amounts that reconcile to cents. Use one fact per version, account, cost center and month. [SAP model export instructions](https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/be55df472f9d4a31b94f5dda47300e81.html)
+
+In Easel, select **SAP Analytics Cloud** under **Actuals → Move in an existing planning model**. Attach the CSVs and a buyer mapping based on `fixtures/sap-planning/manifest.json`. Set `options.currency` to the export currency. The default headings are `Version`, `Date`, `Account`, `SignedData`, and `CostCenter`. Use `options.columns` to name different headings with the keys `version`, `date`, `account`, `amount`, `department`, `entity` and `currency`. If the export includes a company column, set `options.entity` to its member ID. An unsegmented export uses `company` as its department ID. Map the source department IDs under `mapping.levels` and account IDs under `mapping.accounts`.
+
+Preview the monthly reconciliation, then **Accept reviewed planning model** to create a working scenario for each SAP version. The preview lists blank amounts, repeated facts and extra columns kept in the original. Conflicting facts, mixed companies and incompatible currencies block acceptance. Use **Undo model import** to remove the import before reusing the same files. Each bundle can contain up to 5,000 rows and 6 MB of CSV files. A complete [SAP Data Export Service fact-data CSV](https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/14cac91febef464dbb1efce20e3f1613/db13b8e75e7443a7a3332d177c9b3bdd.html) also works when its `nextLink` column is empty.
+
 ## Your Excel planning workbook
 
 Under **Move in a planning workbook (.xlsx)**, choose a workbook with one sheet laid out as one row per line and department and one column per month, with headings `Line` and `Department`. Months can be headed `Jul-26`, `Jul 2026`, `2026-07` or an Excel date.
