@@ -32,12 +32,12 @@ function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario:
    }
   }}>
    <FilePicker label="Payroll schedule CSV" button="Choose payroll schedule CSV" accept=".csv,text/csv" filename={file?.name} onFile={async next => { selected.current = next; setFile(next); setReview(null); setExportError('') }} />
-   <p>Use the CSV headers <code>Planned Pay Date,Run Date,Amount,Currency</code>. Enter both dates as YYYY-MM-DD and one company-wide cash total per planned pay date. The preview lasts while you review this file.</p>
+   <p>Use the CSV headers <code>Planned Pay Date,Run Date,Amount,Currency</code> and YYYY-MM-DD dates. For a split payroll, repeat the planned pay date with one total per run date. The preview lasts while you review this file.</p>
   </Form>
   {exportError && <p role="alert" className="error">{exportError}</p>}
   {review && <>
    <Table caption="Payroll estimate replacements" heads={['Planned pay date', 'Estimated payroll removed', 'Run date', 'Run amount']}>
-    {review.view.payrollSchedule.map((row: D) => <tr key={row.plannedDate}><td>{date(row.plannedDate)}</td><td className="num">{money(row.estimatedPayments, review.view.currency)}</td><td>{date(row.runDate)}</td><td className="num">{money(row.payments, review.view.currency)}</td></tr>)}
+    {review.view.payrollSchedule.map((row: D) => <tr key={`${row.plannedDate}/${row.runDate}`}><td>{date(row.plannedDate)}</td><td className="num">{money(row.estimatedPayments, review.view.currency)}</td><td>{date(row.runDate)}</td><td className="num">{money(row.payments, review.view.currency)}</td></tr>)}
    </Table>
    <Action label="Download payroll weekly cash Excel" run={async () => {
     try {

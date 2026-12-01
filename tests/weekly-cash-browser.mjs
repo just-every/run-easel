@@ -133,13 +133,14 @@ try {
   await panel().getByLabel('Weekly cash sources', { exact: true }).selectOption('payroll')
   await panel().getByLabel('Payroll schedule CSV', { exact: true }).setInputFiles({
    name: 'holiday-payroll.csv', mimeType: 'text/csv',
-   buffer: Buffer.from(`Planned Pay Date,Run Date,Amount,Currency\n2026-02-${firstDay},2026-02-17,52.34,USD\n`),
+   buffer: Buffer.from(`Planned Pay Date,Run Date,Amount,Currency\n2026-02-${firstDay},2026-02-17,32.34,USD\n2026-02-${firstDay},2026-02-${firstDay},20.00,USD\n`),
   })
   const payrollPreview = await action('/payroll-schedule', () => panel().getByRole('button', { name: 'Review payroll schedule', exact: true }).click())
   assert.equal(payrollPreview.start, '2026-02-02')
-  assert.deepEqual(payrollPreview.weeks.slice(1, 3).map(w => w.payments), [2000, 6234])
+  assert.deepEqual(payrollPreview.weeks.slice(1, 3).map(w => w.payments), [4000, 4234])
   const payrollRows = panel().getByRole('table', { name: 'Payroll estimate replacements', exact: true })
-  assert.deepEqual((await payrollRows.getByRole('row').nth(1).getByRole('cell').allTextContents()).filter(text => text.includes('$')), ['$50.00', '$52.34'])
+  const payrollAmounts = (await payrollRows.getByRole('cell').allTextContents()).filter(text => text.includes('$'))
+  assert.deepEqual(payrollAmounts, ['$50.00', '$32.34', '$0.00', '$20.00'])
   assert.match(await panel().getByRole('table', { name: 'Weekly to monthly cash reconciliation', exact: true }).innerText(), /-\$1.11/)
   await noOverflow(page, `Payroll schedule review ${width}`); await panel().screenshot({ path: join(evidence, `payroll-schedule-${width}.png`) })
   const payrollDownload = page.waitForEvent('download'); await panel().getByRole('button', { name: 'Download payroll weekly cash Excel', exact: true }).click()

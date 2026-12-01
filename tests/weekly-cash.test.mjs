@@ -36,12 +36,35 @@ test('FIN-007 reviewed New Year payroll replaces one estimate across weeks and l
  assert.deepEqual((await post()).value, view, 'repeating the review cannot double the run')
 
  const workbookRequest = { ...request, fingerprint: view.fingerprint, format: 'xlsx' }
- const xlsx = await h.mf.dispatchFetch(h.origin + cashPath + '/payroll-schedule', { method: 'POST', headers: { cookie: h.owner, origin: h.origin, 'content-type': 'application/json' }, body: JSON.stringify(workbookRequest) })
+ const exportWorkbook = body => h.mf.dispatchFetch(h.origin + cashPath + '/payroll-schedule', { method: 'POST', headers: { cookie: h.owner, origin: h.origin, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+ const xlsx = await exportWorkbook(workbookRequest)
  assert.equal(xlsx.status, 200)
  const book = await readWorkbook(await xlsx.arrayBuffer()); proveFormulas(book)
  assert.equal(book.getWorksheet('Weekly cash').getCell('E4').value, 5123)
  assert.equal(book.getWorksheet('Reconciliation').getCell('F3').result, -5123)
  assert.deepEqual(book.getWorksheet('Payroll replacements').getRow(3).values.slice(1), ['2027-01-01', 5000, '2026-12-31', 5123])
+
+ const split = { ...request, csv: headers + '2027-01-01,2026-12-31,30.11,USD\n2027-01-01,2027-01-01,21.12,USD' }
+ const splitReview = await post(split)
+ assert.equal(splitReview.status, 200, splitReview.text)
+ assert.deepEqual(splitReview.value.payrollSchedule, [
+  { plannedDate: '2027-01-01', runDate: '2026-12-31', estimatedPayments: 5000, payments: 3011 },
+  { plannedDate: '2027-01-01', runDate: '2027-01-01', estimatedPayments: 0, payments: 2112 },
+ ])
+ assert.deepEqual(splitReview.value.weeks.slice(0, 4).map(w => w.payments), [3011, 4412, 0, 5000], 'each split run is counted once and the estimate is removed once')
+ assert.deepEqual(splitReview.value.reconciliation.slice(0, 2).map(r => r.difference), [-3011, -104])
+ const splitExport = await exportWorkbook({ ...split, fingerprint: splitReview.value.fingerprint, format: 'xlsx' })
+ assert.equal(splitExport.status, 200)
+ const splitBook = await readWorkbook(await splitExport.arrayBuffer())
+ proveFormulas(splitBook)
+ assert.equal(splitBook.getWorksheet('Reconciliation').getCell('F3').result, -3011)
+ assert.deepEqual(splitBook.getWorksheet('Payroll replacements').getRows(3, 2).map(row => row.values.slice(1)), [
+  ['2027-01-01', 5000, '2026-12-31', 3011],
+  ['2027-01-01', 0, '2027-01-01', 2112],
+ ])
+ const duplicateRun = await post({ ...split, csv: split.csv + '\n2027-01-01,2026-12-31,10.00,USD' })
+ assert.equal(duplicateRun.status, 400)
+ assert.match(duplicateRun.text, /pair only once/)
  for (const [body, status, error] of [
   [{ csv: headers + run + '\n' + run }, 400, /only once/],
   [{ csv: headers + run.replace('2026-12-31', '2026-02-30') }, 400, /real calendar date/],

@@ -68,6 +68,7 @@ async function cashWindow(c: Context, v: { scenario: Data; workspace: CalendarWo
  if (!calc.dailyCash) return { available: false, reason: 'This captured version predates dated cash schedules; its monthly cash remains available.', currency: calc.currency, start, weeks: [], reconciliation: [] }
  if (anchor) requireThat(start >= anchor, 'Start cash after its observed balance date', 409)
  let scheduledRows=calc.dailyCash
+ const reviewedDates = new Set<string>()
  const payrollSchedule = payroll?.rows.map(({ line, plannedDate, runDate, payments, currency }) => {
   requireThat(currency === calc.currency, `Row ${line}: payroll and scenario currencies differ`, 409)
   for (const date of [plannedDate, runDate]) {
@@ -77,11 +78,15 @@ async function cashWindow(c: Context, v: { scenario: Data; workspace: CalendarWo
   }
   const estimate = payroll.estimates.get(plannedDate)
   requireThat(estimate && Number.isSafeInteger(estimate.payments) && estimate.payments > 0, `Row ${line}: no positive payroll estimate on ${plannedDate}`, 409)
-  return { plannedDate, runDate, estimatedPayments: estimate.payments, payments }
+  // Split runs share one replacement, shown on the first row for that planned date.
+  const estimatedPayments = reviewedDates.has(plannedDate) ? 0 : estimate.payments
+  reviewedDates.add(plannedDate)
+  return { plannedDate, runDate, estimatedPayments, payments }
  })
  if (payroll && payrollSchedule) {
   const byDate = new Map(scheduledRows.map(row => [row.date, { ...row }]))
   for (const row of payrollSchedule) {
+   if (row.estimatedPayments === 0) continue
    const previous = byDate.get(row.plannedDate)!
    previous.payments -= row.estimatedPayments
    previous.assumed = payroll.estimates.get(row.plannedDate)!.otherAssumed

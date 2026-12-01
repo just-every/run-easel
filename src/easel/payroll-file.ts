@@ -99,12 +99,13 @@ export async function readPayrollSchedule(csv: unknown) {
    requireThat(cells.length === columns.length, 'Use four columns on every row')
    const plannedDate = dateValue(cells[planned], 'YYYY-MM-DD', 'Planned pay date')
    const runDate = dateValue(cells[run], 'YYYY-MM-DD', 'Run date')
-   requireThat(!seen.has(plannedDate), 'Each planned pay date can be replaced only once')
+   const runKey = `${plannedDate}/${runDate}`
+   requireThat(!seen.has(runKey), 'List each planned pay date and run date pair only once')
    const payments = moneyValue(cells[amount], 'Run amount').cents!
    requireThat(payments > 0, 'Run amount must be positive')
    const code = cells[currency]
    requireThat(typeof code === 'string' && /^[A-Z]{3}$/.test(code), 'Use a three-letter uppercase currency code')
-   seen.add(plannedDate)
+   seen.add(runKey)
    return { line, plannedDate, runDate, payments, currency: code }
   } catch (error) { throw new Fault(400, `Row ${line}: ${error instanceof Error ? error.message : 'Invalid payroll schedule'}`) }
  })
