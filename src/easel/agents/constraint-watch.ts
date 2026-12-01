@@ -8,23 +8,79 @@ import { agentEnabled, requireAgent } from './governance'
 // that explain it, each traced to its input; the agent notifies the owner who
 // agreed the constraint and changes nothing in the plan.
 import { seesPayDetail } from '../access'
-import { workingCalculation } from '../calculation'
+import { projectPipelineCash, workingCalculation } from '../calculation'
 import { CalculationPending } from '../calculation-status'
 import type { Context } from '../context'
-import { scenarioInputs } from '../model'
+import { scopedReader } from '../group-projections'
+import { scenarioInputs, workspace } from '../model'
 import { monthLabel } from '../months'
 import { notify } from '../notify'
+import { pipelineId } from '../pipeline-connection'
 import { snapshot } from '../store'
 import { all, Fault, find, put, type Data } from '../types'
 import { formatHundredths, formatMoney } from '../units'
 import { constraints } from './agent-evaluate'
-import { workspace } from '../model'
 
 const WATCH = new Set(['actuals-accepted', 'actuals-undone', 'close-month', 'proposal-promoted', 'cash-constraints', 'constraint-check', 'plaid-cash-refreshed', 'department-limit-save', 'department-limit-delete', 'debt-added', 'debt-changed', 'input-deleted','pipeline-refresh'])
 export const needsConstraintCheck = (c: Context) => c.activity.some(e => WATCH.has(e.action))
 export const CONSTRAINTS = { 'cash-floor': 'Cash floor', runway: 'Runway minimum' } as const
 const KINDS = ['revenue', 'position', 'expense', 'schedule', 'debt'] as const
 const IGNORED = new Set(['id', 'scenario', 'dimensions', 'revision', 'commissionPosition'])
+const officialForecast = (c: Context) => all(c.s, 'scenario').find(s => s.kind === 'forecast' && s.status === 'working' && !s.alternativeBudget)
+
+function clearItem(c: Context, item: Data | undefined, revision: number) {
+ if (!item || !['open', 'rejected'].includes(item.status)) return
+ put(c.s, 'decision-item', item.id, { ...item, status: 'cleared', clearedAt: c.now, clearedAtRevision: revision })
+ c.activity.push({ action: 'decision-item-cleared', record: item.id, detail: { constraint: item.constraint } })
+}
+
+function currentProjection(c: Context, item: Data) {
+ const { provider, sourceDigest, currency } = item.projection
+ const forecast = find(c.s, 'scenario', item.forecast)
+ const agreement = workspace(c.s).cashAgreement
+ const connection = find(c.s, 'connection', pipelineId(provider))
+ const observation = find(c.s, 'pipeline-observation', `${item.forecast}:${provider}`)
+ return forecast?.status === 'working' && forecast.revision === item.forecastRevision &&
+  agreement?.currency === currency && agreement.floorCents === item.breach.floorCents &&
+  connection?.connected && !connection.error && connection.latestSourceDigest === sourceDigest &&
+  observation?.status === 'pending' && observation.sourceDigest === sourceDigest
+}
+
+/** Open one projected cash-floor item per forecast and CRM while the slip persists. */
+export async function watchPipelineObservation(c: Context, forecast: Data, provider: string, sourceDigest: string, slip: () => { rows: Data[]; causes: Data[] }) {
+ const agreement = workspace(c.s).cashAgreement
+ if (!agreement || !agentEnabled(c.s, 'constraints') || officialForecast(c)?.id !== forecast.id) return
+ const id = `${forecast.id}|pipeline-cash-floor:${provider}`, item = find(c.s, 'decision-item', id)
+ const clear = () => clearItem(c, item, forecast.revision)
+ let projection
+ try {
+  const { rows, causes } = slip()
+  if (!rows.length) return clear()
+  const { baseline, projected } = await projectPipelineCash(c, forecast.id, provider, rows)
+  const before = constraints(c, baseline, forecast).floorBreach
+  const after = constraints(c, projected, forecast).floorBreach
+  if (!after || (before && before.month <= after.month)) return clear()
+  const breach = { ...after, gapCents: after.floorCents - after.closingCents }
+  projection = { breach, causes, currency: projected.currency, baselineClosingCents: baseline.cash.find(row => row.month === breach.month)!.closing }
+ } catch (error) {
+  if (error instanceof CalculationPending || error instanceof Fault) return clear()
+  throw error
+ }
+ const { breach, causes, currency, baselineClosingCents } = projection
+ const money = (n: number) => formatMoney(n, currency)
+ const summary = `The CRM observation projects the first cash-floor crossing in ${monthLabel(breach.month)}. Closing cash of ${money(breach.closingCents)} is ${money(breach.gapCents)} below the ${money(breach.floorCents)} floor.`
+ const open = !item || item.status === 'cleared'
+ put(c.s, 'decision-item', id, {
+  ...item, id, forecast: forecast.id, constraint: 'cash-floor', label: 'Projected cash-floor warning',
+  status: open ? 'open' : item.status, month: breach.month, breach, summary, responses: [],
+  forecastRevision: forecast.revision, owner: agreement.by, openedAt: open ? c.now : item.openedAt, updatedAt: c.now,
+  projection: { provider, sourceDigest, currency, baselineClosingCents, deals: causes, observedAt: c.now },
+ })
+ if (open) {
+  c.activity.push({ action: 'decision-item-opened', record: id, detail: { constraint: 'cash-floor', month: breach.month, forecastRevision: forecast.revision, provider, sourceDigest } })
+  notify(c, 'decision-item', [agreement.by], { title: summary, tab: 'review', record: id, department: '' }, { includeActor: true })
+ }
+}
 
 const scalar = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v)
 /** Input changes since a reference model: added, removed or edited rows, by origin, without pay detail for readers who may not see it. */
@@ -58,9 +114,11 @@ async function referenceInputs(c: Context, forecast: Data) {
 /** Opens, refreshes or clears the decision items of the official working forecast. */
 export async function watchConstraints(c: Context) {
  if (!agentEnabled(c.s, 'constraints')) return []
- const forecast = all(c.s, 'scenario').find(s => s.kind === 'forecast' && s.status === 'working' && !s.alternativeBudget)
+ const forecast = officialForecast(c)
  const agreement = workspace(c.s).cashAgreement
  if (!forecast) return []
+ const existing = all(c.s, 'decision-item').filter(item => item.forecast === forecast.id)
+ for (const item of existing) if (item.projection && !currentProjection(c, item)) clearItem(c, item, forecast.revision)
  let calc
  try { calc = await workingCalculation(c, forecast.id) } catch (error) { if (error instanceof CalculationPending || error instanceof Fault) return []; throw error }
  const k = constraints(c, calc, forecast)
@@ -82,7 +140,7 @@ export async function watchConstraints(c: Context) {
   found[type] = (!forecast.actualsThrough || rule.month > forecast.actualsThrough) && amount > rule.limitCents ? { month: rule.month, amountCents: amount, limitCents: rule.limitCents, gapCents: amount - rule.limitCents, department: rule.department, rows: cells.flatMap(cell => cell.sources.map(row => ({ kind: row.kind, origin: row.id }))) } : null
  }
  // Removed constraints clear their existing items on the next check.
- for (const item of all(c.s, 'decision-item').filter(item => item.forecast === forecast.id)) if (!(item.constraint in found)) found[item.constraint] = null
+ for (const item of existing) if (!item.projection && !(item.constraint in found)) found[item.constraint] = null
  function getDepartment(id: string) { return find(c.s, 'department', id)?.name ?? 'Department' }
  function getLine(id: string) { return find(c.s, 'line', id) ?? {} }
  const reference = Object.values(found).some(Boolean) ? await referenceInputs(c, forecast) : null
@@ -91,10 +149,7 @@ export async function watchConstraints(c: Context) {
  for (const type of Object.keys(found)) {
   const id = `${forecast.id}|${type}`, item = find(c.s, 'decision-item', id), breach = found[type]
   if (!breach) {
-   if (item?.status === 'open' || item?.status === 'rejected') {
-    put(c.s, 'decision-item', id, { ...item, status: 'cleared', clearedAt: c.now, clearedAtRevision: forecast.revision })
-    c.activity.push({ action: 'decision-item-cleared', record: id, detail: { constraint: type } })
-   }
+   clearItem(c, item, forecast.revision)
    continue
   }
   const notice = type.startsWith('covenant:') ? `${labels[type]} breaks in ${monthLabel(breach.month)}; gap ${breach.gap} cents of ${breach.kind === 'maximum-leverage' ? 'debt above the permitted amount' : 'required minimum'}.`
@@ -117,7 +172,9 @@ export async function watchConstraints(c: Context) {
  return opened
 }
 
-export const decisionItems = (c: Context) => all(c.s, 'decision-item').map(item => c.x.payDetail === true ? item : {
+export const decisionItems = (c: Context) => all(c.s, 'decision-item')
+ .filter(item => !item.projection || !scopedReader(c.x) && (item.status === 'cleared' || currentProjection(c, item)))
+ .map(item => c.x.payDetail === true ? item : {
  ...item,
  breach: { ...item.breach, ...(item.breach.rows ? { rows: item.breach.rows.map((row: Data) => ({ kind: row.kind, origin: row.origin })) } : {}) },
  causes: { ...item.causes, changes: (item.causes?.changes ?? []).map((row: Data) => row.kind === 'position' ? { ...row, name: 'A planned hire', fields: row.fields.filter((field: Data) => !/salary|cents|holder|rate/i.test(field.field)) } : row) },

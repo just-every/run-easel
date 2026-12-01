@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Action, api, command, Field, Form, money, monthLabel, type D } from './shared'
+import { Action, api, ApiError, command, Field, Form, money, monthLabel, type D } from './shared'
 
 const KINDS = [{ value: 'hire-start', label: 'Delay a hire (months)' }, { value: 'spend-cut', label: 'Cut spend (percent)' }, { value: 'collection-days', label: 'Collect a contract sooner (days)' }, {value:'pipeline-price',label:'Raise pipeline planning price (percent)'}]
 const field = { 'hire-start': 'position', 'spend-cut': 'expense', 'collection-days': 'revenue', 'pipeline-price':'revenue' } as const
@@ -8,7 +8,18 @@ const field = { 'hire-start': 'position', 'spend-cut': 'expense', 'collection-da
 export function ConstraintWatch({ state, forecast, refresh }: { state: D; forecast: D; refresh: () => Promise<unknown> }) {
  const [view, setView] = useState<D | null>(null), [inputs, setInputs] = useState<D | null>(null), [kind, setKind] = useState('hire-start'), [error, setError] = useState('')
  const currency = state.workspace.currency
- const load = async () => { setError(''); try { setView(await api('constraints')); setInputs((await api(`scenario/${forecast.id}`)).inputs) } catch (e) { setError((e as Error).message) } }
+ const load = async () => {
+  setError('')
+  try {
+   const next = await api('constraints')
+   setView(next)
+   try { setInputs((await api(`scenario/${forecast.id}`)).inputs) }
+   catch (e) {
+    setInputs(null)
+    if (!(e instanceof ApiError && e.status === 409 && next.items.some((item: D) => item.projection && item.status === 'open' && item.forecast === forecast.id))) throw e
+   }
+  } catch (e) { setError((e as Error).message) }
+ }
  useEffect(() => { void load() }, [forecast.id, forecast.revision])
  const candidates = (inputs?.[field[kind as keyof typeof field]] ?? []).filter((r: D) => kind !== 'collection-days' || r.kind === 'contract').filter((r: D) => kind !== 'spend-cut' || ['recurring', 'one-off'].includes(r.kind)).filter((r:D)=>kind!=='pipeline-price'||r.pipeline&&!r.pipeline.closed)
  if (!view && !error) return null
@@ -18,11 +29,19 @@ export function ConstraintWatch({ state, forecast, refresh }: { state: D; foreca
   {error && <p role="alert" className="error">{error}</p>}
   {view && <>
    {view.items.length === 0 && <p>No decision items: the forecast keeps every agreed constraint.</p>}
-   {view.items.map((item: D) => <div key={item.id} className="pack" aria-label={`Decision item ${item.constraint}`}>
+   {view.items.map((item: D) => <div key={item.id} className="pack" aria-label={item.projection ? 'Decision item projected cash floor' : `Decision item ${item.constraint}`}>
     <h3>{item.label ?? (item.constraint === 'cash-floor' ? 'Cash floor' : 'Runway minimum')} · {item.status}</h3>
     <p>{item.summary}</p>
+    {item.projection && <>
+     <p>The official forecast shows {money(item.projection.baselineClosingCents, item.projection.currency)} closing cash in {monthLabel(item.month)} at revision {item.forecastRevision}. <a href="/app?tab=pipeline">Review the observed changes in Pipeline</a>.</p>
+     <ul className="plain">{item.projection.deals.map((deal: D) => <li key={deal.deal}>
+      <strong>{deal.name}</strong> · {item.projection.provider === 'hubspot' ? 'HubSpot' : item.projection.provider === 'salesforce' ? 'Salesforce' : 'Orbit'} deal {deal.deal}
+      <br />Close date {deal.before.closeDate} → {deal.after.closeDate}
+      <br />Stage {deal.before.stageName} → {deal.after.stageName}
+     </li>)}</ul>
+    </>}
     {item.causes?.changes?.length > 0 && <><p className="muted">Input changes since {item.causes.reference}:</p><ul className="plain">{item.causes.changes.slice(0, 8).map((c: D) => <li key={`${c.kind}:${c.origin}`}>{c.name} · {c.change}{c.fields.slice(0, 3).map((f: D) => ` · ${f.field} ${f.from ?? '—'} → ${f.to ?? '—'}`).join('')}</li>)}</ul></>}
-    {item.status === 'open' && ['cash-floor', 'runway'].includes(item.constraint) && !item.responses?.length && <>
+    {item.status === 'open' && !item.projection && ['cash-floor', 'runway'].includes(item.constraint) && !item.responses?.length && <>
      <Action label="Find responses" run={async () => { await command('constraint-respond', { item: item.id, revision: forecast.revision }); await load(); await refresh() }} />
     </>}
     {item.responses?.length > 0 && <><p className="muted">Draft proposals bound to forecast revision {item.forecastRevision} (promote one under Scenarios, or reject them all):</p>

@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {builtBrowserRuntime} from './built-browser-runtime.mjs'
 import {settle,noOverflow,track} from './browser-journey.mjs'
-import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
+import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 const {chromium}=await import(process.env.EASEL_PLAYWRIGHT_MODULE??'@playwright/test')
 const evidence=resolve(process.env.EASEL_EVIDENCE??'.cache/easel-pipeline');await mkdir(evidence,{recursive:true})
 const edge=pipelineProvider(),messages=[],browser=await chromium.launch({headless:true,...(process.env.EASEL_CHROMIUM_PATH?{executablePath:process.env.EASEL_CHROMIUM_PATH}:{}),args:['--no-sandbox']})
@@ -101,6 +101,29 @@ try{
  await page.getByLabel('Rule name',{exact:true}).fill('Sales coverage review');await page.getByLabel('Department',{exact:true}).last().selectOption(f.department.id)
  await page.getByLabel('Pipeline coverage threshold percent',{exact:true}).fill('300');await page.getByLabel('Task owner',{exact:true}).selectOption('sales@example.test');await page.getByLabel('Due days after trigger',{exact:true}).fill('3')
  await action('/command/metric-rule-save',()=>page.getByRole('button',{name:'Add metric rule',exact:true}).click());await capture('pipeline-coverage-tasks')
+ await pipelineSlipCash(h, f)
+ const slipRevision = (await h.get(`/api/easel/pipeline/${f.scenario}`)).revision
+ const readHubSpot = async () => {
+  await page.goto(runtime.origin + '/app?tab=pipeline')
+  await page.getByLabel('Pipeline scenario', { exact: true }).selectOption(f.scenario)
+  await action('/pipeline/observe', () => page.getByRole('button', { name: 'Read HubSpot deals', exact: true }).click())
+ }
+ edge.slipped = true
+ await readHubSpot()
+ await page.goto(runtime.origin + '/app?tab=review')
+ const projected = page.getByLabel('Decision item projected cash floor', { exact: true })
+ for (const width of [1440, 390]) {
+  await page.setViewportSize({ width, height: 1000 })
+  await projected.getByText(/first cash-floor crossing in Apr 2026.*\$140\.00 below/).waitFor()
+  await projected.getByText(/HubSpot deal deal-a/).waitFor()
+  await projected.getByText(/Close date 2026-04-01 → 2026-10-01/).waitFor()
+  await projected.getByText(/Stage Qualified → Proposal/).waitFor()
+  await projected.getByText(new RegExp(`at revision ${slipRevision}\\.`)).waitFor()
+ }
+ await capture('pipeline-cash-floor-warning')
+ edge.slipped = false
+ await readHubSpot()
+ assert.equal((await h.get(`/api/easel/scenario/${f.scenario}`)).scenario.revision, slipRevision)
  await h.command('cash-constraints',{floor:'0',runwayMinimum:'0'})
  await page.goto(runtime.origin+'/app?tab=review');await page.getByLabel('Lever kind',{exact:true}).selectOption('pipeline-price')
  const native=await h.get(`/api/easel/scenario/${f.scenario}`),deal=native.inputs.revenue.find(r=>r.pipeline.deal==='deal-a')

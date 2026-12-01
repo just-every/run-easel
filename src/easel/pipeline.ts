@@ -1,5 +1,6 @@
 import type { Bindings } from '../auth.server'
 import { requireMember, seesDepartmentDetail, seesPayDetail } from './access'
+import { watchPipelineObservation } from './agents/constraint-watch'
 import { canSeeDashboard } from './dashboard-access'
 import type { Context } from './context'
 import { commissionPosition } from './commissions'
@@ -28,19 +29,20 @@ function reviewHistory(prior:Data|undefined){
  return history
 }
 
-export function pipelineBlock(c: Context, sc: Data, department?: string) {
+export function pipelineBlock(c: Context, sc: Data, department?: string, observedProvider?: string) {
  if (sc.status === 'frozen') return null
  if(all(c.s,'pipeline-import').some(i=>i.scenario===sc.id&&['importing','undoing'].includes(i.status)))return 'Complete the pipeline import or undo journal before using dependent conclusions.'
- if(all(c.s,'pipeline-observation').some(r=>r.scenario===sc.id && r.status==='pending'))return 'Observed CRM source changes await mapping and finance acceptance; dependent conclusions are unavailable.'
+ if(all(c.s,'pipeline-observation').some(r=>r.scenario===sc.id && r.provider!==observedProvider && r.status==='pending'))return 'Observed CRM source changes await mapping and finance acceptance; dependent conclusions are unavailable.'
  const inputs = scenarioInputs(c.s,sc.id,'revenue').filter(r=>r.pipeline && (!department || r.department === department))
  const providers = new Set([...inputs.map(r=>r.pipeline.provider),...Object.keys(sc.pipelineSources??{})])
  for (const review of all(c.s,'pipeline-review').filter(r=>r.scenario === sc.id && (!department || r.departments.includes(department)))) {
   providers.add(review.provider)
-  if (review.status === 'pending') return 'Pipeline source changes await finance review; dependent conclusions are unavailable.'
+  if (review.provider!==observedProvider && review.status === 'pending') return 'Pipeline source changes await finance review; dependent conclusions are unavailable.'
  }
  for (const provider of providers) {
   const connection=find(c.s,'connection',pipelineId(provider)), review=all(c.s,'pipeline-review').find(r=>r.scenario===sc.id && r.provider===provider)
   if (!connection?.connected || connection.error) return 'Pipeline source is disconnected or its last read failed; dependent conclusions are unavailable.'
+  if (provider===observedProvider) continue
   const acceptedDigest=sc.pipelineSources?.[provider]?.sourceDigest ?? review?.sourceDigest
   if(connection.latestSourceDigest && acceptedDigest!==connection.latestSourceDigest)return 'Pipeline source changed since this scenario was accepted; review this scenario before using dependent conclusions.'
   if(connection.pendingRaw)return 'Pipeline source changes await finance acceptance; dependent conclusions are unavailable.'
@@ -144,6 +146,52 @@ function mappingSuggestions(c:Context,source:PipelineSource,scenario:string,prov
  })
 }
 
+/** Vary the date and stage of already planned deals using reviewed terms and mappings. */
+function observedSlips(c: Context, sc: Data, provider: string, source: PipelineSource) {
+ const w = workspace(c.s)
+ const acceptedDigest = sc.pipelineSources?.[provider]?.sourceDigest
+ const reviews = [sc.id, sc.parent].map(id => find(c.s, 'pipeline-review', `${id}:${provider}`))
+ const reviewedStages: Data[] = reviews.find(r => r?.status === 'accepted' && r.sourceDigest === acceptedDigest)?.assumptions?.stages ?? []
+ const deals = new Map(source.deals.map(deal => [deal.id, deal]))
+ const stages = new Map(source.stages.map(stage => [stage.id, stage]))
+ const rows: Data[] = [], causes = new Map<string, Data>()
+ if (!acceptedDigest || source.currency !== (sc.currency ?? w.currency)) return { rows, causes: [] }
+ for (const row of scenarioInputs(c.s, sc.id, 'revenue')) {
+  const prior = row.pipeline
+  if (prior?.provider !== provider || prior.closed || (sc.actualsThrough && row.start <= sc.actualsThrough)) continue
+  const deal = deals.get(prior.deal)
+  if (!deal || deal.currency !== source.currency || deal.closeDate <= prior.sourceCloseDate) continue
+  const stage = stages.get(deal.stage)!
+  const sameStage = deal.stage === prior.stage
+  const mapping = sameStage ? prior : reviewedStages.find(s => s.id === deal.stage)
+  if (!mapping && !deal.closed) continue
+  const probabilityBps = deal.closed ? (deal.won ? 10000 : 0)
+   : sameStage || mapping!.mode === 'override' ? mapping!.probabilityBps : stage.probabilityBps
+  if (!Number.isSafeInteger(probabilityBps)) continue
+  const slippageDays = deal.closed ? 0 : mapping!.slippageDays
+  const startDate = addDays(deal.closeDate, slippageDays)
+  const periods: Data[] = prior.fiscalPeriods ?? []
+  const fiscalPeriod = periods.find(p => p.start <= startDate && startDate <= p.end)
+  const collectionDate = addDays(startDate, row.dsoDays)
+  const collectionPeriod = periods.find(p => p.start <= collectionDate && collectionDate <= p.end)
+  if (provider === 'salesforce' && (!fiscalPeriod || !collectionPeriod)) continue
+  const start = fiscalPeriod?.month ?? datePeriod(w, startDate)
+  if (sc.actualsThrough && start <= sc.actualsThrough) continue
+  const contractValueCents = probabilityBps === prior.probabilityBps ? row.contractValueCents : mulDiv(prior.sourceAmountCents, probabilityBps, 10000)
+  rows.push({ ...row, start, startDate, contractValueCents, pipeline: {
+   ...prior, sourceCloseDate: deal.closeDate, stage: stage.id, stageName: stage.name, closed: deal.closed, won: deal.won,
+   probabilityBps, slippageDays, mode: mapping?.mode ?? prior.mode, crmProbabilityBps: stage.probabilityBps,
+   dateRevision: undefined, fiscalPeriod: fiscalPeriod ?? null, collectionPeriod: collectionPeriod?.month,
+  }, ownerAssumption: undefined })
+  if (!causes.has(deal.id)) causes.set(deal.id, {
+   deal: deal.id, name: row.name, origin: row.originId,
+   before: { closeDate: prior.sourceCloseDate, stage: prior.stage, stageName: prior.stageName },
+   after: { closeDate: deal.closeDate, stage: stage.id, stageName: stage.name },
+  })
+ }
+ return { rows, causes: [...causes.values()].slice(0, 50) }
+}
+
 export async function pipelinePull(c: Context, env: Bindings, op: string, b: Data) {
  pipelineAuthority(c)
  const provider=pipelineProvider(b.provider), sc=scenarioAccess(c.s,c.x,b.scenario), w=workspace(c.s)
@@ -162,9 +210,11 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  if(op==='observe'){
   const id=`${sc.id}:${provider}`, prior=find(c.s,'pipeline-review',id),sourceDigest=await digest(source)
   const connection=get(c.s,'connection',pipelineId(provider))
-  put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest})
-  put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,observedAt:c.now,observedBy:c.x.actor.email,status:prior?.sourceDigest===sourceDigest&&prior.status==='accepted'?'accepted':'pending',stages:source.stages,products:[...new Set(source.deals.flatMap(d=>d.products.map((p:Data)=>p.product)))],rows:source.deals.length})
+  const pending = (sc.pipelineSources?.[provider]?.sourceDigest ?? (prior?.status === 'accepted' ? prior.sourceDigest : undefined)) !== sourceDigest
+  put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest,error:null,rateLimit:null})
+  put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,observedAt:c.now,observedBy:c.x.actor.email,status:pending?'pending':'accepted',stages:source.stages,products:[...new Set(source.deals.flatMap(d=>d.products.map((p:Data)=>p.product)))],rows:source.deals.length})
   c.activity.push({action:'pipeline-observed',record:id,scenario:sc.id,detail:{provider,sourceDigest,rows:source.deals.length}})
+  await watchPipelineObservation(c, sc, provider, sourceDigest, () => pending ? observedSlips(c, sc, provider, source) : { rows: [], causes: [] })
   return {...source,mappingSuggestions:mappingSuggestions(c,source,sc.id,provider)}
  }
  // Removing a mapping also changes compensation. Recheck the previous links,
