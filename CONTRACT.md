@@ -1090,7 +1090,7 @@ Native iOS and Android apps sign in as the person and show dashboards, alerts, t
 6. Removing the agent keeps its rows and its name.
 7. The Agents page works at 1440 and 390 with no serious or critical axe findings.
 
-In the Agents review feed, a reviewer with current planning edit access can undo an agent's edit of an existing one-off expense in a working draft proposal. Undo restores the prior expense through the native expense command and records the reviewer as the person who made the reversal. A later proposal edit or submission makes the review ineligible for Undo.
+In the Agents review feed, a reviewer with current planning edit access can undo an agent's edit of an existing one-off expense in a working draft proposal, including an edit that changed the expense's kind. Undo restores the prior expense through the native expense command and records the reviewer as the person who made the reversal. A later proposal edit or submission makes the review ineligible for Undo.
 
 #### BASE-AGENT-010 — Agents can follow changes
 

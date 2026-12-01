@@ -45,6 +45,7 @@ export function Review({ state, refresh }: Shared) {
  const [fingerprints, setFingerprints] = useState<Record<string, string>>({}), [stores, setStores] = useState<D[]>([])
  useEffect(() => { if (me.role === 'finance') api('connections/pack-stores').then(setStores, () => setStores([])) }, [me.role, state])
  return <>
+  <p><a href="/agents">Review agent actions</a></p>
   {me.role === 'finance' && <><AgentGovernance /><SpendReview state={state} refresh={refresh} /></>}
   <Analyst state={state} refresh={refresh} />
   <section className="card">

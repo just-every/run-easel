@@ -18,7 +18,7 @@ type ExpenseUndo = { prior: Data; proposalRevision: number; expenseRevision: str
 
 function expenseUndo(c: Awaited<ReturnType<typeof nativeContext>>, result: Data): ExpenseUndo | undefined {
  const prior = find(c.before, 'expense', result.id)
- if (prior?.kind !== 'one-off' || result.kind !== 'one-off') return
+ if (prior?.kind !== 'one-off') return
  const proposal = find(c.s, 'scenario', prior.scenario)!
  const expense = c.s.get(recordKey('expense', prior.id))!
  return { prior, proposalRevision: proposal.revision, expenseRevision: expense.revision }
@@ -34,7 +34,7 @@ async function undoExpense(saved: unknown, ctx: UndoContext, reviewer: () => Pro
   const expense = state.get(recordKey('expense', prior.id))
   if (proposal?.kind !== 'proposal' || proposal.status !== 'working' || proposal.proposalStatus !== 'draft' ||
       proposal.revision !== proposalRevision || expense?.revision !== expenseRevision) throw new ToolRefusal('undo_unavailable')
-  const input = { ...prior, amount: formatHundredths(prior.amountCents) }
+  const input = { ...prior, amount: formatHundredths(prior.amountCents), dimensions: prior.dimensions ?? {} }
   requireThat(!backgroundScenario(state, 'expense', input), 'This expense requires a background calculation', 409)
   const before = new Map(state)
   const c: Context = { db: ctx.db, s: state, x: access(state, actor), activity: [], snapshots: [], now: new Date(ctx.now()).toISOString() }

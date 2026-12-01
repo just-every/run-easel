@@ -34,7 +34,7 @@ try {
   await send('/auth/confirm', { token }, context, 'POST', 303)
   return context
  }
- const policy = disposition => send('/agents/api/policy', { document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', rules: [{ id: disposition, class: '*', do: disposition, ...(disposition === 'approval' ? { approver: ['role:owner'], wait: 'P1D' } : {}) }], ...(disposition === 'review' ? { reviewers: ['role:owner'] } : {}), spend: { none: true } } }, owner, 'PUT')
+ const policy = disposition => send('/agents/api/policy', { document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', rules: [{ id: disposition, class: '*', do: disposition, ...(disposition === 'approval' ? { approver: ['role:owner'], wait: 'P1D' } : {}) }], ...(disposition === 'review' ? { reviewers: ['role:owner', 'sponsor'] } : {}), spend: { none: true } } }, owner, 'PUT')
  let id = 0
  const rpc = async (name, args, who) => {
   const body = await send('/mcp', { jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args, _meta: { traceparent: 'synthetic-easel-audit-trace' } } }, who)
@@ -109,7 +109,7 @@ try {
  assert.deepEqual((await runtime.db.prepare('SELECT id,body,sha256 FROM e_snapshots ORDER BY id').all()).results, snapshots)
  const expense = await seedExpenseReview({ command, get, policy, rpc, ...fixture })
  const reviewId = await expense.agentEdit()
- const reviewPage = await owner.newPage()
+ const reviewPage = await fixture.planner.newPage()
  await reviewPage.setViewportSize({ width: 390, height: 1000 })
  await reviewPage.goto(runtime.origin + '/app?tab=review')
  await reviewPage.getByRole('link', { name: 'Review agent actions', exact: true }).click()
@@ -122,11 +122,16 @@ try {
  assert.deepEqual((await expense.view()).inputs.expense, [expense.original])
  const reversed = (await get('/agents/api/reviews')).reviews.find(row => row.id === reviewId)
  assert.equal(reversed.state, 'undone')
- assert.equal(reversed.marked_by, nativeOwner.id)
+ const nativeReviewer = (await send('/auth/session', undefined, fixture.planner)).operator
+ assert.equal(reversed.marked_by, nativeReviewer.id)
  const staleId = await expense.agentEdit()
  await command('expense', { ...expense.edit, amount: '900.09' })
  await reviewPage.setViewportSize({ width: 1440, height: 1000 })
  await reviewPage.reload()
+ await noOverflow(reviewPage, 'Agents review feed 1440')
+ await reviewPage.evaluate(await readFile(import.meta.resolve('axe-core/axe.min.js').replace('file://', ''), 'utf8'))
+ const reviewViolations = await reviewPage.evaluate(async () => (await axe.run(document)).violations.filter(v => ['serious', 'critical'].includes(v.impact)))
+ assert.deepEqual(reviewViolations.map(v => v.id), [], 'No serious or critical accessibility findings in the Agents review feed')
  await undo(staleId).click()
  await reviewPage.getByText('This action cannot be undone.', { exact: true }).waitFor()
  assert.equal((await expense.view()).inputs.expense[0].amountCents, 90009)
