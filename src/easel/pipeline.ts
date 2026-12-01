@@ -16,8 +16,9 @@ import { hasPipelineCredential, pipelineAuthority, pipelineId, pipelineKey } fro
 import { PipelineFailure, pipelineProvider, readPipeline, type PipelineSource } from './pipeline-provider'
 import { scenarioAccess } from './scenario-access'
 import { readFence, sha256 } from './store'
-import { all, choice, find, get, integer, put, remove, requireThat, text, type Data } from './types'
+import { all, choice, find, get, integer, put, remove, requireThat, text, uid, type Data } from './types'
 import { cents, formatBps, formatMoney, mulDiv, percentBps } from './units'
+import { observeDealQuestions } from './agents/owner-questions'
 
 const sum = (values: number[]) => { const n=Number(values.reduce((a,b)=>a+BigInt(b),0n)); requireThat(Number.isSafeInteger(n),'Pipeline exceeds exact money limits',409); return n }
 const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,canonical(v[k])])) : v
@@ -29,6 +30,21 @@ function reviewHistory(prior:Data|undefined){
  if(prior?.status==='accepted')history.push({status:'accepted',revision:prior.revision,sourceDigest:prior.sourceDigest,assumptionDigest:prior.assumptionDigest,acceptedAt:prior.acceptedAt,acceptedBy:prior.acceptedBy,assumptions:prior.assumptions})
  while(history.length>36 || new TextEncoder().encode(JSON.stringify(history)).byteLength>100000)history.shift()
  return history
+}
+
+function closeDateReviews(previous: Data[], next: Data[], sameConnection: boolean) {
+ const previousByDeal = new Map(previous.map(input => [input.pipeline.deal, input.pipeline]))
+ const reviews = new Map<string, { id: string; previous: string | null } | undefined>()
+ for (const { pipeline } of next) {
+  if (reviews.has(pipeline.deal)) continue
+  const prior = sameConnection ? previousByDeal.get(pipeline.deal) : undefined
+  const sameOwner = prior && prior.owner === pipeline.owner && prior.member === pipeline.member && !prior.closed && !pipeline.closed
+  // The preceding review identifies which observation an accepted date can resolve.
+  reviews.set(pipeline.deal, sameOwner && prior.sourceCloseDate === pipeline.sourceCloseDate
+   ? prior.closeDateReview
+   : { id: uid(), previous: sameOwner ? prior.closeDateReview?.id ?? '' : null })
+ }
+ return reviews
 }
 
 const acceptedProviders = (sc: Data, inputs: Data[]) => new Set<string>([
@@ -64,7 +80,6 @@ function assumptions(c: Context, b: Data, source: PipelineSource, scenario: Data
  const w=workspace(c.s), positions=scenarioInputs(c.s,scenario.id,'position')
  if(source.currency!==w.currency||source.deals.some(d=>d.currency!==w.currency))throw new PipelineFailure('CRM currency differs from the plan; no exchange rate is inferred; accepted data is unchanged')
  for (const key of ['stages','products','owners','periods']) requireThat(Array.isArray(b[key])&&b[key].every((m:unknown)=>m&&typeof m==='object'&&!Array.isArray(m)),`Review explicit ${key} mappings`)
- requireThat(new Set(source.deals.map(d=>d.id)).size===source.deals.length && new Set(source.stages.map(s=>s.id)).size===source.stages.length,'CRM source identifiers are ambiguous',409)
  const stages:Data[]=source.stages.map((s):Data=>{
   const maps=b.stages.filter((m:Data)=>m.stage===s.id); requireThat(maps.length===1,`Map stage ${s.name} exactly once`,409)
   const m=maps[0], mode=choice(m.mode,['crm','override'] as const,'stage probability source')
@@ -220,9 +235,11 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   return {discarded:true}
  }
  requireThat(['sources','observe','preview','stage','accept'].includes(op),'Unknown pipeline action',404)
+ const connection=provider==='csv'?null:get(c.s,'connection',pipelineId(provider))
  requireThat(provider!=='csv'||op!=='observe','Use the CSV inventory and stage the mapped review',404)
  const csv=provider==='csv'?pipelineCsv(b.csv,b.columns,w.currency):null
  const source=provider==='csv'?csv!.source:await readPipeline(await pipelineKey(c,env,provider),()=>readFence(c.db,c.x.actor,(c as Context & {revision:number}).revision))
+ requireThat(new Set(source.deals.map(d=>d.id)).size===source.deals.length && new Set(source.stages.map(s=>s.id)).size===source.stages.length,'CRM source identifiers are ambiguous',409)
  for(const deal of source.deals){
   if(new Set(deal.products.map((p:Data)=>p.id)).size!==deal.products.length)throw new PipelineFailure('CRM repeated a product line within one deal; accepted data is unchanged')
   deal.products.sort((a:Data,b:Data)=>a.id.localeCompare(b.id))
@@ -241,7 +258,9 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,observedAt:c.now,observedBy:c.x.actor.email,status:pending?'pending':'accepted',stages:source.stages,products:[...new Set(source.deals.flatMap(d=>d.products.map((p:Data)=>p.product)))],rows:source.deals.length})
   c.activity.push({action:'pipeline-observed',record:id,scenario:sc.id,detail:{provider,sourceDigest,rows:source.deals.length}})
   await watchPipelineObservation(c, sc, provider, sourceDigest, () => pending ? observedSlips(c, sc, provider, source) : { rows: [], causes: [] })
-  return {...source,mappingSuggestions:mappingSuggestions(c,source,sc.id,provider)}
+  const ownerQuestionNotifications=source.currency===w.currency && source.deals.every(d=>d.currency===w.currency)
+   ? await observeDealQuestions(c,env,sc,provider,source.deals,sourceDigest) : []
+  return {...source,mappingSuggestions:mappingSuggestions(c,source,sc.id,provider),ownerQuestionNotifications}
  }
  // Removing a mapping also changes compensation. Recheck the previous links,
  // so omitting a position cannot bypass live Pay detail authority.
@@ -258,10 +277,10 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  const previous=scenarioInputs(c.s,sc.id,'revenue').filter(r=>r.pipeline?.provider===provider)
  const changes=[...new Set([...previous.map(r=>r.originId),...built.inputs.map(r=>r.originId)])].sort().flatMap(origin=>{
   const before=previous.find(r=>r.originId===origin),after=built.inputs.find(r=>r.originId===origin)
-  const comparable=(r:Data|undefined)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined}}:r
+  const comparable=(r:Data|undefined)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined,closeDateReview:undefined}}:r
   return JSON.stringify(canonical(comparable(before)))===JSON.stringify(canonical(comparable(after)))?[]:[{origin,before:before??null,after:after??null}]
  })
- const material=(r:Data|null)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined,assumptionVersion:undefined}}:r
+ const material=(r:Data|null)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined,assumptionVersion:undefined,closeDateReview:undefined}}:r
  const closedChangeOrigins=changes.filter(change=>sc.actualsThrough && (change.before?.start<=sc.actualsThrough || change.after?.start<=sc.actualsThrough) && JSON.stringify(canonical(material(change.before)))!==JSON.stringify(canonical(material(change.after)))).map(change=>change.origin)
  const nextExpectedAt=provider==='csv'?null:text(b.nextExpectedAt,'Next expected CRM update',40)
  requireThat(nextExpectedAt===null||Number.isFinite(Date.parse(nextExpectedAt))&&Date.parse(nextExpectedAt)>Date.parse(c.now),'Choose a future expected source update')
@@ -269,8 +288,8 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  const changed=changes.length>0 || !!file && (
   sc.pipelineSources?.csv?.sourceDigest!==sourceDigest || sc.pipelineCoverageTargetCents!==coverageTargetCents ||
   prior?.file?.digest!==file.digest || JSON.stringify(canonical(prior?.file?.columns))!==JSON.stringify(canonical(file.columns)))
- const fingerprint=await digest({sourceDigest,assumptionDigest,revision:sc.revision,nextExpectedAt,...(file?{file,scenario:sc.id,provider}:{})})
- const result={id,provider,scenario:sc.id,revision:sc.revision,digest:fingerprint,sourceDigest,assumptionDigest,currency:w.currency,source,assumptions:built.assumptions,changes,closedChangeOrigins,impacts:impacts(c,sc.id),nextExpectedAt,...(file?{file}:{}),departments:[...new Set([...built.inputs,...previous].map(r=>r.department))],
+ const fingerprint=await digest({sourceDigest,assumptionDigest,revision:sc.revision,nextExpectedAt,...(connection?{connectionRevision:connection.revision}:{}),...(file?{file,scenario:sc.id,provider}:{})})
+ const result={id,provider,scenario:sc.id,revision:sc.revision,digest:fingerprint,sourceDigest,assumptionDigest,currency:w.currency,source,assumptions:built.assumptions,changes,closedChangeOrigins,impacts:impacts(c,sc.id),nextExpectedAt,...(connection?{connectionRevision:connection.revision}:{}),...(file?{file}:{}),departments:[...new Set([...built.inputs,...previous].map(r=>r.department))],
   bookings:built.inputs.map(r=>({deal:r.pipeline.deal,product:r.pipeline.product,month:r.start,amountCents:r.contractValueCents,probabilityBps:r.pipeline.probabilityBps,trace:`${provider} deal ${r.pipeline.deal}: ${formatMoney(r.pipeline.sourceAmountCents,w.currency)} × ${formatBps(r.pipeline.probabilityBps)} (${r.pipeline.closed?'closed outcome':r.pipeline.mode==='override'?'finance override':'CRM probability'}); source close ${r.pipeline.sourceCloseDate} + ${r.pipeline.slippageDays} days = ${r.startDate}; ${r.pipeline.fiscalPeriod?`Salesforce fiscal period ${r.pipeline.fiscalPeriod.id} → `:''}${r.start}; assumption version ${assumptionDigest}`}))}
  if(op==='preview')return result
  const {source:_inventory,changes:_changes,bookings:_bookings,impacts:_impacts,...metadata}=result
@@ -300,6 +319,8 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  requireThat(!closedChangeOrigins.length || b.reviewedClosedChanges===true,'Explicitly review the closed-period CRM changes before applying their future planning effects; accepted actuals and captures remain fixed',409)
  if(closedChangeOrigins.length)c.activity.push({action:'pipeline-restatement-reviewed',record:id,scenario:sc.id,detail:{sourceDigest,origins:closedChangeOrigins,actualsThrough:sc.actualsThrough,reason:b.reason,acceptedActualsAndCapturesUnchanged:true}})
  const beforeImport=new Map(c.s),activityBefore=c.activity.length
+ const connectionRevision=connection ? connection.revision ?? uid() : undefined
+ const sameConnection=!!connectionRevision && connectionRevision===sc.pipelineSources?.[provider]?.connectionRevision
  if(changes.length){
   const accepted=prior?.acceptedSource as PipelineSource|undefined
   for(const observed of [accepted,source].filter(Boolean) as PipelineSource[])for(const deal of observed.deals.filter(d=>!d.closed)){
@@ -311,19 +332,23 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
    if(!find(c.s,'pipeline-outcome',visit.id))put(c.s,'pipeline-outcome',visit.id,{...visit,outcomeBps:closed.won?10000:0,closedAt:closed.closeDate,observedAt:c.now,sourceDigest,reviewedBy:c.x.actor.email})
   }
   for(const old of previous)remove(c.s,'revenue',old.id)
-  for(const input of built.inputs)put(c.s,'revenue',input.id,input)
+  const reviews=connection?closeDateReviews(previous,built.inputs,sameConnection):null
+  for (const input of built.inputs) {
+   const review = reviews?.get(input.pipeline.deal)
+   put(c.s, 'revenue', input.id, review ? { ...input, pipeline: { ...input.pipeline, closeDateReview: review } } : input)
+  }
  }
  if(changed)bump(c,sc,'pipeline-accepted',id,{provider,sourceDigest,assumptionDigest,deals:source.deals.length,reason:b.reason})
  if(b.coverageTarget!==undefined){
   const target=cents(b.coverageTarget,'Quarterly pipeline bookings target')
   requireThat(target>0,'Quarterly pipeline target must be positive')
   const current=get(c.s,'scenario',sc.id)
-  put(c.s,'scenario',sc.id,{...current,pipelineCoverageTargetCents:target,pipelineSources:{...current.pipelineSources,[provider]:{sourceDigest,observedAt:c.now,nextExpectedAt,rows:source.deals.length}}})
+  put(c.s,'scenario',sc.id,{...current,pipelineCoverageTargetCents:target,pipelineSources:{...current.pipelineSources,[provider]:{sourceDigest,...(connectionRevision?{connectionRevision}:{}),observedAt:c.now,nextExpectedAt,rows:source.deals.length}}})
   if(!changed && current.pipelineCoverageTargetCents!==target)bump(c,get(c.s,'scenario',sc.id),'pipeline-target-saved',id,{targetCents:target})
  }
  put(c.s,'pipeline-review',id,boundedReview({...metadata,status:'accepted',acceptedSource:source,acceptedBy:c.x.actor.email,acceptedAt:c.now,resultingRevision:get(c.s,'scenario',sc.id).revision,history:prior?.status==='accepted'?reviewHistory(prior):prior?.history??[]}))
  put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,status:'accepted',observedAt:c.now,acceptedBy:c.x.actor.email})
- if(provider!=='csv')put(c.s,'connection',pipelineId(provider),{...get(c.s,'connection',pipelineId(provider)),lastRefresh:c.now,nextExpectedAt,sourceDigest,latestSourceDigest:sourceDigest,pendingRaw:false,rowCount:source.deals.length,error:null,rateLimit:null})
+ if(connection)put(c.s,'connection',connection.id,{...connection,revision:connectionRevision,lastRefresh:c.now,nextExpectedAt,sourceDigest,latestSourceDigest:sourceDigest,pendingRaw:false,rowCount:source.deals.length,error:null,rateLimit:null})
  c.activity.push({action:'pipeline-refresh',record:id,scenario:sc.id,detail:{sourceDigest,assumptionDigest,changes:changes.length}})
  const acceptedResult={...result,unchanged:!changed}
  if(changed)return {pipelineStep:await startPipelineImport(c,beforeImport,activityBefore,sc.id,provider,acceptedResult)}

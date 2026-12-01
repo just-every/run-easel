@@ -109,6 +109,7 @@ export function Pipeline({state,refresh}:Shared){
   </section>
   <section className="card">
    <h2>Review pipeline</h2>
+   {provider!=='csv'&&sc?.kind==='forecast'&&!sc.entity&&<p className="muted">When owner questions are enabled in Review, reading deals can ask the mapped owner to confirm a changed close date in their consented private Slack conversation.</p>}
    <label>Pipeline scenario<select aria-label="Pipeline scenario" value={scenario} onChange={e=>setScenario(e.target.value)}>{scenarios.map((s:D)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    {quarterly ? <QuarterlyStages key={scenario} summary={quarterly} currency={state.workspace.currency}/> : view?.blocked&&<p role="status">{view.blocked}</p>}
    {sc?<PipelineReview key={`${provider}:${scenario}:${sc.revision}`} state={state} refresh={refresh} view={view} sc={sc} provider={provider} name={name} load={load} sourceAction={sourceAction}/>:<p>Create a working company budget or forecast to review pipeline deals.</p>}

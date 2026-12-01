@@ -1,5 +1,6 @@
 import { agentEnabled } from './agents/governance'
 import { canReadQuestion } from './agents/owner-questions'
+import type { privateSlackCapture } from './agents/private-slack'
 import { canReceiveChainNotice } from './approval-chains'
 // Notifications from discussions and events (CYCLE-003). Commands record one
 // notification per event and recipient inside their own fenced save; delivery
@@ -29,13 +30,13 @@ export async function canRead(c: Context, email: string, department: string) {
  return !!m?.active && (!department ? m.role !== null : m.role === 'contributor' && m.departments?.includes(department))
 }
 
-export function notify(c: Context, event: keyof typeof EVENT_LABEL, recipients: string[], detail: { title: string; tab: string; record: string; department: string; body?: string }, options: { includeActor?: boolean; nativeOnly?: boolean } = {}) {
+export function notify(c: Context, event: keyof typeof EVENT_LABEL, recipients: string[], detail: { title: string; tab: string; record: string; department: string; body?: string }, options: { includeActor?: boolean; nativeOnly?: boolean; privateSlack?: ReturnType<typeof privateSlackCapture> } = {}) {
  const ids: string[] = []
  // A person is not told about their own action, except for alerts about the plan itself.
  for (const recipient of [...new Set(recipients)].filter(r => options.includeActor || r !== c.x.actor.email)) {
   const id = uid()
   ids.push(id)
-  put(c.s, 'notification', id, { event, recipient, ...detail, ...(options.nativeOnly ? { nativeOnly: true } : {}), createdAt: c.now, status: 'new', attempts: 0, key: crypto.randomUUID(), history: [] })
+  put(c.s, 'notification', id, { event, recipient, ...detail, ...(options.nativeOnly ? { nativeOnly: true } : {}), ...(options.privateSlack ? { privateSlack: options.privateSlack } : {}), createdAt: c.now, status: 'new', attempts: 0, key: crypto.randomUUID(), history: [] })
   c.activity.push({ action: 'notification-recorded', record: id, detail: { event, recipient, tab: detail.tab, target: detail.record } })
  }
  return ids
@@ -60,7 +61,7 @@ export async function notificationView(c: Context, env: Bindings) {
    permitted.push(visibleCycleNotice(c, n) ?? { id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
   } else if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'pantry-restatement'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
  }
- return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
+ return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined, privateSlack: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
 }
 
 const isCycleRecordNotice = (n: Data) => n.tab === 'cycle' && ['mention', 'returned', 'metric-task', 'calendar-task'].includes(n.event)

@@ -6,7 +6,7 @@ import { scopedReader } from './group-projections'
 import { ownerDestination } from './egress'
 import { authority, readFence, sha256 } from './store'
 import { pipelineExchange, pipelineProvider, salesforceOrigin, type PipelineKey, type PipelineProvider } from './pipeline-provider'
-import { find, put, requireThat, text, type Data } from './types'
+import { find, put, requireThat, text, uid, type Data } from './types'
 
 export const pipelineId = (p: string) => `pipeline-${p}`
 const purpose = (p: string) => `easel:pipeline:${p}:read:v1`
@@ -104,7 +104,7 @@ export async function pipelineConnection(c: Context, env: Bindings, name: unknow
  }
  requireThat(!/\s/.test(key.accessToken!),'CRM credential contains whitespace')
  const sealed = await sealConnection(env.SESSION_SECRET,JSON.stringify(key),purpose(p))
- put(c.s,'connection',id,{provider:p,origin:key.origin,connected:true,suffix:(key.refreshToken ?? key.accessToken!).slice(-4),owner:c.x.actor.email,connectedAt:c.now,lastRefresh:null,rowCount:0,error:null,rateLimit:null})
+ put(c.s,'connection',id,{provider:p,origin:key.origin,connected:true,revision:uid(),suffix:(key.refreshToken ?? key.accessToken!).slice(-4),owner:c.x.actor.email,connectedAt:c.now,lastRefresh:null,rowCount:0,error:null,rateLimit:null})
  c.activity.push({action:'pipeline-connected',record:id,detail:{provider:p,origin:key.origin,consent:true,readOnly:true}})
  return {extra:[c.db.prepare('INSERT INTO e_connection_secrets(id,sealed) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET sealed=excluded.sealed').bind(id,sealed)]}
 }

@@ -2,7 +2,7 @@
 // than silently falling back to a shared channel or email.
 import type { Bindings } from '../../auth.server'
 import type { Context } from '../context'
-import { authority } from '../store'
+import { authority, readFence } from '../store'
 import { find, requireThat, type Data } from '../types'
 import { PRIVATE_SLACK_CONNECTION, privateSlackConfig, privateSlackKey, privateSlackMember } from './private-slack-settings'
 import { SlackRefused, slackCall, slackHuman, slackIdentity, slackIm } from './private-slack-provider'
@@ -33,7 +33,7 @@ async function current(c: Context, email: string, expected?: Data) {
 export async function privateSlackReady(c: Context, _env: Bindings, email: string, expected?: Data) {
  try { return await current(c, email, expected) } catch { return false }
 }
-export async function sendPrivateSlack(c: Context, env: Bindings, email: string, key: string, message: Data): Promise<{ status: 'accepted' | 'rejected' | 'uncertain'; code?: string }> {
+export async function sendPrivateSlack(c: Context & { revision: number }, env: Bindings, email: string, key: string, message: Data): Promise<{ status: 'accepted' | 'rejected' | 'uncertain'; code?: string }> {
  let posting = false
  try {
   requireThat(message.privateSlack && typeof message.privateSlack === 'object', 'Capture the exact private identity before recording send intent')
@@ -45,8 +45,9 @@ export async function sendPrivateSlack(c: Context, env: Bindings, email: string,
   await slackHuman(token, config.team, binding.user, email)
   const channel = await slackIm(token, config.team, binding.user)
   requireThat(await current(c, email, message.privateSlack), 'Private route authority changed')
+  await readFence(c.db, c.x.actor, c.revision)
   posting = true
-  const result = await slackCall('chat.postMessage', token, { channel, text: message.text, client_msg_id: key, mrkdwn: false, parse: 'none', unfurl_links: false, unfurl_media: false })
+  const result = await slackCall('chat.postMessage', token, { channel, text: message.text, ...(message.blocks ? { blocks: message.blocks } : {}), client_msg_id: key, mrkdwn: false, parse: 'none', unfurl_links: false, unfurl_media: false })
   if (result.channel !== channel || typeof result.ts !== 'string' || !result.ts) return { status: 'uncertain', code: 'slack_private_result_unverified' }
   return { status: 'accepted' }
  } catch (error) {
