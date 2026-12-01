@@ -11,6 +11,7 @@ import { agentLimits, notTools, specialist } from './catalogue.ts'
 import { planningInstructions, planningPrompts } from './prompts.ts'
 import { planningResources } from './resources.ts'
 import { agentAuditPage } from './audit-page.ts'
+import { projectEventActors } from '../easel/proposal-events'
 export async function agentResponse(request: Request, original: Bindings) {
  const path = new URL(request.url).pathname
  const businessPath = ['/api/rer/business-settings', '/rer-business-logo', '/rer-business.css'].includes(path)
@@ -21,6 +22,7 @@ export async function agentResponse(request: Request, original: Bindings) {
   capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'resources', 'events', 'subscriptions'], prompts: planningPrompts, limits: agentLimits,
   people: easelPeople(env, !!trust), tools: planningTools(), resources: planningResources(), notTools, paths: ['/api/easel/mcp'],
   currentScopes: async principal => { try { return scopesFor((await nativeContext({ ...principal, db: env.DB })).x.actor) } catch { return [] } },
+  projectEventActors: actors => projectEventActors(env.DB, actors),
   localCredentials: request => localCredential(request, env),
 
  })

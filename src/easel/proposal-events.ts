@@ -1,4 +1,6 @@
 import type { AgentEvent, EventActor } from '../modules/agent-door/types'
+import { erasureMaps } from './erasure'
+import { transformErased } from './erasure-map.mjs'
 import { uid, type Actor, type Row } from './types'
 
 export const proposalUri = (id: string) => `easel://proposals/${encodeURIComponent(id)}`
@@ -23,6 +25,21 @@ function eventActor(actor: Actor): EventActor {
  const agent = { id: actor.agent.id ?? actor.token?.id ?? actor.agent.via, name: actor.agent.name }
  const sponsor = actor.agent.sponsor ?? person
  return { kind: 'agent', agent, for: sponsor, label: `${agent.name} for ${sponsor.name}` }
+}
+
+export async function projectEventActors(db: D1Database, actors: EventActor[]): Promise<EventActor[]> {
+ const maps = await erasureMaps(db)
+ if (!maps.length) return actors
+ const identity = (person: { id: string; name: string }) => {
+  const [id, name] = transformErased([person.id, person.name], maps)
+  return { id, name }
+ }
+ return actors.map(actor => {
+  if (actor.kind === 'business') return actor
+  if (actor.kind === 'person') return { ...actor, person: identity(actor.person) }
+  const agent = identity(actor.agent), sponsor = identity(actor.for)
+  return { ...actor, agent, for: sponsor, label: `${agent.name} for ${sponsor.name}` }
+ })
 }
 
 /** Record only proposal metadata. The resource reader controls access to the plan itself. */

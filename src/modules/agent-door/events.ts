@@ -52,6 +52,10 @@ export async function listEvents(rt: Runtime, principal: Principal, after: strin
     }
     if (rows.length < 200) break
   }
+  if (events.length && rt.options.projectEventActors) {
+    const actors = await rt.options.projectEventActors(events.map(event => event.actor))
+    for (const [index, event] of events.entries()) event.actor = actors[index]!
+  }
   return { events, cursor }
 }
 export const eventsToolInfo = (seed: string): Pick<ToolDefinition, 'name' | 'title' | 'description' | 'scope' | 'readOnly' | 'classes' | 'clauses'> => ({

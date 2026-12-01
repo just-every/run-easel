@@ -109,6 +109,8 @@ export interface AgentDoorOptions {
   /** Read-only native rule evaluation; may only restrict the class policy. */
   companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
+  /** Apply the seed's current identity projection to actors in replayed events. */
+  projectEventActors?(actors: EventActor[]): Promise<EventActor[]>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
 }

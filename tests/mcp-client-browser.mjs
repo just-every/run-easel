@@ -50,6 +50,7 @@ try {
    const filtered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/easel/activity' && new URL(response.url()).searchParams.get('record') === proposal.id)
    await page.getByRole('button', { name: 'Filter activity', exact: true }).click()
    await filtered
+   await page.locator(`a[href^="/api/easel/activity.csv?"][href*="record=${proposal.id}"]`).waitFor()
    const creation = page.locator('.activity-log tbody tr').filter({ has: page.getByText('Created a proposal', { exact: true }) })
    await creation.waitFor()
    assert.equal(await creation.count(), 1, 'Native Activity shows one creation after recovery')
