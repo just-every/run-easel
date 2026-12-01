@@ -35,6 +35,7 @@
       "publicVariableNames": [
         "MAIL_FROM",
         "MAIL_PROVIDER",
+        "MAIL_RELAY_URL",
         "AUTH_ORIGIN",
         "AUTH_LOCAL"
       ],

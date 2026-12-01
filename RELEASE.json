@@ -1,6 +1,6 @@
 {
-  "version": "0.2.2",
-  "previousVersion": "0.2.1",
-  "publicReleaseNotes": "Release carries the site bundle for the Run Edit Run catalogue.",
+  "version": "0.2.3",
+  "previousVersion": "0.2.2",
+  "publicReleaseNotes": "A Business relay's sender deploys: Easel ships no fixed MAIL_FROM and sends MAIL_PROVIDER=rer mail through MAIL_RELAY_URL, so the first deploy takes the relay's settings.",
   "migrations": []
 }

@@ -61,8 +61,9 @@ export interface Bindings {
  OWNER_EMAIL: string
  SESSION_SECRET: string
  SETUP_TOKEN?: string
- MAIL_PROVIDER?: 'development' | 'resend' | 'sendgrid' | 'cloudflare' | 'none'
+ MAIL_PROVIDER?: 'development' | 'rer' | 'resend' | 'sendgrid' | 'cloudflare' | 'none'
  MAIL_FROM?: string
+ MAIL_RELAY_URL?: string
  MAIL_API_KEY?: string
  MAIL_ACCOUNT_ID?: string
 }

@@ -2744,7 +2744,16 @@
       },
       "originFiles": [
         "foundation/template/src/mail.server.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/mail.server.mjs": "f96363bf919ea3e7ed1837daba6894810a50e4a6"
+      },
+      "acknowledged": {
+        "src/mail.server.mjs": {
+          "sha256": "833ca02e15e708259d86fe22d76ab9a0e34cdaca1e3a3ae92a69bc4159fe6a03",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/agent-door",
