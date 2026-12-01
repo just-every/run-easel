@@ -74,7 +74,8 @@ export function applyLever(inputs: Data, lever: Data, level: number, firstOpen: 
  } else {
   const dsoDays = Math.max(0, t.row.dsoDays - level)
   row = { ...row, dsoDays }
-  change = `${lever.label}: collect ${t.row.dsoDays - dsoDays} days sooner`
+  const days = t.row.dsoDays - dsoDays
+  change = `${lever.label}: collect ${days} ${days === 1 ? 'day' : 'days'} sooner`
  }
  return { inputs: { ...inputs, [t.kind]: inputs[t.kind].map((r: Data) => r === t.row ? row : r) }, change }
 }

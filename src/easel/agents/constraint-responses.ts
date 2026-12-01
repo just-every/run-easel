@@ -99,7 +99,7 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
  }
  const firstRestoring = (candidate: Candidate, other?: Level): Found | null => {
   const { lever } = candidate
-  const step = ['hire-start', 'credit-draw'].includes(lever.kind) ? 1 : 5
+  const step = lever.kind === 'pipeline-price' ? 5 : 1
   const increment = candidate.boundByCashGap ? lever.incrementCents : 0
   // Without tax offsets or amortization, extra borrowing can improve closing
   // cash by at most its own amount. Interest only increases and so do repayments.
