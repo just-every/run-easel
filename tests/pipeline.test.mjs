@@ -59,6 +59,15 @@ test('AGENT-001 a HubSpot deal observed six months late opens one cited first ca
  await post('pipeline/observe', observe)
  assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
  assert.deepEqual(await view(), original, 'reverting the observation exposes the same official forecast and inputs')
+ edge.slipped = true
+ const moved = pipelineInput(f, await post('pipeline/observe', observe), observe.revision)
+ const review = await post('pipeline/preview', moved)
+ await post('pipeline/stage', moved)
+ await post('pipeline/observe', observe)
+ assert.equal((await items()).filter(row => row.status === 'open').length, 1)
+ await post('pipeline/accept', { ...moved, digest: review.digest, reason: 'Finance accepted the slipped close date and stage' })
+ assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
+ assert.ok((await view()).scenario.revision > observe.revision, 'only finance acceptance applies the observed slip')
 })
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{

@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "cf3792aaec20efed6e9cc81d372b0b822a8459f517383860a6bf154dc33e83c7",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "508410387a02e7481d967b4a4e501b5ff6b19a1bad1e29e8fd7cf0b1ecc75c64",
       "executable": false
     },
     "DEMO.md": {
@@ -2011,7 +2011,7 @@
       "executable": false
     },
     "src/easel/agents/constraint-watch.ts": {
-      "sha256": "c654f3dcb1cac7fd8a17438dcd7d3d912a7590dad32c116cf3e7b8cc308a5c9f",
+      "sha256": "2c66503b7c33d22ebd9b45861881bc887c9ed3678d9c416a03d060386bf469fa",
       "executable": false
     },
     "src/easel/agents/deal-outcomes.ts": {
@@ -2967,7 +2967,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "76bd03e648166ca0fc09037ab0a60484a92b17fc41745492837cc9a8444b1eaa",
+      "sha256": "27e138104fe087af4e43aafe37eab30a8b4340ab38ce99cc063adc7584e95896",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -6915,7 +6915,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "13d37f6cf05a8b186b1602b247f0cd9e26d793586908e3006fac6c8fe228dbf3",
+      "sha256": "009b014a21aceb92d9844f35cb92d8f7c91a5ddfb1f8b2358f63c6706aafd9fa",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

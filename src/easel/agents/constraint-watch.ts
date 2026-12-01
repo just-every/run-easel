@@ -78,7 +78,7 @@ export async function watchPipelineObservation(c: Context, forecast: Data, provi
  })
  if (open) {
   c.activity.push({ action: 'decision-item-opened', record: id, detail: { constraint: 'cash-floor', month: breach.month, forecastRevision: forecast.revision, provider, sourceDigest } })
-  notify(c, 'decision-item', [agreement.by], { title: summary, tab: 'review', record: id, department: '' }, { includeActor: true })
+  notify(c, 'decision-item', [agreement.by], { title: 'A CRM observation projects a cash-floor crossing. Review the warning in Easel.', tab: 'review', record: id, department: '' }, { includeActor: true })
  }
 }
 

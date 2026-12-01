@@ -150,8 +150,11 @@ function mappingSuggestions(c:Context,source:PipelineSource,scenario:string,prov
 function observedSlips(c: Context, sc: Data, provider: string, source: PipelineSource) {
  const w = workspace(c.s)
  const acceptedDigest = sc.pipelineSources?.[provider]?.sourceDigest
- const reviews = [sc.id, sc.parent].map(id => find(c.s, 'pipeline-review', `${id}:${provider}`))
- const reviewedStages: Data[] = reviews.find(r => r?.status === 'accepted' && r.sourceDigest === acceptedDigest)?.assumptions?.stages ?? []
+ const reviews = [sc.id, sc.parent].flatMap(id => {
+  const review = find(c.s, 'pipeline-review', `${id}:${provider}`)
+  return review ? [review, ...(review.history ?? []).slice().reverse()] : []
+ })
+ const reviewedStages: Data[] = reviews.find(r => r.status === 'accepted' && r.sourceDigest === acceptedDigest)?.assumptions?.stages ?? []
  const deals = new Map(source.deals.map(deal => [deal.id, deal]))
  const stages = new Map(source.stages.map(stage => [stage.id, stage]))
  const rows: Data[] = [], causes = new Map<string, Data>()
