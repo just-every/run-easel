@@ -1,9 +1,29 @@
 import { useEffect, useState } from 'react'
+import type { QuarterlyPipeline } from '../easel/pipeline'
 import type { Shared } from './app'
 import { Action, api, decimalText, Field, Form, money, options, Table, type D } from './shared'
 
 const providers=[{value:'hubspot',label:'HubSpot'},{value:'salesforce',label:'Salesforce'},{value:'orbit',label:'Orbit'}]
 const post=(path:string,body:D)=>api(path,body)
+
+function QuarterlyStages({ summary, currency }: { summary: QuarterlyPipeline; currency: string }) {
+ const [quarter, setQuarter] = useState('')
+ const selected = summary.quarters.find(q => q.id === quarter) ?? summary.quarters.find(q => q.stages.length) ?? summary.quarters[0]
+ return <div>
+  <h3>Quarterly pipeline by stage</h3>
+  <label>Fiscal quarter<select value={selected?.id ?? ''} onChange={e => setQuarter(e.target.value)}>
+   {summary.quarters.map(q => <option key={q.id} value={q.id}>{q.id}</option>)}
+  </select></label>
+  {summary.unavailable ? <p role="status">Quarterly pipeline unavailable. {summary.unavailable}</p> : selected?.stages.length ?
+   <Table caption={`Open pipeline by stage · ${selected.id}`} heads={['Stage', 'CRM', 'Open deals', 'Face value', 'Weighted bookings', 'Reviewed probability']}>
+    {selected.stages.map(row => <tr key={JSON.stringify([row.provider, row.stageId])}>
+     <th scope="row">{row.stage}</th><td>{providers.find(p => p.value === row.provider)?.label ?? row.provider}</td>
+     <td className="num">{row.openDealCount}</td><td className="num">{money(row.faceValueCents, currency)}</td>
+     <td className="num">{money(row.weightedCents, currency)}</td><td className="num">{decimalText(row.probabilityBps)}% · {row.mode === 'override' ? 'Finance override' : 'CRM'}</td>
+    </tr>)}
+   </Table> : <p role="status">No open deals in the selected fiscal quarter.</p>}
+ </div>
+}
 
 /** Native finance review uses the same forms, tables and revision feedback as
  * the rest of Easel. Provider credentials are never returned into a form. */
@@ -16,6 +36,7 @@ export function Pipeline({state,refresh}:Shared){
  const load=async()=>{setStatus(await api(`connections/pipeline/${provider}`));if(scenario)setView(await api(`pipeline/${scenario}`))}
  useEffect(()=>{let live=true;setSource(null);setReview(null);setStaged(false);setError('');Promise.all([api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):Promise.resolve(null)]).then(([s,v])=>{if(live){setStatus(s);setView(v)}},e=>{if(live)setError(e.message)});return()=>{live=false}},[provider,scenario,sc?.revision])
  const previous=view?.reviews?.find((r:D)=>r.provider===provider)
+ const quarterly=view?.scenario===scenario ? view?.quarterly : null
  return <>
   <section className="card">
    <h2>Pipeline connections</h2>
@@ -42,8 +63,8 @@ export function Pipeline({state,refresh}:Shared){
   <section className="card">
    <h2>Review pipeline</h2>
    <label>Pipeline scenario<select aria-label="Pipeline scenario" value={scenario} onChange={e=>setScenario(e.target.value)}>{scenarios.map((s:D)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-   {view?.blocked&&<p role="status">{view.blocked}</p>}
-   <Action label={`Read ${name} deals`} run={async()=>{setSource(await post('pipeline/observe',{provider,scenario,revision:sc.revision}));setReview(null);setStaged(false);await load()}}/>
+   {quarterly ? <QuarterlyStages key={scenario} summary={quarterly} currency={state.workspace.currency}/> : view?.blocked&&<p role="status">{view.blocked}</p>}
+   <Action label={`Read ${name} deals`} run={async()=>{try{setSource(await post('pipeline/observe',{provider,scenario,revision:sc.revision}));setReview(null);setStaged(false)}finally{await load()}}}/>
    {source&&<Form key={`${provider}:${scenario}:${JSON.stringify(source)}`} submit="Preview weighted pipeline" onSubmit={async v=>{
     const body={provider,scenario,revision:sc.revision,nextExpectedAt:new Date(v.nextExpectedAt).toISOString(),coverageTarget:v.coverageTarget,
      stages:source.stages.map((s:D,i:number)=>({stage:s.id,mode:v[`stage-mode-${i}`],probability:v[`stage-probability-${i}`],slippageDays:Number(v[`stage-days-${i}`])})),

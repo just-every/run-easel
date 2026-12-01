@@ -5,6 +5,45 @@ import {harness} from './harness.mjs'
 import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
 
+test('REV-001 quarterly stage totals count accepted deals once and follow reviewed probabilities and fiscal close dates',async t=>{
+ const edge=pipelineProvider(),h=await harness({outbound:edge.outbound,now:()=> '2026-01-15T12:00:00.000Z'});t.after(()=>h.close())
+ const f=await pipelineFixture(h),path=`/api/easel/pipeline/${f.scenario}`
+ const post=async(op,body)=>{const r=await h.send(`/api/easel/${op}`,body,h.owner);assert.equal(r.status,200,r.text);return r.value}
+ const summary=async()=> (await h.get(path)).quarterly
+ const stages=(view,id)=>view.quarters.find(q=>q.id===id).stages
+ const update=async(mode,slippageDays)=>{
+  const revision=(await h.get(path)).revision
+  const source=await post('pipeline/sources',{provider:'salesforce',scenario:f.scenario,revision})
+  const body=pipelineInput(f,source,revision,'salesforce')
+  body.stages[0]={...body.stages[0],mode,slippageDays}
+  const preview=await post('pipeline/preview',body)
+  await post('pipeline/stage',body)
+  const held=await summary()
+  assert.match(held.unavailable,/await finance review/)
+  assert.ok(held.quarters.every(q=>q.stages.length===0))
+  await post('pipeline/accept',{...body,digest:preview.digest,reason:'Reviewed stage probability and close-date assumption'})
+  return summary()
+ }
+ const initial=await summary()
+ assert.match(initial.unavailable,/Accept a reviewed CRM source/)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const crm=await update('crm',0)
+ assert.equal(crm.unavailable,null)
+ assert.equal((await h.get(path)).deals.length,2,'both products remain visible in accepted deal detail')
+ const expected={provider:'salesforce',stageId:'Custom commit',stage:'Custom commit',openDealCount:1,faceValueCents:130000,weightedCents:78000,probabilityBps:6000,mode:'crm'}
+ assert.deepEqual(stages(crm,'FY2026 Q2'),[expected])
+ const finance=await h.person('quarterly-finance@example.test','finance',[],false)
+ assert.deepEqual((await h.get(path,finance)).quarterly,crm)
+ const viewer=await h.person('quarterly-viewer@example.test','viewer')
+ assert.equal((await h.get(path,viewer)).quarterly,undefined)
+
+ const overridden={...expected,weightedCents:52000,probabilityBps:4000,mode:'override'}
+ assert.deepEqual(stages(await update('override',0),'FY2026 Q2'),[overridden])
+ const slipped=await update('override',31)
+ assert.deepEqual(stages(slipped,'FY2026 Q2'),[])
+ assert.deepEqual(stages(slipped,'FY2026 Q3'),[overridden],'June 25 maps to the reviewed July Salesforce period')
+})
+
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
  let now='2026-01-15T12:00:00.000Z'
  const edge=pipelineProvider(),h=await harness({outbound:edge.outbound,now:()=>now,bindings:{ORBIT_ORIGIN:'https://orbit.example.test'}});t.after(()=>h.close())
@@ -118,8 +157,14 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  edge.moved=true;src=await source();body=pipelineInput(f,src,(await view()).scenario.revision)
  await post('pipeline/observe',{provider:'hubspot',scenario:f.scenario,revision:body.revision})
  await h.get(`/api/easel/scenario/${f.scenario}`,h.owner,409)
+ const heldQuarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.match(heldQuarterly.unavailable,/await mapping and finance acceptance/)
+ assert.ok(heldQuarterly.quarters.every(q=>q.stages.length===0))
  const moved=await post('pipeline/preview',body);assert.equal(moved.bookings.find(r=>r.deal==='deal-a').month,'2026-07')
  await accept(body)
+ const quarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q2').stages.map(r=>r.stage),['Proposal'],'closed and slipped deals are excluded from their old quarter')
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q3').stages.map(r=>r.stage),['Qualified'])
  await h.get(`/api/easel/scenario/${alternative.id}`,h.owner,409)
  const alternativeSource=await post('pipeline/sources',{provider:'hubspot',scenario:alternative.id,revision:alternative.revision})
  await accept({...pipelineInput(f,alternativeSource,alternative.revision),scenario:alternative.id})

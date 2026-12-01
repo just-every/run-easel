@@ -526,7 +526,9 @@ Before this connector ships, it inherits CONNECT-010 encrypted/excluded custody,
 
 Also assert inherited CYCLE-002 next-quarter coverage rules: a below-threshold refresh creates a cited owned/due task, a second unchanged refresh does not duplicate it while open, and live task visibility, owner authority and blocked-source handling hold.
 
-*Status:* missing.
+The Pipeline page lets native finance select a fiscal quarter and see the open deal count, face value, weighted bookings and reviewed probability for each provider stage with open deals. A deal split into products counts once. Totals sum accepted product values and follow the accepted slipped booking periods, including reviewed Salesforce period mappings. The summary is unavailable while source changes await review or the accepted source is held. The API and browser journeys prove the quarter selection, product count, probability override and accepted close-date movement.
+
+*Status:* partial. Recorded HubSpot developer-account and Salesforce Developer Edition qualification remain pending. The Orbit read-only API still needs close date, owner and product before the two-installation acceptance can run.
 
 Before REV-001 ships, it inherits PEOPLE-004 weighted-pipeline commission in the slipped booking period, with PEOPLE-004 quota, attainment and marginal-accelerator parity, through a finance-saved CRM-owner → position map, traced to the deal ID, under PEOPLE-005 pay filtering and the same planning-estimate/tax/rounding rules.
 
@@ -1397,8 +1399,8 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 17 | 0 | 0 | 17 |
-| Target and push further | 65 | 29 | 6 | 100 |
-| All | 82 | 29 | 6 | 117 |
+| Target and push further | 65 | 30 | 5 | 100 |
+| All | 82 | 30 | 5 | 117 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1453,7 +1455,7 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | `PEOPLE-005` | Compensation access separate from finance | target | done | `tests/compensation-access.test.mjs` `tests/compensation-access-browser.mjs` | — |
 | `PEOPLE-006` | Headcount plan against actual | target | done | `tests/headcount.test.mjs` (Connected Gusto observations require reviewed employee mapping and retain dated hiring, departure, backfill, attrition and department cost through the payroll journal), `tests/gusto-roster-browser.mjs`, `tests/headcount.test.mjs`, `tests/headcount-browser.mjs` | None; connected reviewed Gusto employee/payroll observations, retained day slippage, department headcount/cost, explicit source history, erasure and native 1440/390 journeys passed |
 | `PEOPLE-007` | Roster and payroll-register file import | target | done | `src/easel/payroll-import.ts` `src/easel/payroll-file.ts` `src/easel/payroll-reconciliation.ts` `tests/payroll-files.test.mjs` `tests/payroll-erasure.test.mjs` `tests/payroll-files-browser.mjs` | — |
-| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | target | missing | `tests/pipeline.test.mjs` `tests/pipeline-browser.mjs` | No Orbit, HubSpot or Salesforce connector, stage probabilities, line-item revenue rules or pipeline drivers |
+| `REV-001` | Pipeline drivers from Orbit, HubSpot and Salesforce | target | partial | `tests/pipeline.test.mjs` `tests/pipeline-browser.mjs` — reviewed CRM bookings and quarterly stage totals through the finance API and Pipeline page | Recorded HubSpot and Salesforce provider qualification and Orbit read-only close date, owner and product |
 | `REV-002` | Subscription metrics from Stripe Billing and Nectar | target | partial | `tests/billing.test.mjs` — “Subscription billing review reconciles exact movements and cohorts, drives ARR and retains native sealed custody”: three-month bridge, all movements, cohorts, counts and retention; service revenue, deferred balance, refunds, tax and explained ledger differences; imported customer and seat drivers, REPORT-002 personal layouts, audience filtering and aggregate formula Excel; encrypted excluded credentials, native administration, audit, masked health and truthful unsupported revocation. `tests/connectors-browser.mjs` — native billing review, accepted history, finance and board imported ARR, connection and disconnect at 1440 and 390. | Recorded Stripe test-mode qualification requires a restricted read-only test key; all three held Stripe test secrets are unrestricted and are refused. Nectar remains an unimplemented alternative. Supported Stripe history is licensed monthly or annual recurring pricing; unsupported historical statuses and pricing shapes refuse explicitly. |
 | `REV-003` | A revenue driver library | target | done | `tests/revenue-drivers.test.mjs` `tests/revenue-drivers-browser.mjs` `tests/gauge-utilization.test.mjs` `tests/gauge-browser.mjs` | Fixed forms and reviewed Gauge operational actuals; MODEL-004 carries formula-line drivers |
 | `REV-004` | Bookings, billings, revenue and cash | target | done | `tests/revenue-drivers.test.mjs` `tests/contracts-browser.mjs` | Contract billing/recognition/DSO schedules, deferred and unbilled balances, linked statements and formula exports |

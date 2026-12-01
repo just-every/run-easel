@@ -815,7 +815,7 @@ Pipeline administration and pulls require a current, company-wide native finance
 | `POST /api/easel/pipeline/stage` | Save the mapped review and hold its working dependencies. |
 | `POST /api/easel/pipeline/accept` | Refetch and accept the exact staged `digest` with a finance review `reason`. Any source, assumption or revision change refuses. Identical data does not duplicate inputs or revise arithmetic. |
 | `POST /api/easel/pipeline/status\|resume\|undo` | Takes import `id` and exact current scenario `revision`; native finance with Pay detail inspects/resumes the journal or reverses its latest import. Undo refuses later edits and closed booking periods, restores exact inputs and holds the scenario for a new source review. |
-| `GET /api/easel/pipeline/:scenario` | Last accepted, department-filtered deal estimates and source-hold status. Commission choices require Pay detail; full review history is finance/Pay-only. |
+| `GET /api/easel/pipeline/:scenario` | Last accepted, department-filtered deal estimates and source-hold status. Native finance also receives `quarterly` stage totals. Commission choices require Pay detail; full review history is finance/Pay-only. |
 
 Preview/stage/accept take these explicit arrays, plus `provider`, `scenario`, `revision`, a future ISO `nextExpectedAt`, and positive decimal-money `coverageTarget` (the company quarterly bookings target):
 
@@ -833,6 +833,8 @@ Pipeline stage/date changes cite deal IDs in constraint causes. Finance can mark
 Provider qualification is separate from fake-edge proof: HubSpot needs a developer test account; Salesforce needs a Developer Edition org with readable Opportunity, OpportunityStage, OpportunityLineItem and Period records. Use a read-only Salesforce principal: OAuth's `api` scope itself does not restrict object writes. The current Orbit scoped API exposes only title, stage, amount and company; it lacks close date, owner and product. Incomplete Orbit pulls are refused, so the two-installation Orbit acceptance remains blocked on that provider read-only API extension. No native Orbit session is transferred and no missing date or identity is inferred.
 
 Stage reports use `report.row:'stage'` and expose `metric:'pipelineBookings'`: weighted booking cents in the slipped booking period, grouped by provider/stage through the existing report, dataset, CSV/Parquet and formula Excel doors. They contain no deal IDs, owners, commission links or traces; unclassified GL actuals and versions without an accepted pipeline source remain unavailable. Each observed open stage retains its reviewed probability for the eventual won/lost outcome, once per provider/deal/stage. A scenario's accepted source digest and next-update deadline remain its own; another scenario's refresh cannot clear its hold.
+
+`quarterly.quarters` lists fiscal-quarter IDs and stages with open deals in the scenario's accepted slipped booking periods. Each stage includes `openDealCount` (distinct CRM deals), `faceValueCents`, `weightedCents`, `probabilityBps` and probability `mode` (`crm` or `override`). A quarter can have no open deals. An absent or held source sets `quarterly.unavailable` to a reason and withholds all stage totals.
 
 ### Google Sheets Editor add-on (SHEET-002)
 
