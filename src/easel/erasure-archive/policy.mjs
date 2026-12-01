@@ -68,7 +68,9 @@ export async function validateEaselStaged(staged) {
    requireValid(packs.length === 1 && packs[0].status === 'published' && packs[0].forecast === sc.id && packs[0].month === b.month && b.forecast?.id === sc.id, 'pack_reference');
    requireValid(revision(b.forecast.revision) && b.forecast.revision <= sc.revision && b.publishedBy?.email === sn.actor, 'pack_revision');
    const published = activity.find(e => e.action === 'pack-publish' && e.record === packs[0].id && e.detail.snapshot === sn.id && e.actor === sn.actor);
-   const latest = published && activity.filter(e => e.scenario === sc.id && e.seq < published.seq && revision(e.after_revision)).sort((a, b) => b.seq - a.seq)[0];
+   // Early headcount requests put their own revision in the scenario's audit column.
+   const latest = published && activity.filter(e => e.scenario === sc.id && e.seq < published.seq && revision(e.after_revision) &&
+    !['headcount-submit', 'headcount-cost'].includes(e.action)).sort((a, b) => b.seq - a.seq)[0];
    requireValid(latest?.after_revision === b.forecast.revision, 'pack_activity');
    const budget = reference(b.budget?.snapshot, 'approval', records.get(`scenario:${sc.parent}`)?.id);
    requireValid(b.budget.sha256 === budget.sha256 && b.budget.revision === budget.body.revision && b.budget.snapshot === sc.budgetSnapshot, 'pack_budget');

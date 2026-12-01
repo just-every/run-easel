@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8cf6097fdd82f8e818e78dd43ffb97031f28997992ff91a0b50af540588767ed",
+      "sha256": "6d4867e71130cb7a65b424603f227e21760198435ebc325559e79ef2c879a457",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "29fbec4d765064be027cf3a2217cb29a4463eda2e0de3254db6284c05e459d9f",
+      "sha256": "2e69be9eb9fc17880af8247a1bd6d2232a1fce849b3238800b754b8088c16a4e",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e3edd7d754efd6967c9e14ef8c4071470aaa077fbaa91735e043093a3f486af5",
+      "sha256": "406c3beb5bb7ed8da963b6604cbe40792c8e4e0281c0be0694b91851cf17c901",
       "executable": false
     },
     "DEMO.md": {
@@ -2011,7 +2011,7 @@
       "executable": false
     },
     "src/easel/agents/constraint-watch.ts": {
-      "sha256": "9385fabcfa301a25870cf1e7ffdd4c4b35eb4d84ff6e914fa88c188120704956",
+      "sha256": "d4b82fba5cc2435c0f65cdd4ea413a85a121f0b9ccaf0b872b238870cf5207e4",
       "executable": false
     },
     "src/easel/agents/deal-outcomes.ts": {
@@ -2451,7 +2451,7 @@
       "executable": false
     },
     "src/easel/erasure-archive/policy.mjs": {
-      "sha256": "0a5260ee333fa34608cf1882e1c45e063ec7ca29691b99d660a0514a1488c676",
+      "sha256": "08631159370cdd081e655fd7acc2de1a09faecda8acf0acb9a0812081a79591d",
       "executable": false
     },
     "src/easel/erasure-archive/prepare.d.mts": {
@@ -2979,7 +2979,7 @@
       "executable": false
     },
     "src/easel/plan.ts": {
-      "sha256": "64982e7aee6730f2182aa027c8d058042aa3d37bfb3b74b5d2b21ee204e30630",
+      "sha256": "9b328b069c927595860dd670078ba9578b87bbc085334a8141cc033c1fec25e4",
       "executable": false
     },
     "src/easel/qbo-connection.ts": {
@@ -3179,7 +3179,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "52ef25a7cb38bafaf21b966e4af3bfd212fe3f7714f0d50dc449caef7ac720a7",
+      "sha256": "3add23ecd1d822a7e6026135a4b419877894b3008ada6f3c722423155b291da0",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5999,7 +5999,7 @@
       "executable": false
     },
     "src/ui/plan.tsx": {
-      "sha256": "4b936245fbf4068ff7d9323e042a762b9275b4067f2c90509063de33169e6778",
+      "sha256": "53bdda59d98a716b0a1b6199810c6d42ab87ef9ffc29f389903882cd13ffbc4f",
       "executable": false
     },
     "src/ui/planning-grid.css": {
@@ -6383,7 +6383,7 @@
       "executable": false
     },
     "tests/compensation-access.test.mjs": {
-      "sha256": "07c80fe792ff246a472cb0e4050b8c9e04193193c215576ca2299d0b21b8cb72",
+      "sha256": "fa88bcdceed51558e93c6f4f29dfe933f12d340a9a21a9dc1a002512a40e9f0e",
       "executable": false
     },
     "tests/connectors-browser.mjs": {
@@ -6643,7 +6643,7 @@
       "executable": false
     },
     "tests/headcount-requests-browser.mjs": {
-      "sha256": "fed18fa7fa03e95cb76975ab92fb6f2d8c6bc7263b36ef796d0eb32e5d0d31a5",
+      "sha256": "5fa03acab19b7f0afa9f89333d141670a2ad17e784b61ad90594286220101d7e",
       "executable": false
     },
     "tests/headcount.test.mjs": {

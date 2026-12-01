@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 import { harness } from './harness.mjs'
+import { restoreModelRecords } from './restore-flow.mjs'
 
 // The Excel/Sheets client uses the same authenticated public workbook pull as the app.
 const workbookText = async (h, path, cookie) => {
@@ -116,8 +117,10 @@ test('PEOPLE-005 planners submit dated headcount without pay and only the review
  const payroll = await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
  const software = await h.command('line', { name: 'Software', type: 'operating-expense' })
  const budget = (await h.get('/api/easel/state')).scenarios[0]
+ await h.command('scenario-cash', { scenario: budget.id, basis: 'estimate', opening: '400000' })
  await h.command('position', { scenario: budget.id, department: sales.id, line: payroll.id, title: 'Sales director', holder: privateName, annualSalary: '173421', onCostPercent: '12', start: '2026-01' })
  const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
+ await h.command('cash-constraints', { floor: '150000', runwayMinimum: '0' })
  const planner = await h.person('planner@example.test', 'contributor', [sales.id], false)
  const analyst = await h.person('analyst@example.test', 'finance', [], false)
  const outsider = await h.person('engineering@example.test', 'contributor', [engineering.id])
@@ -160,6 +163,7 @@ test('PEOPLE-005 planners submit dated headcount without pay and only the review
  assert.equal(unchanged.scenario.revision, baseline.scenario.revision)
  assert.deepEqual(unchanged.calculation, baseline.calculation)
  assert.deepEqual(unchanged.inputs.position, baseline.inputs.position)
+ assert.deepEqual((await h.get('/api/easel/constraints')).items, [])
  await h.command('headcount-promote', promote)
  await h.command('headcount-promote', promote, h.owner, 409)
  await h.command('headcount-cost', { ...cost, id: second.id }, h.owner, 409)
@@ -176,5 +180,67 @@ test('PEOPLE-005 planners submit dated headcount without pay and only the review
  assert.equal(restricted.calculation.headcount[sales.id]['2026-03'], 3)
  const marchPayroll = v => v.calculation.cells.find(c => c.line === payroll.id && c.department === sales.id && c.month === '2026-03').amount
  assert.equal(marchPayroll(restricted) - marchPayroll(baseline), 1500000)
+ const floorBreach = (await h.get('/api/easel/constraints')).items.find(item => item.constraint === 'cash-floor')
+ assert.equal(floorBreach?.forecastRevision, applied.scenario.revision)
+ assert.deepEqual(floorBreach.causes.changes.filter(change => change.kind === 'position' && change.change === 'added').map(change => change.origin).sort(), hires.map(hire => hire.originId).sort())
  assert.equal((await requests(planner)).find(row => row.id === submitted.id).cost, undefined)
+})
+
+test('PEOPLE-005 costed headcount requests and published packs survive a real archive round trip', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', planStart: '2026-01', fiscalYearStart: 1 })
+ const sales = await h.command('department', { name: 'Sales' })
+ const payroll = await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ const software = await h.command('line', { name: 'Software', type: 'operating-expense' })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: budget.revision })
+ const planner = await h.person('planner@example.test', 'contributor', [sales.id], false)
+ await h.command('account-map', { account: '5000', target: software.id })
+ await h.command('department-map', { source: 'Sales', department: sales.id })
+ const actuals = { filename: 'actuals.csv', csv: 'Date,Account,Department,Amount\n2026-01-31,5000,Sales,120.00\n', columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, amountMode: 'debit-positive', dateFormat: 'YYYY-MM-DD' }
+ const preview = await h.kit('actuals', 'preview', actuals)
+ await h.kit('actuals', 'commit', { ...actuals, fingerprint: preview.fingerprint })
+ await h.command('close-month', { scenario: forecast.id, month: '2026-01' })
+ const current = (await h.get(`/api/easel/scenario/${forecast.id}`)).scenario
+ const request = await h.command('headcount-submit', { scenario: current.id, revision: current.revision, department: sales.id, role: 'Account executive', count: 2, plannedStartDate: '2026-03-18' }, planner)
+ const costed = await h.command('headcount-cost', { id: request.id, revision: request.revision, line: payroll.id, annualSalary: '90000' })
+ await h.command('headcount-cost', { id: request.id, revision: costed.revision, line: payroll.id, annualSalary: '95000' })
+ const events = await h.get(`/api/easel/activity?record=${request.id}&action=headcount-cost`)
+ assert.deepEqual(events.map(event => [event.beforeRevision, event.afterRevision, event.detail.requestRevision]), [[null, null, 3], [null, null, 2]])
+ const pack = await h.command('pack-create', { month: '2026-01' })
+ await h.command('pack-publish', { pack: pack.id })
+ await restoreModelRecords(h, ['headcount-proposal', 'pack'])
+})
+
+test('PEOPLE-005 headcount requests respect live entity and dimension scope', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', planStart: '2026-01', fiscalYearStart: 1 })
+ const sales = await h.command('department', { name: 'Sales' })
+ const payroll = await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ const domestic = (await h.get('/api/easel/state')).scenarios[0]
+ const foreign = await h.command('branch', { from: domestic.id, name: 'European budget', budget: true })
+ const home = await h.command('entity-save', { scenario: domestic.id, name: 'North America', currency: 'USD' })
+ const abroad = await h.command('entity-save', { scenario: foreign.id, name: 'Europe', currency: 'EUR', group: domestic.id })
+ const approve = async budget => (await h.command('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })).forecast
+ const homeForecast = await approve(domestic), foreignForecast = await approve(foreign)
+ const email = 'planner@example.test'
+ const planner = await h.person(email, 'contributor', [sales.id], false)
+ const grant = member => h.command('member', { email, name: 'Sales planner', role: 'contributor', departments: [sales.id], dimensionMembers: { [home.dimension]: [member] } })
+ await grant(home.member)
+ const request = { department: sales.id, role: 'Account executive', count: 1, plannedStartDate: '2026-03-18' }
+ const submit = (forecast, body, cookie, status = 200) => h.command('headcount-submit', { ...request, scenario: forecast.id, revision: forecast.revision, ...body }, cookie, status)
+ await submit(foreignForecast, {}, planner, 404)
+ await submit(homeForecast, { dimensions: { [home.dimension]: abroad.member } }, planner, 409)
+ const visible = await submit(homeForecast, {}, planner)
+ const hidden = await submit(foreignForecast, { role: 'European account executive' }, h.owner)
+ const cost = await h.command('headcount-cost', { id: hidden.id, revision: hidden.revision, line: payroll.id, annualSalary: '71234' })
+ const requests = async () => (await h.get('/api/easel/state', planner)).headcountProposals
+ assert.deepEqual((await requests()).map(row => [row.id, row.dimensions, row.cost]), [[visible.id, { [home.dimension]: home.member }, undefined]])
+ const before = await h.get(`/api/easel/scenario/${homeForecast.id}`)
+ await h.command('headcount-promote', { id: hidden.id, revision: cost.revision })
+ assert.deepEqual(await h.get(`/api/easel/scenario/${homeForecast.id}`), before)
+ const forecast = await h.get(`/api/easel/scenario/${foreignForecast.id}`)
+ assert.deepEqual(forecast.inputs.position.map(hire => hire.dimensions), [{ [abroad.dimension]: abroad.member }])
+ await grant(abroad.member)
+ assert.deepEqual(await requests(), [])
 })

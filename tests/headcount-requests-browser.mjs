@@ -36,6 +36,8 @@ try {
  const sales = await cmd('department', { name: 'Sales' })
  await cmd('department', { name: 'Engineering' })
  const payroll = await cmd('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ const region = await cmd('dimension', { name: 'Region' })
+ const east = await cmd('dimension-member', { dimension: region.id, name: 'East' })
  const budget = (await api(finance, origin, 'state')).scenarios[0]
  await cmd('position', { scenario: budget.id, title: 'Sales director', holder: 'Jordan Reeves', line: payroll.id, department: sales.id, start: '2026-01', annualSalary: '173421', onCostPercent: '12' })
  const budgetView = await api(finance, origin, `scenario/${budget.id}`)
@@ -66,17 +68,20 @@ try {
   await plannerCard.getByLabel('Role title').fill(title)
   await plannerCard.getByLabel('Number of hires').fill('2')
   await plannerCard.getByLabel('Planned start date').fill('2026-03-18')
+  await plannerCard.getByLabel('Dimension: Region').selectOption(east.id)
   await plannerCard.getByRole('button', { name: 'Submit headcount request' }).click()
   await plannerRequest.getByText(/2 hires · 2026-03-18 · Awaiting costing/).waitFor()
 
   await showPlan(financePage)
   const review = card(financePage).locator('details').filter({ hasText: title })
   await review.locator('summary').click()
+  await review.getByText('Region: East', { exact: true }).waitFor()
   await review.getByLabel('Annual salary per hire').fill('86543.21')
   await review.getByRole('button', { name: 'Save headcount cost' }).click()
   const promote = review.getByRole('button', { name: 'Promote headcount revision 2' })
   await promote.waitFor()
   await review.getByText(/Annual base salary per hire \$86,543\.21/).waitFor()
+  await review.getByText('Salary line Payroll', { exact: true }).waitFor()
   await noOverflow(financePage, `Headcount costing at ${width}px`)
   assert.equal((await view()).scenario.revision, before.scenario.revision)
 
@@ -96,6 +101,7 @@ try {
   const hires = after.inputs.position.filter(position => position.title === title)
   assert.equal(hires.length, 2)
   assert.ok(hires.every(position => !position.holder && position.plannedStartDate === '2026-03-18' && position.annualSalaryCents === 8654321))
+  assert.deepEqual(hires.map(position => position.dimensions), [{ [region.id]: east.id }, { [region.id]: east.id }])
   console.log(`PEOPLE-005 ${width}px: restricted submission, finance costing and reviewed promotion passed`)
  }
 } finally {

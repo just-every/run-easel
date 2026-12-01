@@ -358,7 +358,7 @@ Pay detail (PEOPLE-005) is separate from plan access. The signed-in owner uses `
 Headcount requests use the Plan tab and the same HTTP command door.
 
 - `headcount-submit` takes `scenario` (a working forecast), its `revision`, `department`, `role` (job title), `count` (1–100), `plannedStartDate` (`YYYY-MM-DD` in an open forecast period) and optional `dimensions`. A contributor needs edit access to the requested department and dimensions.
-- `GET /api/easel/state` returns visible `headcountProposals` with request status and revision. Cost is returned only to finance with current Pay detail.
+- `GET /api/easel/state` returns visible `headcountProposals` with the target scenario, department, dimension tags, request status and revision. Cost is returned only to finance with current Pay detail.
 - `headcount-cost` takes the request `id` and current `revision`, a cash payroll `line` and `annualSalary` per hire. Finance with Pay detail saves a new request revision, capturing the department on-cost default through normal position validation.
 - `headcount-promote` takes the request `id` and its reviewed `revision`. Finance with Pay detail and approval authority applies the costed request by adding the specified number of unfilled positions in one forecast revision. A stale request or changed forecast returns 409. Submission and costing do not change the forecast.
 

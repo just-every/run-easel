@@ -198,18 +198,26 @@ function HeadcountPlanning({ state, refresh }: Pick<Shared, 'state' | 'refresh'>
    const forecast = state.scenarios.find((s: D) => s.id === request.scenario)
    const department = state.departments.find((d: D) => d.id === request.department)
    const { id, revision, cost } = request
+   const salaryLine = salaryLines.find(line => line.value === cost?.line)
+   const dimensions = state.dimensions.flatMap((d: D) => {
+    const member = state.dimensionMembers.find((m: D) => m.id === request.dimensions?.[d.id])
+    return member ? [`${d.name}: ${member.name}`] : []
+   })
    const status = request.stale ? 'Forecast changed' : { submitted: 'Awaiting costing', costed: 'Ready to promote', promoted: 'Promoted' }[request.status as 'submitted' | 'costed' | 'promoted']
    return <details key={id}>
     <summary>{request.role} · {request.count} {request.count === 1 ? 'hire' : 'hires'} · {request.plannedStartDate} · {status}</summary>
     <p>{department?.name} · {forecast?.name} · Request revision {revision}</p>
+    {dimensions.length > 0 && <p>{dimensions.join(' · ')}</p>}
     {request.stale && <p>Submit a new request from the current forecast revision.</p>}
     {cost && <p>Annual base salary per hire {money(cost.annualSalaryCents, request.currency)} · Annual base salary for all hires {money(cost.annualSalaryCents * request.count, request.currency)} · Department on-cost {decimalText(cost.onCostBps)}%</p>}
+    {salaryLine && <p>Salary line {salaryLine.label}</p>}
     {canCost && !request.stale && request.status !== 'promoted' && <>
+     {cost && !salaryLine && <p>The saved salary line is no longer available for costing. Choose a cash payroll line and save a new revision.</p>}
      {salaryLines.length ? <Form key={revision} submit={cost ? 'Revise headcount cost' : 'Save headcount cost'} onSubmit={async values => { await command('headcount-cost', { ...values, id, revision }); await refresh() }}>
-      <Field label="Salary line" name="line" options={salaryLines} defaultValue={cost?.line ?? (salaryLines.length === 1 ? salaryLines[0].value : undefined)} />
+      <Field label="Salary line" name="line" options={salaryLines} defaultValue={salaryLine?.value ?? (salaryLines.length === 1 ? salaryLines[0].value : undefined)} />
       <Field label="Annual salary per hire" name="annualSalary" defaultValue={decimalText(cost?.annualSalaryCents)} />
      </Form> : <p>Add a cash payroll expense line in Settings to cost this request.</p>}
-     {cost && <Action label={`Promote headcount revision ${revision}`} confirm={`Add ${request.count} ${request.role} positions to ${forecast?.name}?`} run={async () => { await command('headcount-promote', { id, revision }); await refresh() }} />}
+     {salaryLine && me.approvals && <Action label={`Promote headcount revision ${revision}`} confirm={`Add ${request.count} ${request.role} positions to ${forecast?.name}?`} run={async () => { await command('headcount-promote', { id, revision }); await refresh() }} />}
     </>}
    </details>
   })}

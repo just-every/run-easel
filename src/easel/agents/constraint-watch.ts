@@ -20,7 +20,7 @@ import { formatHundredths, formatMoney } from '../units'
 import { constraints } from './agent-evaluate'
 import { workspace } from '../model'
 
-const WATCH = new Set(['actuals-accepted', 'actuals-undone', 'close-month', 'proposal-promoted', 'cash-constraints', 'constraint-check', 'plaid-cash-refreshed', 'department-limit-save', 'department-limit-delete', 'debt-added', 'debt-changed', 'input-deleted','pipeline-refresh'])
+const WATCH = new Set(['actuals-accepted', 'actuals-undone', 'close-month', 'proposal-promoted', 'headcount-promote', 'cash-constraints', 'constraint-check', 'plaid-cash-refreshed', 'department-limit-save', 'department-limit-delete', 'debt-added', 'debt-changed', 'input-deleted','pipeline-refresh'])
 export const needsConstraintCheck = (c: Context) => c.activity.some(e => WATCH.has(e.action))
 export const CONSTRAINTS = { 'cash-floor': 'Cash floor', runway: 'Runway minimum' } as const
 const KINDS = ['revenue', 'position', 'expense', 'schedule', 'debt'] as const

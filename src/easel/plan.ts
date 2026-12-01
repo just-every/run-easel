@@ -67,7 +67,7 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
   const start = headcountStartPeriod(s, target, plannedStartDate)
   const id = uid()
   put(s, 'headcount-proposal', id, { scenario: target.id, forecastRevision: target.revision, department, dimensions, role, count, plannedStartDate, start, currency: model(s, target.id).workspace.currency, createdBy: x.actor.email, createdAt: c.now, revision: 1, status: 'submitted' })
-  c.activity.push({ action: op, record: id, scenario: target.id, after: 1 })
+  c.activity.push({ action: op, record: id, scenario: target.id, detail: { requestRevision: 1 } })
   return { id, revision: 1, status: 'submitted' }
  }
  if (op === 'headcount-cost' || op === 'headcount-promote') {
@@ -87,7 +87,7 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
    const line = headcountSalaryLine(s, b.line)
    const cost = validateInput(s, 'position', { line: line.id, department: p.department, dimensions: p.dimensions, title: p.role, start: p.start, plannedStartDate: p.plannedStartDate, annualSalary: b.annualSalary }, target.id)
    put(s, 'headcount-proposal', p.id, { ...p, cost, status: 'costed', revision: reviewed + 1, costedBy: x.actor.email, costedAt: c.now })
-   c.activity.push({ action: op, record: p.id, scenario: target.id, before: reviewed, after: reviewed + 1 })
+   c.activity.push({ action: op, record: p.id, scenario: target.id, detail: { previousRequestRevision: reviewed, requestRevision: reviewed + 1 } })
    return { id: p.id, revision: reviewed + 1, status: 'costed' }
   }
   requireThat(p.status === 'costed' && p.cost, 'Cost this headcount request before promoting it', 409)
