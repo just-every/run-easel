@@ -128,7 +128,7 @@ export function Plan({ state, refresh }: Shared) {
 
   {view && <DimensionPlan state={state} view={view} refresh={refresh} />}
 
-  {view && <PlanningGrid key={`grid-${sc.id}:${sc.revision}`} state={state} view={view} newDimensions={newDimensions} refresh={refresh} />}
+  {view && <PlanningGrid key={`grid-${sc.id}:${sc.revision}`} state={state} view={view} refresh={refresh} />}
 
   {view && <HistoryInputs state={state} view={view} save={save} refresh={refresh} />}
 

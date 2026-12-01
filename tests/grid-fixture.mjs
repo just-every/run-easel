@@ -7,16 +7,16 @@ export async function emptyGridFixture(command, get) {
  const scenario = (await get('state')).scenarios.find(s => s.kind === 'budget').id
  const months = Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}`)
  const line = await command('line', { name: 'Campaigns', type: 'operating-expense' })
- await command('member', { email: 'sales@dev.localhost', name: 'Sam Sales', role: 'contributor', departments: [department.id] })
- await command('request-submissions', { scenario, departments: [department.id, other.id] })
- return { scenario, department, other, months, line }
-}
-
-export async function gridFixture(command, kit, base) {
- const { scenario, department, months, line: campaignLine } = base
  const dimension = await command('dimension', { name: 'Region' })
  const root = await command('dimension-member', { dimension: dimension.id, name: 'Domestic' })
  const region = await command('dimension-member', { dimension: dimension.id, name: 'East', parent: root.id })
+ await command('member', { email: 'sales@dev.localhost', name: 'Sam Sales', role: 'contributor', departments: [department.id] })
+ await command('request-submissions', { scenario, departments: [department.id, other.id] })
+ return { scenario, department, other, months, line, dimension, region }
+}
+
+export async function gridFixture(command, kit, base) {
+ const { scenario, department, months, line: campaignLine, dimension, region } = base
  const rows = []
  for (const [i, name] of ['Software subscriptions', 'Travel and events', 'Campaigns'].entries()) {
   const line = name === campaignLine.name ? campaignLine : await command('line', { name, type: 'operating-expense' })
@@ -27,5 +27,5 @@ export async function gridFixture(command, kit, base) {
  await command('revenue', { scenario, name: 'Ramped sales', kind: 'volume', department: department.id, line: driver.id, start: months[0], startVolume: '12', rate: '125', growthPercent: '2' })
  await command('department-map', { source: 'Sales', department: department.id })
  await acceptHistory(kit, historyFile('prior-year-spend.csv', rows.flatMap((_, r) => months.map((m, i) => `2024${m.slice(4)}-15,${500 + r},Sales,${i + 1},Prior spend`))))
- return { ...base, dimension, region, rows: rows.sort((a, b) => a.name.localeCompare(b.name)), driver }
+ return { ...base, rows: rows.sort((a, b) => a.name.localeCompare(b.name)), driver }
 }

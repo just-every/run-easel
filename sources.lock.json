@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "75435e8031eec1d54f3eb7704421053dcc643f736f692269158d0a72e2c61975",
+      "sha256": "48966a4f695dfd2f1ca333bbb11bdd05d93a255f7a2690c982106934a6755efe",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "f135a9612517151ce6330c26f71a905331dc6a72e28ee51146c50bf33cbf0e96",
+      "sha256": "e1f2de6ef33faae0cef2ebb138eaa4d9c2d7907183d8b98990bf1d672b1e8ac4",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5278db6efd7bf2e4a9b6cdd05b56e2a1248d3e4020a15da23a6e9d0fce624677",
+      "sha256": "4e197d556792b397ce995d8fbb3875885f0d07b8282fa799a4e28faaadf4252f",
       "executable": false
     },
     "DEMO.md": {
@@ -2559,7 +2559,7 @@
       "executable": false
     },
     "src/easel/grid.ts": {
-      "sha256": "d9417bebe1e83263c81dd8eab49ca8dc4f1048585ffb48ce8d8ee244aead7548",
+      "sha256": "bf74ecf82d20cbdf2e14be767603eaba34976f600e278813ba82cca63de1fafa",
       "executable": false
     },
     "src/easel/group-projections.ts": {
@@ -5999,7 +5999,7 @@
       "executable": false
     },
     "src/ui/plan.tsx": {
-      "sha256": "feb4fe25c5bf6b7002ca83b62c77093983087316c33211ce6d77daf0040e5e85",
+      "sha256": "51be932bf430892ddbba8f7fb9b23155b624e727a1a5ba2d94ceaeca9a497eb5",
       "executable": false
     },
     "src/ui/planning-grid.css": {
@@ -6007,7 +6007,7 @@
       "executable": false
     },
     "src/ui/planning-grid.tsx": {
-      "sha256": "242ced94131a9d05a9a7bea17dbdb759765b1ddcfb5a2ef44cfde61296a012c5",
+      "sha256": "39dc312e95829dda1363f551ffa300ff6e99a9a0867dcd85ce734c68c19535a8",
       "executable": false
     },
     "src/ui/position-payroll-fields.tsx": {
@@ -6599,15 +6599,15 @@
       "executable": false
     },
     "tests/grid-browser.mjs": {
-      "sha256": "04ff4fa73baf776fb2b2a615c03b28a4274935979aef9025f9bb2000610386ab",
+      "sha256": "673ea0bcb269df7dfbcc696c158f80c624d5a134ed762bbd900290885df944f7",
       "executable": false
     },
     "tests/grid-fixture.mjs": {
-      "sha256": "d730c85a4103d255a045c75be90f52347e6452fb71be5a04a97ae3c43dd61ec7",
+      "sha256": "19dfb857b3dbd51fe51fdf5bcab610cc3b39230f655ff5ea0101b14ba61732af",
       "executable": false
     },
     "tests/grid.test.mjs": {
-      "sha256": "984a74bb5734877aeb32d23b1b922d560c36541e62b9f38d927a886def60e85d",
+      "sha256": "d462223a0ae7b60215c5e0d95fd106f9769968f1159a12be361c7ed48fed988d",
       "executable": false
     },
     "tests/groups-browser.mjs": {

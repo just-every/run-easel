@@ -1,5 +1,5 @@
 import { entityDimensions } from './entity-scope'
-import { requireDimensionAccess, validateDimensions } from './dimensions'
+import { dimensionAccess, requireDimensionAccess, validateDimensions } from './dimensions'
 import { requireMember, requirePayDetail } from './access'
 import { workingCalculation } from './calculation'
 import type { Context } from './context'
@@ -88,8 +88,10 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
      const month = addMonths(cell.month, -12)
      requireThat(!history.blockedMonths.includes(month) && !history.missingMonths.includes(month), `Prior-year actuals unavailable for ${address(cell)}`, 409)
      const source = history.cells.find(p => p.line === rows[i].line && p.department === rows[i].department && p.month === month)
-     requireThat(source, `Missing prior-year actual cell for ${address(cell)}`, 409)
-     return source.amount
+     const visible = (source?.dimensionSources ?? (source ? [source] : []))
+      .filter(part => dimensionAccess(c.s, c.x, part.dimensions, rows[i].department))
+     requireThat(visible.length, `Missing prior-year actual cell for ${address(cell)}`, 409)
+     return visible.reduce((sum, part) => sum + part.amount, 0)
     })
     values = gridAmounts(b, supplied.map((cell: Data, i: number) => rows[i].values[cell.month] ?? 0), prior)
    }
@@ -112,7 +114,12 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
   }
  }
  const fingerprint = await digest({ scenario: sc.id, revision: sc.revision, newRow: draft, changes, refused })
- if (op === 'grid-preview') return { revision: sc.revision, changes, refused, fingerprint }
+ if (op === 'grid-preview') {
+  const newRow = draft && !refused.length
+   ? { name: draft.name, line: draft.line, department: draft.department, dimensions: draft.dimensions }
+   : undefined
+  return { revision: sc.revision, changes, refused, fingerprint, newRow }
+ }
  requireThat(!refused.length, refused.map(r => `${r.address}: ${r.error}`).join('; '), 400)
  requireThat(b.fingerprint === fingerprint, 'Preview these exact changes before applying them', 409)
  const before = [...new Map(rows.filter(row => row !== draft).map(row => [row.id, row])).values()]

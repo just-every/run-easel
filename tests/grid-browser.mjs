@@ -54,11 +54,13 @@ try {
  const rowName = 'Campaign budget'
  const addRow = async () => {
   await grid().getByText('Add budget row', { exact: true }).click()
-  await grid().getByLabel('Budget row name', { exact: true }).fill(rowName)
-  await grid().getByLabel('Budget row line', { exact: true }).selectOption(empty.line.id)
-  const department = grid().getByLabel('Budget row department', { exact: true })
+  const form = grid().locator('details').filter({ has: page.getByText('Add budget row', { exact: true }) })
+  await form.getByLabel('Budget row name', { exact: true }).fill(rowName)
+  await form.getByLabel('Budget row line', { exact: true }).selectOption(empty.line.id)
+  const department = form.getByLabel('Budget row department', { exact: true })
   assert.deepEqual(await department.locator('option').evaluateAll(options => options.map(option => option.value)), ['', empty.department.id])
-  await grid().getByRole('button', { name: 'Add draft row', exact: true }).click()
+  await form.getByLabel('Dimension: Region', { exact: true }).selectOption(empty.region.id)
+  await form.getByRole('button', { name: 'Add draft row', exact: true }).click()
  }
  const firstAmount = () => grid().getByLabel(`${rowName} Jan 2025 grid amount`, { exact: true })
  const amounts = empty.months.map((_, i) => String((i + 1) * 100))
@@ -67,7 +69,8 @@ try {
   await pasteInto(firstAmount(), amounts.join('\t'))
   const r = await response; assert.equal(r.status(), 200, await r.text())
   const result = await r.json(); assert.deepEqual(result.refused, []); assert.equal(result.changes.length, 12)
-  await grid().getByRole('heading', { name: 'Review grid changes', exact: true }).waitFor()
+  const preview = grid().locator('.planning-grid-review')
+  await preview.getByText(`New row ${rowName} · ${empty.line.name} · ${empty.department.name} · Region: East`, { exact: true }).waitFor()
   return { ...r.request().postDataJSON(), fingerprint: result.fingerprint }
  }
  const apply = () => grid().getByRole('button', { name: 'Apply grid changes', exact: true }).click()
@@ -85,6 +88,7 @@ try {
   assert.equal(after.inputs.schedule.length, 1)
   assert.equal(after.scenario.revision, before.scenario.revision + 1)
   assert.equal(row.name, rowName); assert.equal(row.department, empty.department.id); assert.equal(row.line, empty.line.id)
+  assert.deepEqual(row.dimensions, { [empty.dimension.id]: empty.region.id })
   const expected = amounts.map(amount => Number(amount) * 100)
   assert.deepEqual(row.values, Object.fromEntries(empty.months.map((month, i) => [month, expected[i]])))
   const cells = after.calculation.cells.filter(cell => cell.line === empty.line.id && cell.department === empty.department.id)
@@ -92,6 +96,7 @@ try {
   assert.equal(cells.reduce((total, cell) => total + cell.amount, 0), 780000)
   await openGrid(width)
   assert.equal(await firstAmount().inputValue(), '100.00')
+  await page.getByRole('table', { name: 'Schedules', exact: true }).getByRole('row').filter({ hasText: rowName }).getByText('$7,800.00', { exact: true }).waitFor()
   await undo(page, grid())
   const undone = await call(path)
   assert.deepEqual(undone.inputs.schedule, [])
