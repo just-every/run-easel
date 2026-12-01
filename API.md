@@ -667,6 +667,8 @@ Use the existing actuals journal routes to resume or undo an import. Corrected s
 
 Finance can manage the schedule and review corrections in Settings → Connections. Refreshes retain accepted actuals and the last good observation on source failure. Closed-month differences require a matching approved review before a separate reviewed import. Published packs and kept forecasts remain captured.
 
+When a closed period includes accepted Pantry rows, a native company-wide finance session with Connections authority receives `pantryFreshness` on `GET /api/easel/variance/:month` and a Pantry freshness sheet in the variance workbook. It reports `stale`, `lastRefresh`, reconciled `coverage` (`from` and `to`) and a source `message` when available. A successful refresh must cover the full accounting period for its Pantry data to count as current in Review.
+
 
 ### Reviewed Pantry weekly cash preview
 
