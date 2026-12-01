@@ -51,6 +51,7 @@
         "node tests/weekly-cash-browser.mjs --existing-build",
         "node tests/hris-browser.mjs --existing-build",
         "node tests/excel-browser.mjs",
+        "node tests/google-sheets-addon-browser.mjs",
         "node tests/spend-browser.mjs",
         "node tests/gauge-schedule-browser.mjs",
         "node tests/bi-feeds-browser.mjs --existing-build",
@@ -60,11 +61,13 @@
     {
       "name": "agent-door",
       "browser": true,
+      "focusedCommands": [
+        "node --test --test-concurrency=1 tests/mcp.test.mjs tests/audit.test.mjs tests/mcp-client.test.mjs tests/agent-policy.test.mjs tests/agent-audit.test.mjs tests/agent-authority.test.mjs"
+      ],
       "commands": [
         "node scripts/agent-docs.mjs check",
         "pnpm exec rer build",
         "pnpm typecheck",
-        "node --test --test-concurrency=1 tests/mcp.test.mjs tests/audit.test.mjs tests/mcp-client.test.mjs tests/agent-policy.test.mjs tests/agent-audit.test.mjs tests/agent-authority.test.mjs",
         "node tests/agent-attribution-browser.mjs",
         "node tests/agent-docs-browser.mjs",
         "perl -e 'alarm 1200; exec @ARGV' -- node tests/mcp-client-browser.mjs",
@@ -100,10 +103,8 @@
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/translation\" node tests/translation-browser.mjs",
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/cash-alerts\" node tests/cash-alerts-browser.mjs",
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/variance-commentary\" node tests/variance-commentary-browser.mjs",
-        "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/weekly-cash\" node tests/weekly-cash-browser.mjs",
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/forecast-learning\" node tests/forecast-learning-browser.mjs",
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/board-pack\" node tests/board-pack-browser.mjs",
-        "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/bi-feeds\" node tests/bi-feeds-browser.mjs",
         "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-proof/constraints\" node tests/constraint-responses-browser.mjs"
       ]
     },

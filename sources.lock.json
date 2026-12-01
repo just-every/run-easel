@@ -91,7 +91,7 @@
   ],
   "files": {
     ".github/workflows/journeys.yml": {
-      "sha256": "70c99b31d9412c5ba6217a90df064077c2e2fef743f3d5d18aa062cdb57d13eb",
+      "sha256": "ded05388333832842074cd35e5e23e6f355ac34ea394f315cb790a34e4d3605f",
       "executable": false
     },
     ".github/workflows/model-recalculation.yml": {
@@ -111,7 +111,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "03e7f06a11cc5e64337a8f9a4d2b68dde8057a17baf1b033e8f497248f3d0306",
+      "sha256": "60438c6c9453a15b22a1799da31f4caa4353f2e6fab386925b394118eac2e1b5",
       "executable": false
     },
     ".gitignore": {
@@ -987,7 +987,7 @@
       "executable": false
     },
     "scripts/ci/test-shard.mjs": {
-      "sha256": "f1d3e9f4fa0a1da7141642e336a25c8449cec889ce5a028f491d2e4db2cdd2b1",
+      "sha256": "3c2d01230793132bc19730c3ee27d200057a0f75ad0fb9862f17096dc544ef17",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -1723,11 +1723,11 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "54c2c9fa2285fcfaa21c0fd55fc1e1b235195f29dab461613a8939e143cb6cb7",
+      "sha256": "31fe022724286262e54d31d72be85bf966e5e5c4f139bc08be6664e245ced11c",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
-      "sha256": "de93a0354acddf561c4f17fa5cbb8bc7c2557ad763d3f696d2aee8533cbb3da0",
+      "sha256": "b701183e2f67f38b847f581c5b1b0d25f16c9408f5b2f87f8765a11115303b72",
       "executable": false
     },
     "scripts/verify-evidence.mjs": {
@@ -6174,6 +6174,10 @@
       "sha256": "2c2e15a7de42332cedef9bc39c476e2d30185450c5c830e0181081f024f688a7",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "cad2cb383c32cf5f731ce09a8de6b6093ff6021a044f34e51db1a954fe07eb25",
+      "executable": false
+    },
     "tests/agent-attribution-browser.mjs": {
       "sha256": "20b54c93c05f530e1229ee4dead4bc2a570ff915f6073f24419ac6342adc28ca",
       "executable": false
@@ -6396,10 +6400,6 @@
     },
     "tests/constraint-responses.test.mjs": {
       "sha256": "968f2ec6ad4f616081ac2891c99247281750982d8cc10aacdb0ebd2701278d08",
-      "executable": false
-    },
-    "tests/contract-docs.test.mjs": {
-      "sha256": "a445db12e890108d5fdcfdfdd9c89292186b62f948c40eb9b67a7915d010685b",
       "executable": false
     },
     "tests/contracts-browser.mjs": {
@@ -6739,7 +6739,7 @@
       "executable": false
     },
     "tests/mcp-client-browser.mjs": {
-      "sha256": "080ba79d2cc8d6f8daa8ec2f0a32778202940a591389e9fd59c745f645f709c7",
+      "sha256": "4fb8471fd587399d9d506793d95ec8fe4ba5b63bc30c04df554dbff92c8e699c",
       "executable": false
     },
     "tests/mcp-client-journey.mjs": {
@@ -7131,7 +7131,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "9ce0a2df15030412ffd520e40a36a36c5ba4e7efb89831abb6959d2133ede6d6",
       "executable": false
     },
     "vite.config.ts": {

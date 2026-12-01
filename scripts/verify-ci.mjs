@@ -110,7 +110,7 @@ if (invokedDirectly()) {
   if (errors.length) process.exit(1);
   console.log('Every local reusable workflow call grants what its jobs request.');
  } else {
-  const { verificationPlan, run } = await import('./verify-app.mjs');
+  const { verificationPlan, runShard } = await import('./verify-app.mjs');
   const plan = await verificationPlan();
   if (mode === '--matrix') {
    if (!['push', 'nightly', 'all'].includes(tier)) throw Error('Usage: verify-ci.mjs --matrix push|nightly|all');
@@ -119,7 +119,7 @@ if (invokedDirectly()) {
   } else {
    const shard = [...plan.push, ...plan.nightly].find(shard => shard.name === mode);
    if (!shard || tier) throw Error('Usage: verify-ci.mjs SHARD');
-   for (const command of shard.commands) run(command);
+   runShard(shard, true);
   }
  }
 }

@@ -1,8 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
-// Runs one part of `node --test --test-shard=I/N tests/*.test.mjs`, so a shard that holds several slow
-// suites can run as parallel jobs: node scripts/ci/test-shard.mjs 3/4 2/3
+// Runs one part of `node --test --test-shard=I/N tests/*.test.mjs`. Verify balances the whole
+// suite across six jobs: node scripts/ci/test-shard.mjs 1/1 2/6
 // The shard keeps node's own selection (sorted paths, every Nth from the Ith), so the parts together run
 // exactly its files. Files are dealt longest first to the part with the least time so far.
 
@@ -35,6 +35,6 @@ for (const file of [...files].sort((a, b) => time(b) - time(a) || (a < b ? -1 : 
 const selected = parts[part.index - 1].sort();
 if (!selected.length) throw Error(`Part ${part.index}/${part.total} of shard ${shard.index}/${shard.total} has no test files`);
 console.log(`# part ${part.index}/${part.total} of shard ${shard.index}/${shard.total}: ${selected.join(' ')}`);
-const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...selected], { stdio: 'inherit' });
+const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', ...selected], { stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

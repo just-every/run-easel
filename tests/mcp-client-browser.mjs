@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { builtBrowserRuntime } from './built-browser-runtime.mjs'
 import { droppedResponseProxy, standaloneClientJourney } from './mcp-client-journey.mjs'
-const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
+const { chromium, expect } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const evidence = resolve(process.env.EASEL_EVIDENCE ?? '.cache/easel-mcp-client')
 await mkdir(evidence, { recursive: true })
 const runtime = await builtBrowserRuntime()
@@ -49,11 +49,10 @@ try {
    await page.getByLabel('Record', { exact: true }).selectOption(proposal.id)
    const filtered = page.waitForResponse(response => new URL(response.url()).pathname === '/api/easel/activity' && new URL(response.url()).searchParams.get('record') === proposal.id)
    await page.getByRole('button', { name: 'Filter activity', exact: true }).click()
-   await filtered
+   assert.equal((await filtered).status(), 200)
    const creation = page.locator('.activity-log tbody tr').filter({ has: page.getByText('Created a proposal', { exact: true }) })
-   await creation.waitFor()
-   assert.equal(await creation.count(), 1, 'Native Activity shows one creation after recovery')
-   assert.ok((await creation.textContent()).includes(proposal.name))
+   await expect.poll(() => creation.allTextContents(), { message: 'Native Activity shows one creation after recovery' })
+    .toEqual([expect.stringContaining(proposal.name)])
    assert.ok((await creation.locator('[data-label="Who"]').textContent()).includes(activity.detail.authority.label))
    if (policy === 'held') assert.ok((await creation.textContent()).includes('Approved by Synthetic Owner'))
    if (path === '/mcp') for (const width of [1440, 390]) {
