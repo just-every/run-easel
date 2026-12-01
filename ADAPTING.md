@@ -25,7 +25,9 @@ times.
   `PRIMARY_COLOR` in a private `rer setup --answers` file. Setup writes those two
   values back to `src/branding.json` and preserves the welcome text. Review that
   file after setup if you passed different answers. Restart dev after changing
-  the brand and check `/signin`, `/setup` on a fresh installation, and `/app`.
+  the brand. Open the private owner link in a fresh browser to check `/setup`
+  and `/app`, then visit `/signin` in the same browser. The owner link admits
+  that browser to local sign-in.
 
 ## Classify and export plan inputs
 
@@ -55,8 +57,9 @@ Agents working through the authenticated HTTP API can use the
 1. Set up crew leads as department contributors in **Settings → People**.
    The reviewer needs live read access to the department and any dimension
    and pay detail in its submitted inputs. **Settings → Groups** can grant
-   department read access to an active planning member. An approval chain
-   grants review authority for its named step.
+   department read access to an active planning member. Have the reviewer
+   sign in once before adding them to a group. An approval chain grants
+   review authority for its named step.
 2. In **Budget cycle → Department approval chains**, open **Configure
    [department] approval chain**. Name the step, select a person or group, and
    save. Repeat for each department that needs the workflow.

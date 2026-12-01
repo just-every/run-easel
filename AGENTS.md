@@ -43,6 +43,8 @@ Agents act as a signed-in person through `API.md`, with that person's authority.
 
 `pnpm test:easel` runs one flow test per `CONTRACT.md` clause through the HTTP API on real workerd and D1. `node tests/browser.mjs` is the full proof from a fresh clone: journeys at 1440 and 390, setup rerun, build, preview, deploy dry run, export and restore. Run the tests of what you touch plus `pnpm typecheck`; CI runs the full wall. Keep tests to flows a person would notice breaking.
 
+For an adaptation, run the example's browser proof and the relevant domain tests. For a shorter seed check, run `pnpm exec rer build` then `SEED_VERIFY_SHARD=types-site pnpm exec rer verify`; the latter checks types, source integrity, the run site and hosted conformance against the built Worker.
+
 ## Contract projections and source integrity
 
 If you edit `rer-setup.json`, update `setup.sha256` in `rer-project.json` with the output of `sha256sum rer-setup.json` before regenerating the source lock.
