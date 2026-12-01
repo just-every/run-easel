@@ -67,7 +67,7 @@ export function PantryConnection({currency}:{currency:string}) {
       {r.keptForecasts.length ? <ul>{r.keptForecasts.map((f:D)=><li key={f.id}><a href={`/api/easel/snapshot/${f.id}`}>{f.name} · {f.month}</a></li>)}</ul> : <p>None</p>}
       {r.decidedAt && <p>Reviewed by {r.decidedBy} at {r.decidedAt}.</p>}
       {r.correctingFile && <p>A change to an accepted date, account or dimension requires a correcting file in Actuals.</p>}
-      {r.status==='approved' && !r.correctingFile && <p><a href="/app?tab=actuals">Review and accept the approved change in Actuals</a></p>}
+      {connection.connected && r.status==='approved' && !r.correctingFile && <p><a href={`/app?tab=actuals&record=${encodeURIComponent(r.id)}#pantry-import`}>Review and accept the approved change in Actuals</a></p>}
       {connection.connected && r.status==='open' && <div className="actions">
        <Action label="Approve Pantry correction" run={()=>update('restatement',{id:r.id,fingerprint:r.fingerprint,decision:'approved'})} />
        <Action label="Reject Pantry correction" kind="quiet" run={()=>update('restatement',{id:r.id,fingerprint:r.fingerprint,decision:'rejected'})} />
@@ -82,14 +82,17 @@ export function PantryConnection({currency}:{currency:string}) {
 export function PantryImport({state,refresh}:{state:D;refresh:()=>Promise<void>}) {
  const [connection,setConnection]=useState<D|null>(null),[preview,setPreview]=useState<D|null>(null),[range,setRange]=useState<D|null>(null)
  useEffect(()=>{api(connectionPath).then(setConnection,()=>setConnection(null))},[state])
+ const correction = connection?.restatements.find((r:D)=>r.status==='approved' && !r.correctingFile &&
+  r.id===new URL(window.location.href).searchParams.get('record'))
+ useEffect(()=>{if(correction) document.getElementById('pantry-import')?.scrollIntoView({block:'start'})},[correction?.id])
  if(!connection?.connected)return null
- return <section className="card">
+ return <section className="card" id="pantry-import">
   <h2>Pull Pantry actuals</h2>
   <p>Pantry ledger refresh is {connection.stale?'stale':'current'}. Last successful refresh {connection.lastRefresh??'unavailable'}. <a href="/app?tab=settings&amp;record=pantry">Pantry connection</a></p>
   <p className="muted">Choose a posted-date range to backfill or refresh. Preview reconciles the ledger with both boundary trial balances. Unchanged amounts are never imported twice. Map new accounts in Settings, then preview again.</p>
-  <Form submit="Preview Pantry actuals" onSubmit={async v=>{setPreview(null);setRange(v);setPreview(await api(`${importPath}/preview`,v))}}>
-   <Field label="Pantry from date" name="from" type="date" defaultValue={`${state.workspace.planStart}-01`} />
-   <Field label="Pantry through date" name="to" type="date" defaultValue={new Date().toISOString().slice(0,10)} />
+  <Form key={correction?.id} submit="Preview Pantry actuals" onSubmit={async v=>{setPreview(null);setRange(v);setPreview(await api(`${importPath}/preview`,v))}}>
+   <Field label="Pantry from date" name="from" type="date" defaultValue={correction?.reviewRange?.from??correction?.affectedFrom??`${state.workspace.planStart}-01`} />
+   <Field label="Pantry through date" name="to" type="date" defaultValue={correction?.reviewRange?.to??correction?.affectedTo??new Date().toISOString().slice(0,10)} />
   </Form>
   {preview && <>
    <p role="status">{preview.unchanged?'Pantry is unchanged; no rows to accept.':`${preview.changedRows} changed rows. Boundary trial balances agree.`}</p>

@@ -1,7 +1,7 @@
 import { requirePayDetail } from './access'
 import { resolveAccount } from './account-rules'
 import type { Context } from './context'
-import { datePeriod } from './fiscal-calendar'
+import { datePeriod, periodForKey } from './fiscal-calendar'
 import { ledgerEntity } from './ledger-scope'
 import { workspace } from './model'
 import { financeRecipients, notify } from './notify'
@@ -37,7 +37,8 @@ export async function recordPantryRestatements(c: Context, origin: string, from:
  const changed = closedPantryChanges(c, deltas)
  const changedMonths = new Set(changed.map(r => r.month))
  for (const prior of all(c.s, 'pantry-restatement')) {
-  if (prior.origin !== origin || prior.affectedFrom < from || prior.affectedTo > to ||
+  if (prior.origin !== origin || (prior.reviewRange?.from ?? prior.affectedFrom) < from ||
+   (prior.reviewRange?.to ?? prior.affectedTo) > to ||
    changedMonths.has(prior.month) || prior.status === 'resolved') continue
   put(c.s, 'pantry-restatement', prior.id, { ...prior, status: 'resolved', resolvedAt: c.now })
   c.activity.push({ action: 'pantry-restatement-resolved', record: prior.id, detail: { month: prior.month } })
@@ -47,7 +48,12 @@ export async function recordPantryRestatements(c: Context, origin: string, from:
  const packs = all(c.s, 'pack').filter(p => p.status === 'published')
  for (const { month, rows, fingerprint, affected } of changed) {
   const id = pantryReviewId(origin, month), prior = find(c.s, 'pantry-restatement', id)
-  if (prior?.fingerprint === fingerprint && prior.status !== 'resolved') continue
+  const period = periodForKey(workspace(c.s), month)
+  const reviewRange = { from: from > period.startDate ? from : period.startDate, to: to < period.endDate ? to : period.endDate }
+  if (prior?.fingerprint === fingerprint && prior.status !== 'resolved') {
+   if (!prior.reviewRange) put(c.s, 'pantry-restatement', id, { ...prior, reviewRange })
+   continue
+  }
   const accounts = new Map<string, Data>()
   for (const row of rows) {
    const department = row.class_name.trim() || '(blank)'
@@ -61,7 +67,8 @@ export async function recordPantryRestatements(c: Context, origin: string, from:
   const keptForecasts = affected.flatMap(f => (f.priorForecasts ?? []).filter((p: Data) => p.month >= month)
    .map((p: Data) => ({ id: p.snapshot, name: f.name, month: p.month })))
   put(c.s, 'pantry-restatement', id, { origin, month, fingerprint, status: 'open', observedAt: c.now,
-   accounts: [...accounts.values()], publishedPacks, keptForecasts, affectedFrom: rows[0].date, affectedTo: rows.at(-1)!.date, changedRows: rows.length, correctingFile: rows.some(r => r.correctingFile) })
+   accounts: [...accounts.values()], publishedPacks, keptForecasts, reviewRange,
+   affectedFrom: rows[0].date, affectedTo: rows.at(-1)!.date, changedRows: rows.length, correctingFile: rows.some(r => r.correctingFile) })
   c.activity.push({ action: 'pantry-restatement-opened', record: id, detail: { month, fingerprint, changedRows: rows.length } })
   notify(c, 'pantry-restatement', recipients, { title: `Pantry correction for ${month}`, tab: 'settings', record: id, department: '' }, { includeActor: true })
  }

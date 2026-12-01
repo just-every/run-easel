@@ -5,6 +5,11 @@ import { Fault, requireThat, type Data } from './types'
 export const PANTRY_PURPOSE = 'easel:pantry:read:v1'
 export const PANTRY_SCOPES = ['business:read', 'accounts:read', 'periods:read', 'journals:read', 'reports:read']
 export type PantryKey = { origin: string; token: string }
+export type PantryLedgerRow = {
+ id: string; entryId: string; revision: string; date: string
+ accountId: string; account: string; accountName: string; accountType: string
+ class_name: string; location_name: string; project_name: string; amount: number
+}
 export function pantryOrigin(env: Bindings) {
  let url: URL
  try { url = new URL(env.PANTRY_ORIGIN ?? '') } catch { throw new Fault(503, 'Configure PANTRY_ORIGIN before connecting Pantry') }
@@ -83,7 +88,7 @@ export async function readPantryLedger(key: PantryKey, from: string, to: string)
  const chart=new Map(accounts.map(a=>[pantryId(a.id),a]))
  const chartDigest=pantryDigest(accounts.map(a=>({id:a.id,code:a.code,name:a.name,type:a.type})))
  requireThat(new Set(accounts.map(a=>a.code)).size===accounts.length,'Pantry returned duplicate account codes',502)
- const rows: Data[]=[],ids=new Set<string>(),movement=new Map<string,number>()
+ const rows: PantryLedgerRow[]=[],ids=new Set<string>(),movement=new Map<string,number>()
  for(const entry of entries) {
   requireThat(entry.status==='posted' && typeof entry.revision==='string' && /^[A-Za-z0-9_-]{1,120}$/.test(entry.revision) && Array.isArray(entry.lines),'Pantry returned an incomplete posted entry',502)
   const date=pantryDate(entry.entry_date);if(date<from||date>to)continue
@@ -95,8 +100,10 @@ export async function readPantryLedger(key: PantryKey, from: string, to: string)
    requireThat(debit>=0&&credit>=0&&!(debit&&credit),'Pantry returned an invalid journal amount',502)
    const amount=pantryCents(debit-credit);net=pantryCents(net+amount)
    movement.set(account.id,pantryCents((movement.get(account.id)??0)+amount))
-   const dimensions:Record<string,string>={};for(const name of ['class_name','location_name','project_name']) {requireThat(line[name]===undefined||line[name]===null||typeof line[name]==='string','Pantry returned invalid source dimensions',502);dimensions[name]=line[name]??''}
-   rows.push({id,entryId:entry.id,revision:entry.revision,date,accountId:account.id,account:account.code,accountName:account.name,accountType:account.type,amount,...dimensions})
+   const { class_name = '', location_name = '', project_name = '' } = line
+   requireThat([class_name,location_name,project_name].every(v=>v===null||typeof v==='string'),'Pantry returned invalid source dimensions',502)
+   rows.push({id,entryId:entry.id,revision:entry.revision,date,accountId:account.id,account:account.code,accountName:account.name,accountType:account.type,amount,
+    class_name:class_name??'',location_name:location_name??'',project_name:project_name??''})
   }
   requireThat(net===0,'Pantry posted entry does not balance',502)
  }

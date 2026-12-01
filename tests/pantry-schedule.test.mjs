@@ -7,6 +7,7 @@ import { readWorkbook } from './spreadsheet-proof.mjs'
 test('CONNECT-005 Pantry schedule retains the last good ledger and opens one review for a closed-month correction', async t => {
  let now = '2026-03-07T10:00:00.000Z'
  const provider = pantryProvider()
+ provider.accounts[0].name = 'Cash, "main"\naccount'
  const h = await harness({ now: () => now, outbound: provider.outbound, bindings: { PANTRY_ORIGIN: 'https://pantry.example.test' } })
  t.after(() => h.close())
  const connection = '/api/easel/connections/pantry'
@@ -31,6 +32,14 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  const viewer = await h.person('pantry-review-viewer@example.test', 'viewer')
  await post('connect', pantryGrant)
  await h.kit('pantry', 'commit', await importInput())
+ const { results: accepted } = await h.db.prepare('SELECT value FROM e_actuals ORDER BY account').all()
+ assert.deepEqual(accepted.map(({ value }) => {
+  const row = JSON.parse(value)
+  return [row.pantryAccount, row.accountName, row.accountType, row.pantryEntry, row.pantryLine, row.pantryRevision, row.sourceDimensions]
+ }), provider.accounts.map((account, i) => [
+  account.id, account.name, account.type, 'synthetic-easel-4', `synthetic-easel-${i + 5}`, provider.revision,
+  { department: 'Operations', class: 'Operations', location: 'East', project: '' },
+ ]))
  const budget = (await h.get('/api/easel/state')).scenarios.find(s => s.kind === 'budget')
  const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: budget.revision })
  const closed = await h.command('close-month', { scenario: forecast.id, month: '2026-01' })
@@ -114,6 +123,7 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  const [item] = corrected.restatements
  assert.equal(item.status, 'open')
  assert.equal(item.month, '2026-01')
+ assert.deepEqual(item.reviewRange, range)
  assert.equal(item.accounts.find(a => a.code === '4000').line, revenue.name)
  assert.equal(item.accounts.find(a => a.code === '4000').cents, -5000)
  assert.deepEqual(item.publishedPacks.map(p => p.id), [pack.id])

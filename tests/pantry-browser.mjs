@@ -78,10 +78,15 @@ try {
   }
   await noOverflow(page,`Pantry connection ${width}`)
   await connection().screenshot({path:join(evidence,`pantry-connection-${width}.png`)})
-  if(width===390)await connection().getByRole('link',{name:'Review and accept the approved change in Actuals',exact:true}).click()
-  else await page.goto(origin+'/app?tab=actuals')
-  await importer().getByLabel('Pantry from date',{exact:true}).fill('2026-01-01')
-  await importer().getByLabel('Pantry through date',{exact:true}).fill('2026-01-31')
+  if(width===390){
+   await connection().getByRole('link',{name:'Review and accept the approved change in Actuals',exact:true}).click()
+   assert.equal(await importer().getByLabel('Pantry from date',{exact:true}).inputValue(),'2026-01-01')
+   assert.equal(await importer().getByLabel('Pantry through date',{exact:true}).inputValue(),'2026-01-31')
+  }else{
+   await page.goto(origin+'/app?tab=actuals')
+   await importer().getByLabel('Pantry from date',{exact:true}).fill('2026-01-01')
+   await importer().getByLabel('Pantry through date',{exact:true}).fill('2026-01-31')
+  }
   const preview=await action('/import/pantry/preview',()=>importer().getByRole('button',{name:'Preview Pantry actuals',exact:true}).click())
   assert.equal(preview.changedRows,2);assert.equal(preview.source.trialBalance.balanced,true)
   await importer().getByRole('table',{name:'Pantry account review',exact:true}).getByText('Automatic rule',{exact:true}).waitFor()

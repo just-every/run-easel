@@ -2903,15 +2903,15 @@
       "executable": false
     },
     "src/easel/pantry-import.ts": {
-      "sha256": "36b5a4efa9552842b77f67cdc3e109b9d51637b23dc1ce11d11dcfc6f00babaf",
+      "sha256": "b6e867ce8eb70bf01669c35bd1aa05f9d60fc2d079681b8929b8f67c93c7033a",
       "executable": false
     },
     "src/easel/pantry-provider.ts": {
-      "sha256": "9383b12f563eab495e8f8530914dc483285091951681dee2b5fbc955a34a983c",
+      "sha256": "efe09a0f106802a9064679c96173ce0feeb38d772e05c151015a7e31e550bec8",
       "executable": false
     },
     "src/easel/pantry-restatements.ts": {
-      "sha256": "d173b6323c64b0d913f92e6526a6bda70b588e0823e473e0dededa922fb4e66d",
+      "sha256": "3445ac9a192bb8aeace8dbed901e484b9f8d9cb13539b210ac99401dee459d98",
       "executable": false
     },
     "src/easel/pantry-schedule.ts": {
@@ -5995,7 +5995,7 @@
       "executable": false
     },
     "src/ui/pantry.tsx": {
-      "sha256": "779cabd9431d92f3faff76781a479c93f193b99e2daeb8a4442e086a2d089bed",
+      "sha256": "1c30e3eca82a555a88c801b9e19b8500d1adc29c6481564c9efa79768194dfaf",
       "executable": false
     },
     "src/ui/parallel-month.tsx": {
@@ -6871,7 +6871,7 @@
       "executable": false
     },
     "tests/pantry-browser.mjs": {
-      "sha256": "9bf15855821bac0bb06d6c6dc0c8d2d8a27efc166df07e1eb787ed7ea8bf924f",
+      "sha256": "f29ef768fa4928538dc104873d3ea7f9f33c3200421a03204af6c9c91bf00b4a",
       "executable": false
     },
     "tests/pantry-live.mjs": {
@@ -6879,11 +6879,11 @@
       "executable": false
     },
     "tests/pantry-provider.mjs": {
-      "sha256": "c0f959aabbd0ae41629570fed9463268b0826decd59090891979d2094ed015e9",
+      "sha256": "836d0b4d132cd0661dcf5fce5ec0d9f82d4cb025f8076abd959b759643c8a153",
       "executable": false
     },
     "tests/pantry-schedule.test.mjs": {
-      "sha256": "303c37bbc6a34a8511ff876dad8671dd09e2d3bc1899ec504edf08e2e7081fdb",
+      "sha256": "db5d885eae8bd2e5f739eff2e5b55341ed8892e9bb8dd276c2253baab61beff5",
       "executable": false
     },
     "tests/parallel-month-browser.mjs": {
