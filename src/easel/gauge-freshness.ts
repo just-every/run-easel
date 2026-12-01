@@ -1,6 +1,6 @@
 import { dimensionAllowed, visibleInput } from './access'
 import type { Context } from './context'
-import { gaugeStale } from './gauge-schedule'
+import { refreshStale } from './gauge-schedule'
 import { find, put, type Data } from './types'
 
 /** A successful observation belongs to its source period, never to another month. */
@@ -31,7 +31,7 @@ export async function gaugeFreshness(c: Context, revenue: Data[], filter: { depa
   const observed = health.observation
   return { source: 'Gauge', month: period, line: r.line, department: r.department, dimensions: r.dimensions ?? {},
    lastSuccess: health.lastRefresh ?? null, observedAt: health.observedAt ?? null, lastChecked: health.lastChecked ?? null,
-   cadence, stale: !connected || gaugeStale({ ...health, refreshSchedule: { cadence } }, c.now), error,
+   cadence, stale: !connected || refreshStale({ ...health, refreshSchedule: { cadence } }, c.now), error,
    acceptedAt: accepted.acceptedAt, acceptedObservedAt: accepted.source.asOf,
    observationStatus: !observed ? 'unavailable' : stable(observed) === stable(accepted.source) ? 'matches-accepted' : 'changed-since-acceptance',
    ...(visibleInput(c.x, 'revenue', r) ? { driver: r.id, name: r.name, acceptedDigest: accepted.digest } : {}) }
