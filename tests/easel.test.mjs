@@ -348,3 +348,20 @@ test('Easel planning flows through native sessions, HTTP and real D1', async t =
   assert.ok(JSON.stringify(undone.undo).includes('edited'))
  })
 })
+
+test('A sterling ledger keeps pence, grouping and refund signs through CSV preview', async t => {
+ const h = await harness()
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'UK ledger', currency: 'GBP', fiscalYearStart: 4, planStart: '2026-04' })
+ const source = {
+  filename: 'sterling.csv', columns: { date: 'Date', account: 'Account', amount: 'Amount' },
+  amountMode: 'credit-positive', dateFormat: 'DD/MM/YYYY',
+  csv: ['Date,Account,Amount', '30/11/2026,4000,"£1,234.56"', '29/11/2026,4000,(£34.56)',
+   '28/11/2026,4000,100.01', '27/11/2026,4000,"£12,34"', '26/11/2026,4000,$9.00',
+   '25/11/2026,4000,£1 2', '24/11/2026,4000,£'].join('\n'),
+ }
+ const preview = await h.kit('actuals', 'preview', source)
+ assert.equal(preview.accepted, 3)
+ assert.deepEqual(preview.rejected.map(r => r.line), [5, 6, 7, 8])
+ assert.deepEqual([preview.net, preview.periods[0].debit, preview.periods[0].credit], [-130001, 3456, 133457])
+})

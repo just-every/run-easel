@@ -65,6 +65,8 @@ mode, using `--foreground` so Tini stays with the server:
 ```sh
 tini -s -- rer dev --foreground
 # In Codex Cloud, use the supplied Tini binary named docker-init.
+# For a chosen owner, also wrap the explicit first setup:
+# docker-init -s -- rer setup --owner-email finance@example.com --non-interactive
 npm exec --yes --package=node@22.20.0 -- docker-init -s -- rer dev --foreground
 ```
 

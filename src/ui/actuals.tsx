@@ -115,6 +115,7 @@ function CsvImport({ state, refresh }: { state: D; refresh: () => Promise<void> 
     {preview.rejected.length > 0 && <label className="check"><input aria-label={`Leave the ${preview.rejected.length} rejected rows out`} type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} /> Leave the {preview.rejected.length} rejected rows out</label>}
     <Action label={`Accept ${preview.accepted} rows`} run={async () => {
      if (preview.unmappedAccounts.length || preview.unmappedDepartments.length) throw new Error('Map every account and department, then preview again')
+     if (preview.dimensionExceptions.length) throw new Error('Resolve the source dimension rules, then preview again')
      if (preview.rejected.length && !acknowledged) throw new Error('Confirm that the rejected rows stay out')
      await api('import/actuals/commit', { ...body(), fingerprint: preview.fingerprint, acknowledgeRejected: acknowledged ? preview.rejected.length : 0 })
      setPreview(null); setFile(null); await refresh()

@@ -13,7 +13,7 @@ times.
 - In [src/branding.json](src/branding.json), set `name` and `primaryColor`
   (a six-digit hex colour). Add the optional `planIntro` for a plain-text
   welcome on **Set up your plan**. The name appears on sign-in, owner setup, the installed lobby's
-  browser title and the app title and wordmark. The primary colour sets the
+  browser title and lobby wordmark, and the app title and wordmark. The primary colour sets the
   active app tab for a custom brand.
 - In [public/rer-theme.css](public/rer-theme.css), set `--rer-focus` and the
   `--rer-accent` / `--rer-accent-text` pair for the lobby, sign-in and owner setup.
@@ -54,6 +54,12 @@ list of members.
   has the rollups and the `Cells` sheet contains the source amounts in minor
   currency units.
 
+To keep an incumbent ledger category alongside new plan inputs, map the CSV
+source column under Actuals and its member values under Settings. The
+[CSV mapping guide](IMPORTING.md#actuals-general-ledger-detail-csv) explains
+the two selections. The [Brightpath runbook](examples/brightpath-physio/RUNBOOK.md)
+has a sample export with independent reconciliation and workbook totals.
+
 Agents working through the authenticated HTTP API can use the
 [dimensions commands and report endpoints](API.md#custom-dimensions-and-account-hierarchies).
 
@@ -63,7 +69,7 @@ Agents working through the authenticated HTTP API can use the
    The reviewer needs live read access to the department and any dimension
    and pay detail in its submitted inputs. **Settings → Groups** can grant
    department read access to an active planning member. Have the reviewer
-   sign in once before adding them to a group. An approval chain grants
+   sign in once before adding them to a group. The native sign-in activates their local operator. A group-managed reviewer can do this before they can open a department. An approval chain grants
    review authority for its named step.
 2. In **Budget cycle → Department approval chains**, open **Configure
    [department] approval chain**. Name the step, select a person or group, and

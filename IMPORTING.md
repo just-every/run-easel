@@ -35,6 +35,8 @@ planning and reports**, tick **Accepted actuals**, select the dimension, search
 for a member and download its filtered Excel report. Leave **Accepted actuals**
 clear to see tagged planning inputs.
 
+GBP files can include a leading pound sign and comma thousands groups (quote the field in CSV), a decimal point, and parentheses around a refund. Amounts are in the reporting currency.
+
 Limits: 2 MB and 5,000 rows per file (split larger exports by month). Rejected
 rows (malformed date or amount, no account, both debit and credit, an exact
 repeat of an earlier line unless you say identical rows are separate

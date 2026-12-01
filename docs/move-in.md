@@ -10,10 +10,15 @@ On the **Actuals** tab, under **Upload actuals (CSV)**, choose a general-ledger 
 | Account code | yes | Mapped to a planning line, the cash balance, or excluded |
 | Account name | no | Shown beside the code |
 | Department | no | Mapped to an Easel department or "No department" |
+| Class or tracking option | no | Choose the export heading under **Class column** or **Tracking option column**. Match the values to members with source dimension rules in Settings. |
 | Debit and Credit, or Amount | yes | Separate columns, or one column with debits or credits positive |
 | Description, Reference | no | Kept, and cited in variance explanations |
 
-Press **Preview**. Easel shows how many rows it read, how many can be accepted and which are rejected, with their line numbers and why: a malformed date or amount, no account, an exact repeat of an earlier line, or a row already accepted in another import. Map every account and department, preview again, confirm that the rejected rows stay out, and press **Accept 14 rows**, named for the rows that can be accepted.
+A GBP ledger can use `£1,234.56` or plain `1234.56`, with a decimal point.
+Quote values that contain commas in the CSV. Parentheses indicate a negative
+amount. The plan currency also applies to amounts without a symbol.
+
+Press **Preview**. Easel shows how many rows it read, how many can be accepted and which are rejected, with their line numbers and why: a malformed date or amount, no account, an exact repeat of an earlier line, or a row already accepted in another import. Select each account and department mapping. These choices save the mapping rules immediately. If the preview lists unresolved source dimensions, use the CSV line and source value to fix the corresponding rule under Settings. Reopen the file after changing tabs, preview again, review any exclusions and press **Accept** for the expected number of rows.
 
 **Reconciliation** then shows every month: imported net = mapped + excluded + cash + unmapped, and whether it balances. **Undo import** removes every row an import added, unless a closed month already uses it; then import a correcting file instead.
 

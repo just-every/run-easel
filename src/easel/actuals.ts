@@ -53,13 +53,20 @@ function parseDate(v: string, format: string): { date: string; period: string } 
  return { date: format === 'YYYY-MM' ? `${y}-${m}` : date, period: `${y}-${m}` }
 }
 
-const money = (v: string, label: string) => {
- const s = v.trim().replace(/^\((.*)\)$/, '-$1').replace(/[$\s]/g, '')
+const money = (v: string, label: string, currency?: string) => {
+ let s = v.trim().replace(/^\((.*)\)$/, '-$1')
+ if (currency === 'GBP') {
+  // A sterling export may quote grouped amounts, including refunds in parentheses.
+  s = s.replace(/^(-?)£\s*(?=\d)/, '$1')
+  requireThat(!s || /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(s), `${label} must be a GBP amount with a decimal point and optional thousands groups`)
+ } else {
+  s = s.replace(/[$\s]/g, '')
+ }
  return s === '' ? 0 : cents(s, label, { negative: true })
 }
 
 /** Reads the file with the person's column choices. Never writes. */
-export async function readActuals(b: Data, calendar?: CalendarWorkspace, provenance?: Record<number, Data>) {
+export async function readActuals(b: Data, calendar?: CalendarWorkspace & { currency?: string }, provenance?: Record<number, Data>) {
  requireThat(typeof b.csv === 'string' && b.csv.length > 0, 'Choose a CSV file')
  const bytes = new TextEncoder().encode(b.csv)
  requireThat(bytes.length <= MAX_BYTES, `The file is larger than ${MAX_BYTES / 1_000_000} MB; split it by month`)
@@ -88,10 +95,10 @@ export async function readActuals(b: Data, calendar?: CalendarWorkspace, provena
    requireThat(when, `has a date that is not ${cols.date ? dateFormat : 'YYYY-MM'}`)
    let amount: number
    if (amountMode === 'debit-credit') {
-    const debit = money(at(cells, cols.debit), 'Debit'), credit = money(at(cells, cols.credit), 'Credit')
+    const debit = money(at(cells, cols.debit), 'Debit', calendar?.currency), credit = money(at(cells, cols.credit), 'Credit', calendar?.currency)
     requireThat(!(debit !== 0 && credit !== 0), 'has both a debit and a credit')
     amount = debit - credit
-   } else amount = money(at(cells, cols.amount), 'Amount') * (amountMode === 'credit-positive' ? -1 : 1)
+   } else amount = money(at(cells, cols.amount), 'Amount', calendar?.currency) * (amountMode === 'credit-positive' ? -1 : 1)
    const sourceDimensions = { ...(cols.department ? { department: at(cells, cols.department) } : {}), ...(cols.class ? { class: at(cells, cols.class) } : {}), ...(cols.trackingOption ? { 'tracking-option': at(cells, cols.trackingOption) } : {}) }
    const extra = provenance?.[line] ?? {}
    const row = { ...extra, sourceDimensions: extra.sourceDimensions ?? sourceDimensions, date: when.date, period: extra.netsuitePeriodOverride ?? (calendar && when.date.length === 10 ? datePeriod(calendar, when.date) : when.period), account, accountName: at(cells, cols.accountName), accountType: at(cells, cols.accountType), department: departmentKey(at(cells, cols.department)), amount, description: at(cells, cols.description).slice(0, 500), reference: at(cells, cols.reference).slice(0, 200) }

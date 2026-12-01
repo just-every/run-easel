@@ -37,7 +37,8 @@ migrations add refreshed module schema without rewriting installed data.
 
 Easel owns `src/easel`, `src/ui`, `src/routes`, `src/site`, `src/identity.ts`,
 `docs/`, migration `0007_easel.sql`, the fixtures, tests, theme and fonts. The
-installed `/` uses Base's shared Lobby and the existing `oa_first_run` owner
+installed `/` uses an acknowledged adaptation of Base's Lobby that displays
+the installation name in its wordmark and retains the seed credit. It uses the shared lobby flow and the existing `oa_first_run` owner
 confirmation record. `rer build --site` builds the run site (run-easel.com) from
 `src/site/pages.tsx`: Easel's own landing, Base's shared Run page from
 `src/base/run-site.ts`, and the docs rendered from `docs/site.json` and

@@ -47,7 +47,7 @@ Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md
 
 ## Adapt Easel to your business
 
-Use the [adaptation guide](ADAPTING.md) to set the installation brand, add categories to your plan, and route department submissions through your reviewers. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) applies all three to a Portland landscaping company.
+Use the [adaptation guide](ADAPTING.md) to set the installation brand, add categories to your plan, and route department submissions through your reviewers. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) applies all three to a Portland landscaping company. The [Brightpath Physio runbook](examples/brightpath-physio/RUNBOOK.md) takes a four-clinic group from a sterling ledger export through reconciliation, clinic review and a filtered Excel download.
 
 ## What Easel is
 
