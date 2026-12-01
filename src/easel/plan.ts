@@ -3,6 +3,7 @@ import { ledgerEntity } from './ledger-scope'
 import { entityDimensions, boundEntity } from './entity-scope'
 import { requireModelerPromotion } from './agents/modeler-settings'
 import { requireDimensionAccess, validateDimensions } from './dimensions'
+import { datePeriod } from './fiscal-calendar'
 import { nativeBindings, requireNativeSources } from './native-input'
 // Scenario inputs, branching and agent-ready proposals. A proposal is a
 // branch bound to the exact revision of the scenario it would change; finance
@@ -10,7 +11,7 @@ import { nativeBindings, requireNativeSources } from './native-input'
 import { actualCells } from './actuals-read'
 import { assertHistorySources } from './history-sources'
 import { referenceMonths, historySchedule } from './history-schedules'
-import { range } from './months'
+import { addMonths, range } from './months'
 import { scenarioAccess, requireScenarioEdit } from './scenario-access'
 import { requireCapability, requireDepartment, requirePayDetail, requireFinance, requireMember } from './access'
 import type { Context } from './context'
@@ -19,6 +20,7 @@ import { cents } from './units'
 import { cashBalance } from './actuals'
 import { frozenModel } from './reforecasts'
 import { workingCalculation } from './calculation'
+import { unfinishedWorkbook } from './calculation-dispatch'
 import { canReadNotification, financeRecipients, notify } from './notify'
 import { citesProposal, promotionEffect } from './decision-followup'
 import { all, choice, Fault, find, get, integer, optionalText, put, remove, requireThat, text, uid, type Data, type State } from './types'
@@ -52,6 +54,52 @@ export function clearInputs(s: State, scenario: string) {
 
 export async function plan(c: Context, op: string, b: Data): Promise<Data | undefined> {
  const { s, x } = c
+ if (op === 'headcount-submit') {
+  requireMember(x)
+  const target = workingHeadcountForecast(s, x, b.scenario, b.revision)
+  const department = get(s, 'department', b.department).id
+  requireDepartment(x, department)
+  const dimensions = entityDimensions(s, target.id, validateDimensions(s, b.dimensions))
+  requireDimensionAccess(s, x, dimensions, department)
+  const role = text(b.role, 'Role title')
+  const count = integer(b.count, 'Number of hires', 1, 100)
+  const plannedStartDate = text(b.plannedStartDate, 'Planned start date', 10)
+  const w = workspace(s), start = datePeriod(w, plannedStartDate)
+  requireThat(start >= w.planStart && start <= addMonths(w.planStart, (target.horizon ?? w.horizon) - 1) && (!target.actualsThrough || start > target.actualsThrough), 'Choose a start date in an open forecast period', 409)
+  const id = uid()
+  put(s, 'headcount-proposal', id, { scenario: target.id, forecastRevision: target.revision, department, dimensions, role, count, plannedStartDate, start, currency: model(s, target.id).workspace.currency, createdBy: x.actor.email, createdAt: c.now, revision: 1, status: 'submitted' })
+  c.activity.push({ action: op, record: id, scenario: target.id, after: 1 })
+  return { id, revision: 1, status: 'submitted' }
+ }
+ if (op === 'headcount-cost' || op === 'headcount-promote') {
+  requireFinance(x)
+  requirePayDetail(x)
+  if (op === 'headcount-promote') requireCapability(x, 'approvals', s)
+  const p = get(s, 'headcount-proposal', b.id, 'headcount request')
+  const target = workingHeadcountForecast(s, x, p.scenario, p.forecastRevision)
+  requireScenarioEdit(x, target)
+  requireDimensionAccess(s, x, entityDimensions(s, target.id, validateDimensions(s, p.dimensions)), p.department)
+  const reviewed = integer(b.revision, 'Reviewed headcount revision', 1, Number.MAX_SAFE_INTEGER)
+  requireThat(reviewed === p.revision && p.status !== 'promoted', 'The headcount request changed; review its current revision', 409)
+  requireThat(p.currency === model(s, target.id).workspace.currency, 'The forecast currency changed; submit a fresh headcount request', 409)
+  if (op === 'headcount-cost') {
+   const line = headcountSalaryLine(s, b.line)
+   const cost = validateInput(s, 'position', { line: line.id, department: p.department, dimensions: p.dimensions, title: p.role, start: p.start, plannedStartDate: p.plannedStartDate, annualSalary: b.annualSalary }, target.id)
+   put(s, 'headcount-proposal', p.id, { ...p, cost, status: 'costed', revision: reviewed + 1, costedBy: x.actor.email, costedAt: c.now })
+   c.activity.push({ action: op, record: p.id, scenario: target.id, before: reviewed, after: reviewed + 1 })
+   return { id: p.id, revision: reviewed + 1, status: 'costed' }
+  }
+  requireThat(p.status === 'costed' && p.cost, 'Cost this headcount request before promoting it', 409)
+  headcountSalaryLine(s, p.cost.line)
+  requireThat(!unfinishedWorkbook(s, target.id), 'Finish or undo the workbook import before changing this plan', 409)
+  for (let hire = 0; hire < p.count; hire++) {
+   const originId = uid()
+   put(s, 'position', originId, { ...p.cost, scenario: target.id, originId })
+  }
+  const forecastRevision = bump(c, target, op, p.id, { proposalRevision: reviewed, department: p.department, count: p.count })
+  put(s, 'headcount-proposal', p.id, { ...p, status: 'promoted', promotedBy: x.actor.email, promotedAt: c.now, promotedForecastRevision: forecastRevision })
+  return { id: p.id, revision: reviewed, status: 'promoted', forecastRevision }
+ }
  if (op === 'input-dimensions') {
   requireMember(x)
   const kind = choice(b.kind, INPUT_KINDS, 'an input kind')
@@ -256,6 +304,19 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
   return { removed: sc.id }
  }
  return undefined
+}
+
+function workingHeadcountForecast(s: State, x: import('./types').Access, id: unknown, revision: unknown) {
+ const target = scenarioAccess(s, x, id)
+ requireThat(target.kind === 'forecast' && target.status === 'working' && !target.sandbox, 'Choose a working forecast', 409)
+ requireThat(integer(revision, 'Forecast revision', 1, Number.MAX_SAFE_INTEGER) === target.revision, 'The forecast changed; submit a request from its current revision', 409)
+ return target
+}
+
+function headcountSalaryLine(s: State, id: unknown) {
+ const line = get(s, 'line', id, 'salary line')
+ requireThat(line.payroll && !line.nonCash && ['operating-expense', 'cost-of-sales'].includes(line.type), 'Choose a cash payroll expense line', 409)
+ return line
 }
 
 /** A calculation the forecast cannot produce leaves the promotion's effect unavailable rather than guessed. */

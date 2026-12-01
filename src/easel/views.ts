@@ -79,6 +79,13 @@ export async function stateView(c: Context) {
   me, workspace, lines: lines(s), departments: departments(s), dimensions: all(s, 'dimension'), dimensionMembers: all(s, 'dimension-member').filter(m => x.role === 'finance' || !x.dimensionRead?.[m.dimension] || x.dimensionRead[m.dimension].includes(m.id)), lineGroups: all(s, 'line-group'), dimensionMaps: finance ? all(s, 'dimension-map') : [],
   members: finance ? all(s, 'member').map((m): Data => ({ ...m, payDetail: m.role !== 'viewer' && find(s, 'pay-grant', m.email)?.granted === true })) : [],
   scenarios: await Promise.all(all(s, 'scenario').filter(sc => canSeeScenario(x, sc)).sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')).map(async (sc): Promise<Data> => sc.status === 'frozen' ? { ...(await frozenModel(c, sc)).scenario, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) } : { ...sc, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) })),
+  headcountProposals: all(s, 'headcount-proposal').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).flatMap(p => {
+   const target = find(s, 'scenario', p.scenario)
+   if (!target || !canSeeScenario(x, target) || !dimensionAllowed(s, x, p.dimensions, false, p.department)) return []
+   if (!finance && (x.role !== 'contributor' || p.createdBy !== x.actor.email || !x.departments.includes(p.department))) return []
+   const { cost, ...request } = p
+   return [{ ...request, stale: target.revision !== p.forecastRevision && p.status !== 'promoted', ...(finance && x.payDetail && cost ? { cost: { line: cost.line, annualSalaryCents: cost.annualSalaryCents, onCostBps: cost.onCostBps } } : {}) }]
+  }),
   submissions: scopedReader(x) ? [] : all(s, 'submission'),
   comments: (scopedReader(x) ? [] : all(s, 'comment')).filter(cm => canSeeScenario(x, get(s, 'scenario', cm.scenario)) && (finance || x.departments.includes(cm.department))).sort((a, b) => a.at.localeCompare(b.at)),
   accountMaps: finance ? all(s, 'account-map') : [],
