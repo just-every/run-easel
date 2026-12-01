@@ -5771,7 +5771,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "8e4541514f24fd1193c2fbd7ba009ebc2736045ab6c8a180a3e48de6189ca55e",
+      "sha256": "b1f4d6d43fdbd07bad2d1757c2415b8889531ded56187d5bdb353f077e8eeaba",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -6143,7 +6143,7 @@
       "executable": false
     },
     "src/ui/tree/cash-drivers.tsx": {
-      "sha256": "5c9cd386b142122f920ce8f66886df5748c95c86223ad7cd5a0a85c45ad77f4d",
+      "sha256": "7e758b7aeb6b8be450cec8bc4b2d660a7af6f869909babddcae7778a66e131e7",
       "executable": false
     },
     "src/ui/tree/sparkline.tsx": {
@@ -6327,7 +6327,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "b5ab02e3941865a7ce4306af06c66661bff4e71fd84ff83b99114707680619bb",
+      "sha256": "313cf4d41a75e71b1d5ac34bdab28c47eeb33de91689633fa791e1ff6f8061c2",
       "executable": false
     },
     "tests/browser-lobby.mjs": {

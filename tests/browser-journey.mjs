@@ -90,6 +90,23 @@ async function everyTab(page, evidence, who, width) {
  }
 }
 
+async function restrictedBookmark(page, origin, id, label, allowedTab) {
+ const nav = page.getByRole('navigation', { name: 'Easel' })
+ const current = name => nav.getByRole('button', { name, exact: true }).and(page.locator('[aria-current="page"]'))
+ const cash = current('Cash')
+ await page.goto(`${origin}/app?tab=${id}`)
+ await cash.waitFor()
+ await page.getByRole('heading', { name: /^What drives .*cash$/ }).waitFor()
+ assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0)
+ assert.equal(await page.getByRole('button', { name: 'Move in actuals', exact: true }).count(), 0)
+ if (id === 'plan') assert.equal(await page.getByRole('button', { name: /^(Open Plan|Open .+ in Plan)$/ }).count(), 0)
+ await tab(page, allowedTab)
+ await page.goBack()
+ await cash.waitFor()
+ await page.goForward()
+ await current(allowedTab).waitFor()
+}
+
 /** MOBILE-001: at the requested width, set up the plan, move in July's actuals, build the budget with two departments, approve it and close July. */
 export const planningJourney = (browser, root, origin, evidence, width = 1440) => onFailure(evidence, 'planning', pages => planning(browser, root, origin, evidence, pages, width))
 async function planning(browser, root, origin, evidence, pages, width) {
@@ -195,7 +212,7 @@ async function planning(browser, root, origin, evidence, pages, width) {
  await press(cycle, 'Request submissions')
  await cycle.getByRole('cell', { name: 'Engineering', exact: true }).waitFor()
  const sales = await session(browser, root, origin, 'sales', width, pages)
- await tab(sales.page, 'Plan')
+ await restrictedBookmark(sales.page, origin, 'settings', 'Settings', 'Plan')
  const salesExpenses = card(sales.page, 'Expenses')
  await fill(salesExpenses, 'Expense name', 'Customer summit travel'); await pick(salesExpenses, 'Expense line', { label: 'Travel' }); await pick(salesExpenses, 'Department', { label: 'Sales' }); await pick(salesExpenses, 'Kind', 'one-off'); await fill(salesExpenses, 'Amount', '3200'); await fill(salesExpenses, 'Start month', '2026-11')
  await press(salesExpenses, 'Add expense')
@@ -246,7 +263,7 @@ async function planning(browser, root, origin, evidence, pages, width) {
  await shoot(p, evidence, `${width}-finance-overview-trace`)
  await everyTab(p, evidence, 'finance', width)
  const board = await session(browser, root, origin, 'board', width, pages)
- assert.equal(await board.page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Plan', exact: true }).count(), 0)
+ await restrictedBookmark(board.page, origin, 'plan', 'Plan', 'Overview')
  await everyTab(board.page, evidence, 'board', width)
  for (const s of [finance, sales, engineering, board]) await s.context.close()
  return { width, steps: ['setup', 'settings', 'july-actuals', 'budget', 'submissions', 'approval', 'close-july', 'trace', 'viewer'] }

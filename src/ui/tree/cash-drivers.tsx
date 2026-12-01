@@ -21,7 +21,7 @@ export function baselineFor(scenarios: D[], home: D | undefined) {
 }
 
 /** Home: what drives the forecast's lowest month of cash, down to the inputs, and the responses proposed for it. */
-export function CashDrivers({ state, refresh, go }: Shared) {
+export function CashDrivers({ state, refresh, go, canOpenPlan, canOpenActuals }: Shared & { canOpenPlan: boolean; canOpenActuals: boolean }) {
  const homeId = homeScenario(state.scenarios)
  const home = state.scenarios.find((s: D) => s.id === homeId)
  const baseline = baselineFor(state.scenarios, home)
@@ -41,20 +41,24 @@ export function CashDrivers({ state, refresh, go }: Shared) {
  const choose = (id: string) => { setChosen(id); const url = new URL(window.location.href); if (id) url.searchParams.set('option', id); else url.searchParams.delete('option'); window.history.replaceState(window.history.state, '', url) }
  const homeView = views[homeId], baseView = baseline ? views[baseline.id] ?? null : null, optionView = option ? views[option.id] ?? null : null
  const tree = useMemo(() => homeView ? buildTree(homeView, baseView, optionView, options.filter((o: D) => o.id !== option?.id).map((o: D) => views[o.id]).filter(Boolean), cash) : null, [homeView, baseView, optionView, views])
- if (!home) return <EmptyTree title="No working plan yet" go={go} text="Easel reads cash from the working budget or forecast. Finance sets up the plan first." />
+ const emptyActions = { go, canOpenPlan, canOpenActuals }
+ if (!home) return <EmptyTree title="No working plan yet" {...emptyActions} text="Easel reads cash from the working budget or forecast. Finance sets up the plan first." />
  if (error) return <section className="card"><p role="alert" className="error">{error}</p></section>
  if (!homeView) return <section className="card"><p role="status">Tracing this plan’s cash…</p></section>
- if (!tree || !homeView.drivers.length) return <EmptyTree title="Nothing drives cash yet" go={go} text={`${home.name} has no revenue, people, spend or financing yet, so every month closes at its opening cash. Add revenue drivers, positions and expenses under Plan, or move in actuals under Actuals, and this page traces the lowest month back to them.`} />
- return <Board tree={tree} state={state} refresh={refresh} go={go} home={home} homeView={homeView} baseline={baseline} baseView={baseView} options={options} option={option} optionView={optionView} views={views} choose={choose} />
+ if (!tree || !homeView.drivers.length) return <EmptyTree title="Nothing drives cash yet" {...emptyActions} text={`${home.name} has no revenue, people, spend or financing yet, so every month closes at its opening cash.`} />
+ return <Board tree={tree} state={state} refresh={refresh} go={go} canOpenPlan={canOpenPlan} home={home} homeView={homeView} baseline={baseline} baseView={baseView} options={options} option={option} optionView={optionView} views={views} choose={choose} />
 }
 
-function EmptyTree({ title, text, go }: { title: string; text: string; go: Shared['go'] }) {
- return <><div className="page-head t-head"><h1>What drives cash</h1></div><section className="card t-empty"><h2>{title}</h2><p className="muted">{text}</p><p className="row"><button type="button" onClick={() => go('plan')}>Open Plan</button><button type="button" className="quiet" onClick={() => go('actuals')}>Move in actuals</button></p></section></>
+function EmptyTree({ title, text, go, canOpenPlan, canOpenActuals }: { title: string; text: string; go: Shared['go']; canOpenPlan: boolean; canOpenActuals: boolean }) {
+ return <><div className="page-head t-head"><h1>What drives cash</h1></div><section className="card t-empty"><h2>{title}</h2><p className="muted">{text}</p>{(canOpenPlan || canOpenActuals) && <p className="row">
+  {canOpenPlan && <button type="button" onClick={() => go('plan')}>Open Plan</button>}
+  {canOpenActuals && <button type="button" className="quiet" onClick={() => go('actuals')}>Move in actuals</button>}
+ </p>}</section></>
 }
 
-type BoardProps = Pick<Shared, 'state' | 'refresh' | 'go'> & { tree: Tree; home: D; homeView: D; baseline?: D; baseView: D | null; options: D[]; option?: D; optionView: D | null; views: Record<string, D>; choose: (id: string) => void }
+type BoardProps = Pick<Shared, 'state' | 'refresh' | 'go'> & { canOpenPlan: boolean; tree: Tree; home: D; homeView: D; baseline?: D; baseView: D | null; options: D[]; option?: D; optionView: D | null; views: Record<string, D>; choose: (id: string) => void }
 
-function Board({ tree, state, refresh, go, home, homeView, baseline, baseView, options, option, optionView, views, choose }: BoardProps) {
+function Board({ tree, state, refresh, go, canOpenPlan, home, homeView, baseline, baseView, options, option, optionView, views, choose }: BoardProps) {
  const board = useRef<HTMLDivElement>(null)
  const timeZone = state.workspace.timeZone ?? 'America/New_York'
  const dateFormat = state.workspace.dateFormat ?? 'MM/DD/YYYY'
@@ -150,7 +154,7 @@ function Board({ tree, state, refresh, go, home, homeView, baseline, baseView, o
     return [
      <div key={`${d.driver}-driver`} className="t-driver-cell" style={{ gridRow: i + 1 }}><DriverCard node={d} tree={tree} baseName={baseName} optionName={optionName} open={expanded} controls={list} onToggle={() => setOpen(o => ({ ...o, [d.driver]: !expanded }))} /></div>,
      <div key={`${d.driver}-leaves`} className="t-leaves" id={list} hidden={!expanded} style={{ gridRow: i + 1 }}>
-      {d.leaves.map(l => <LeafCard key={l.key} leaf={l} baseName={baseName} optionName={optionName} exception={exception?.key === l.key} optionChange={optionInputs(l)} onOpen={l.inputs.length || l.department ? () => go('plan') : undefined} />)}
+      {d.leaves.map(l => <LeafCard key={l.key} leaf={l} baseName={baseName} optionName={optionName} exception={exception?.key === l.key} optionChange={optionInputs(l)} onOpen={canOpenPlan && (l.inputs.length || l.department) ? () => go('plan') : undefined} />)}
      </div>,
      ...(hasException || hasSticky ? [<div key={`${d.driver}-side`} className="t-side" style={{ gridRow: i + 1 }}>
       {hasException && <ExceptionCard leaf={exception!} change={exceptionChange} changedBy={changedBy} moved={moved} baseName={baseName} />}
