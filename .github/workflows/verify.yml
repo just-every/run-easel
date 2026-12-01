@@ -69,7 +69,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
-    # Runtime builds the app and runs all eleven native browser journeys in sequence.
+    # Runtime builds the app and runs the native browser journeys in sequence.
     timeout-minutes: ${{ matrix.shard == 'runtime' && 30 || 20 }}
     strategy:
       fail-fast: false
@@ -133,9 +133,10 @@ jobs:
           NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
           SEED_VERIFY_SHARD: agent-door
         run: pnpm exec rer verify
-      - name: Native approvals and connected actuals
+      - name: Scenario comparison, native approvals and connected actuals
         if: matrix.shard == 'runtime'
         run: |
+          EASEL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/easel-browser/node_modules/@playwright/test/index.mjs" node tests/scenario-comparison-browser.mjs
           EASEL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/easel-browser/node_modules/@playwright/test/index.mjs" node tests/approval-chains-browser.mjs
           EASEL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/easel-browser/node_modules/@playwright/test/index.mjs" node tests/connectors-browser.mjs --existing-build
           EASEL_PLAYWRIGHT_MODULE="$RUNNER_TEMP/easel-browser/node_modules/@playwright/test/index.mjs" node tests/intacct-browser.mjs --existing-build

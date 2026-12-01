@@ -43,7 +43,7 @@ function ChangedCells({ comparison: { left, right, changedCells } }: { compariso
    {fields.map(({ key, label, all, name }) => {
     const options = [...new Set(changedCells.map(cell => cell[key]))]
     if (key !== 'month') options.sort((a, b) => name(a).localeCompare(name(b)))
-    return <label key={key}>{label}<select aria-label={label} value={filters[key]} onChange={e => {
+    return <label key={key} style={{ minWidth: 0, maxWidth: '100%' }}>{label}<select aria-label={label} value={filters[key]} onChange={e => {
      setFilters({ ...filters, [key]: e.target.value })
      setPage(0)
     }}><option value={ALL_CELLS}>{all}</option>{options.map(id => <option key={id} value={id}>{name(id)}</option>)}</select></label>

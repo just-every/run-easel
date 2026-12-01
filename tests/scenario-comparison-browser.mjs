@@ -24,7 +24,10 @@ try {
  await cmd('workspace', { name: 'Harbour Analytics', currency: 'USD', planStart: '2026-01', horizon: 60 })
  const { scenarios: [budget] } = await api(context, origin, 'state')
  const hosting = await cmd('line', { name: 'Cloud hosting', type: 'operating-expense' })
- const software = await cmd('line', { name: 'Software', type: 'operating-expense' })
+ const software = await cmd('line', {
+  name: 'Software subscriptions for design, customer support, and IT operations across regional offices',
+  type: 'operating-expense',
+ })
  const engineering = await cmd('department', { name: 'Engineering' })
  const sales = await cmd('department', { name: 'Sales' })
  const revisedAmounts = new Map()
@@ -62,6 +65,13 @@ try {
   await expect(showing).toHaveText('Showing 1–50 of 237 changed cells')
   await expect(table.getByRole('row')).toHaveCount(51)
   await expect(previous).toBeDisabled()
+  const lineFilter = filters.getByLabel('Line', { exact: true })
+  await expect(lineFilter.locator('option', { hasText: software.name })).toHaveCount(1)
+  const filterFits = await lineFilter.evaluate(select => {
+   const group = select.closest('[role="group"]')
+   return select.getBoundingClientRect().right <= group.getBoundingClientRect().right
+  })
+  assert.ok(filterFits, `Line filter extends past its group at ${width}px`)
   for (const range of ['51–100', '101–150', '151–200', '201–237']) {
    await next.click()
    await expect(showing).toHaveText(`Showing ${range} of 237 changed cells`)
@@ -72,7 +82,7 @@ try {
   await previous.click()
   await expect(showing).toHaveText('Showing 151–200 of 237 changed cells')
 
-  await filters.getByLabel('Line', { exact: true }).selectOption({ label: 'Cloud hosting' })
+  await lineFilter.selectOption({ label: 'Cloud hosting' })
   await expect(showing).toHaveText('Showing 1–50 of 119 changed cells')
   await expect(previous).toBeDisabled()
   await filters.getByLabel('Department', { exact: true }).selectOption({ label: 'Engineering' })

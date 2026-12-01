@@ -111,7 +111,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "03e7f06a11cc5e64337a8f9a4d2b68dde8057a17baf1b033e8f497248f3d0306",
+      "sha256": "d186f94928960e154f9229339d5067843e5c25ad2650bdfea797db156cba9dd7",
       "executable": false
     },
     ".gitignore": {
@@ -6051,7 +6051,7 @@
       "executable": false
     },
     "src/ui/scenarios.tsx": {
-      "sha256": "08a0809ec1ccd72ea90f5cca0432afd192a909b14502cbc6cab2b9cc611739ab",
+      "sha256": "67a5af0d1c2ccf1d1867986c7c22537f53e3dd317d8f20926c0a2891e566da16",
       "executable": false
     },
     "src/ui/scroll-style.ts": {
@@ -7003,7 +7003,7 @@
       "executable": false
     },
     "tests/scenario-comparison-browser.mjs": {
-      "sha256": "884d860bf9adafc714c12178388b3c14b2b07583dc089791a395c8d1fbc0b0d8",
+      "sha256": "73d21c7785678c5390b31e3f9aa7f068df8d3fd39009a7d2b6f7c34295c3b222",
       "executable": false
     },
     "tests/sheet-browser-runtime.mjs": {
