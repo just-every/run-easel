@@ -251,20 +251,20 @@ export function pipelineFailed(c: Context, error: unknown, name: unknown) {
  return true
 }
 
+type ReviewedProbability = { probabilityBps: number; mode: 'crm' | 'override' }
+
 export type QuarterlyPipeline = {
  unavailable: string | null
  quarters: {
   id: string
-  stages: {
+  stages: ({
    provider: string
    stageId: string
    stage: string
    openDealCount: number
    faceValueCents: number
    weightedCents: number
-   probabilityBps: number
-   mode: 'crm' | 'override'
-  }[]
+  } & (ReviewedProbability | { probabilityBps: null; mode: null; probabilities: ReviewedProbability[] }))[]
  }[]
 }
 
@@ -286,9 +286,13 @@ function quarterlyPipeline(c: Context, sc: Data, inputs: Data[], blocked: string
  }
  const summary = [...quarters].map(([id, groups]) => {
   const stages = [...groups.values()].map(products => {
-   const { provider, stage: stageId, stageName: stage, probabilityBps, mode } = products[0].pipeline
+   const { provider, stage: stageId, stageName: stage } = products[0].pipeline
+   const probabilities = [...new Map(products.map(({pipeline: { probabilityBps, mode }}) =>
+    [`${probabilityBps}:${mode}`, { probabilityBps, mode }] as [string, ReviewedProbability])).values()]
+    .sort((a, b) => a.probabilityBps - b.probabilityBps || a.mode.localeCompare(b.mode))
    return {
-    provider, stageId, stage, probabilityBps, mode,
+    provider, stageId, stage,
+    ...(probabilities.length === 1 ? probabilities[0] : { probabilityBps: null, mode: null, probabilities }),
     openDealCount: new Set(products.map(r => r.pipeline.deal)).size,
     faceValueCents: sum(products.map(r => r.pipeline.sourceAmountCents)),
     weightedCents: sum(products.map(r => r.contractValueCents)),

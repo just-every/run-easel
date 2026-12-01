@@ -19,7 +19,9 @@ function QuarterlyStages({ summary, currency }: { summary: QuarterlyPipeline; cu
     {selected.stages.map(row => <tr key={JSON.stringify([row.provider, row.stageId])}>
      <th scope="row">{row.stage}</th><td>{providers.find(p => p.value === row.provider)?.label ?? row.provider}</td>
      <td className="num">{row.openDealCount}</td><td className="num">{money(row.faceValueCents, currency)}</td>
-     <td className="num">{money(row.weightedCents, currency)}</td><td className="num">{decimalText(row.probabilityBps)}% · {row.mode === 'override' ? 'Finance override' : 'CRM'}</td>
+     <td className="num">{money(row.weightedCents, currency)}</td>
+     <td className="num">{(row.probabilityBps === null ? row.probabilities : [row]).map(r =>
+      `${decimalText(r.probabilityBps)}% · ${r.mode === 'override' ? 'Finance override' : 'CRM'}`).join(', ')}</td>
     </tr>)}
    </Table> : <p role="status">No open deals in the selected fiscal quarter.</p>}
  </div>
