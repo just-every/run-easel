@@ -78,6 +78,8 @@ To edit budget cells in bulk, create a draft proposal and read its current revis
 
 Preview returns normalized changes in cents, addressed refusals and a fingerprint without changing the plan. Review the preview and resolve every refusal before calling `easel.grid.apply` with the original arguments, the fingerprint and an `idempotency_key`. Company policy counts the cells in the batch and separately counts payroll cells as sensitive. Apply saves the whole batch in one draft revision. Reusing the same key and arguments returns the original receipt while current native grants still allow the draft and its rows. A stale revision returns the current draft revision. A stale revision or mismatched fingerprint requires a new preview.
 
+Drafts with more than 2,000 input rows use background calculation for grid saves through the native app. Agent grid apply supports the inline save path.
+
 ## Model audit trail (AUDIT-001)
 
 Finance reads `GET /api/easel/activity` with optional exact `actor` (email), `record` (ID), `scenario` (ID), and inclusive `from` / `to` dates (`YYYY-MM-DD`). Results are newest first, up to 300 rows; pass the last row's `seq` as `before` to read older rows. `GET /api/easel/activity.csv` accepts the same filters and exports all matching rows.

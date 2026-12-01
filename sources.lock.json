@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "29a9904052dbfa4b9bd779f2b487ec6f56bcaaf827b6a4ab67b4affaafa61c2d",
+      "sha256": "d04a8f2d0495cc4af69ef39a178230f4422c31122e439a6597572222bfc042d3",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "20ce8d7d97498720028ffea393495857c9ff9b26438f8513d973497d651b5e84",
+      "sha256": "88b475e83503c7406eeaba27de038f1eb9e68ac1c11bb5afa7d0a657114bc8cd",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "67139c435440729023fa327e265ef15aa05b708bdba0e079b02905e70b9b6844",
+      "sha256": "0cac3c5ae2bc0fa59795d83f1149f97db6f991d45de2df3ab9d5dface2c99672",
       "executable": false
     },
     "DEMO.md": {
