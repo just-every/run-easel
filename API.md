@@ -561,10 +561,14 @@ and are excluded from portable model archives.
 
 ### Incumbent planning exports
 
-`POST /api/easel/import/incumbent/preview` accepts `{provider,files,options,mapping}`. The provider is `adaptive`, `planful`, `anaplan`, `runway`, `pigment` or `sap-planning`. Each original file supplies `name` and exactly one `text` or `base64`, plus its export call/version/sheet context where applicable. [Move-in formats](docs/move-in.md) describe the explicit buyer mapping. For SAP, reconciliation uses the booked amounts rounded to integer cents and the account signs reviewed in `options.reverseSignAccounts`. The `unmapped` report includes these conversions and source-only fields. Preview writes nothing. Native finance with Pay detail receives created records, unmapped items, personnel, per-account reconciliation and the reviewed fingerprint. Other current planning members receive aggregate version projections without the fingerprint.
+`POST /api/easel/import/incumbent/preview` accepts `{provider,files,options,mapping}`; provider is `adaptive`, `planful`, `anaplan`, `runway` or `pigment`. Each original file supplies `name` and exactly one `text` or `base64`, plus its export call/version/sheet context where applicable. [Move-in formats](docs/move-in.md) describe the explicit buyer mapping. Preview writes nothing. Native finance with Pay detail receives created records, unmapped items, personnel, per-account reconciliation and the reviewed fingerprint; other current planning members receive only their aggregate version projections. No preview fingerprint is returned to a viewer.
 
 `POST /api/easel/import/incumbent/commit` takes the same body and `fingerprint`. Every account/month must reconcile. Acceptance, `resume`, `status` and `undo` require a native finance session and live Pay detail. The latter operations take `{id}` from the import result. All created structure, scenarios, schedules and positions go through the retained-original import journal. Source permissions never become native permissions.
 
+
+### SAP Analytics Cloud fact data
+
+Use provider `sap-planning` on the same endpoints with monthly CSV originals. Reconciliation uses the amounts rounded to integer cents and the account signs reviewed in `options.reverseSignAccounts`. The `unmapped` report includes these conversions and source-only fields. [SAP move-in format and buyer mapping](docs/move-in.md#sap-analytics-cloud).
 
 ## Scheduled Google Sheets ranges
 
