@@ -44,6 +44,7 @@
       "browser": true,
       "commands": [
         "pnpm exec rer build",
+        "node tests/scenario-comparison-browser.mjs",
         "node tests/approval-chains-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",

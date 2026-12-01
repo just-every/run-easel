@@ -3,12 +3,67 @@ import { LongRange } from './long-range'
 import { Modeler } from './modeler'
 import { CashHealth } from './cash-health'
 import { useEffect, useState } from 'react'
+import type { compareView } from '../easel/views'
 import { assumptionText } from './assumptions'
 import type { Shared } from './app'
 import { ScenarioComparison } from './reforecast-comparison'
 import { SaveReforecast } from './reforecast-save'
 import { Action, api, command, Field, Form, money, monthLabel, ScenarioPicker, Person, Table, type D } from './shared'
 import { glue } from './dots'
+
+type Comparison = Awaited<ReturnType<typeof compareView>>
+const CHANGED_CELLS_PER_PAGE = 50
+const ALL_CELLS = '*'
+
+function ChangedCells({ comparison: { left, right, changedCells } }: { comparison: Comparison }) {
+ const [filters, setFilters] = useState({ month: ALL_CELLS, line: ALL_CELLS, department: ALL_CELLS })
+ const [page, setPage] = useState(0)
+ const comparedName = (kind: 'lines' | 'departments', missing: string) => {
+  const before = new Map(left[kind].map(item => [item.id, item.name]))
+  const after = new Map(right[kind].map(item => [item.id, item.name]))
+  return (id: string) => {
+   const a = before.get(id) ?? missing, b = after.get(id) ?? missing
+   return a === b ? a : `${a} → ${b}`
+  }
+ }
+ const lineName = comparedName('lines', 'Deleted planning line')
+ const departmentName = comparedName('departments', 'No department')
+ const fields = [
+  { key: 'month', label: 'Month', all: 'All months', name: monthLabel },
+  { key: 'line', label: 'Line', all: 'All lines', name: lineName },
+  { key: 'department', label: 'Department', all: 'All departments', name: departmentName },
+ ] as const
+ const matching = changedCells.filter(cell => fields.every(({ key }) => filters[key] === ALL_CELLS || cell[key] === filters[key]))
+ const start = page * CHANGED_CELLS_PER_PAGE
+ const end = Math.min(start + CHANGED_CELLS_PER_PAGE, matching.length)
+
+ return <>
+  <h3>Changed cells ({changedCells.length})</h3>
+  {changedCells.length > 0 && <div className="row" role="group" aria-label="Filter changed cells">
+   {fields.map(({ key, label, all, name }) => {
+    const options = [...new Set(changedCells.map(cell => cell[key]))]
+    if (key !== 'month') options.sort((a, b) => name(a).localeCompare(name(b)))
+    return <label key={key}>{label}<select aria-label={label} value={filters[key]} onChange={e => {
+     setFilters({ ...filters, [key]: e.target.value })
+     setPage(0)
+    }}><option value={ALL_CELLS}>{all}</option>{options.map(id => <option key={id} value={id}>{name(id)}</option>)}</select></label>
+   })}
+  </div>}
+  <div className="row">
+   <span role="status">{matching.length > 0 ? `Showing ${start + 1}–${end} of ${matching.length} changed cells` : changedCells.length > 0 ? 'No changed cells match these filters.' : 'No changed cells.'}</span>
+   {changedCells.length > CHANGED_CELLS_PER_PAGE && <div role="group" aria-label="Changed cell pages" className="row">
+    <button type="button" className="quiet" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</button>
+    <button type="button" className="quiet" disabled={end >= matching.length} onClick={() => setPage(page + 1)}>Next page</button>
+   </div>}
+  </div>
+  {matching.length > 0 && <Table caption="Changed cells" heads={['Month', 'Line', 'Department', 'Before', 'After', 'Difference']}>
+   {matching.slice(start, end).map(c => <tr key={`${c.line}|${c.department}|${c.month}`}>
+    <td>{monthLabel(c.month)}</td><td>{lineName(c.line)}</td><td>{departmentName(c.department)}</td>
+    <td className="num">{money(c.before, left.workspace.currency)}</td><td className="num">{money(c.after, right.workspace.currency)}</td><td className="num">{money(c.difference, left.workspace.currency)}</td>
+   </tr>)}
+  </Table>}
+ </>
+}
 
 /** Branches, proposals and side-by-side comparison. */
 export function Scenarios({ state, refresh }: Shared) {
@@ -19,7 +74,7 @@ export function Scenarios({ state, refresh }: Shared) {
  const asked = (name: string) => { const id = typeof window === 'undefined' ? null : new URL(window.location.href).searchParams.get(name); return state.scenarios.some((s: D) => s.id === id) ? id! : '' }
  const [a, setA] = useState(asked('compareFrom') || (plans.find((s: D) => s.kind === 'forecast')?.id ?? plans[0]?.id ?? ''))
  const [b, setB] = useState(asked('compareTo') || (plans.find((s: D) => s.kind === 'scenario')?.id ?? plans[1]?.id ?? ''))
- const [cmp, setCmp] = useState<D | null>(null)
+ const [cmp, setCmp] = useState<Comparison | null>(null)
  const [error, setError] = useState('')
  const leftCurrency = cmp?.left.workspace.currency ?? state.workspace.currency
  const rightCurrency = cmp?.right.workspace.currency ?? state.workspace.currency
@@ -27,11 +82,6 @@ export function Scenarios({ state, refresh }: Shared) {
  const validB = state.scenarios.some((s: D) => s.id === b) ? b : (plans.find((s: D) => s.kind === 'scenario' && s.id !== validA)?.id ?? plans.find((s: D) => s.id !== validA)?.id ?? '')
  useEffect(() => { if (a !== validA) setA(validA); if (b !== validB) setB(validB) }, [a, b, validA, validB])
  useEffect(() => { let live = true; setCmp(null); setError(''); if (a && b && a !== b && a === validA && b === validB) api(`compare?a=${a}&b=${b}`).then(v => { if (live) setCmp(v) }, e => { if (live) setError(e.message) }); return () => { live = false } }, [a, b, validA, validB, state])
- const comparedName = (kind: 'lines' | 'departments', id: string, missing: string) => {
-  const left = cmp?.left[kind].find((item: D) => item.id === id)?.name ?? missing
-  const right = cmp?.right[kind].find((item: D) => item.id === id)?.name ?? missing
-  return left === right ? left : `${left} → ${right}`
- }
  const proposals = state.scenarios.filter((s: D) => s.kind === 'proposal')
  return <>
   <Sandboxes state={state} refresh={refresh} go={() => {}} />
@@ -62,8 +112,7 @@ export function Scenarios({ state, refresh }: Shared) {
     <CashHealth title={`Cash health: ${cmp.right.scenario.name}`} health={cmp.right.cashHealth} currency={rightCurrency} />
     <h3>Changed assumptions ({cmp.changedInputs.length})</h3>
     <ul className="plain">{cmp.changedInputs.map((c: D, i: number) => <li key={i}>{assumptionText(c, cmp)}</li>)}</ul>
-    <h3>Changed cells ({cmp.changedCells.length})</h3>
-    <Table caption="Changed cells" heads={['Month', 'Line', 'Department', 'Before', 'After', 'Difference']}>{cmp.changedCells.slice(0, 200).map((c: D) => <tr key={`${c.line}|${c.department}|${c.month}`}><td>{monthLabel(c.month)}</td><td>{comparedName('lines', c.line, 'Deleted planning line')}</td><td>{comparedName('departments', c.department, 'No department')}</td><td className="num">{money(c.before, leftCurrency)}</td><td className="num">{money(c.after, rightCurrency)}</td><td className="num">{money(c.difference, leftCurrency)}</td></tr>)}</Table>
+    <ChangedCells key={`${cmp.left.scenario.id}|${cmp.right.scenario.id}`} comparison={cmp} />
    </>}
   </section>
 
