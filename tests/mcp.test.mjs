@@ -197,6 +197,9 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const reviewPath = `/api/easel/variance/${month}?scenario=${forecast.id}`
  assert.equal(variance.month, month)
  assert.deepEqual(varianceLinks(varianceCall), variance.rows.map(row => varianceUri(row.key)))
+ const extraArgument = await call('variance', { month, rowKey })
+ assert.deepEqual(ok(extraArgument), variance, 'Only a resource read selects an individual row')
+ assert.deepEqual(varianceLinks(extraArgument), varianceLinks(varianceCall))
  for (const cookie of [contributor, viewer]) {
   const native = await h.get(reviewPath, cookie)
   const explicit = await call('variance', { month, scenario: forecast.id }, cookie)

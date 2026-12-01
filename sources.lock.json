@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "de51dc4a3344d75bb6b7337b596f188ec9234b985257076cdefad03c94d0dc47",
+      "sha256": "b5a8d4a809cdb7155844f5509c5058e0834a15afc96716d4a0476a47e740f956",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1cb608bb7af6fccba64b4df3d65ed9c146b96bf40decbf9007055f5f30f3e13c",
+      "sha256": "24e9ef9b8dcc47523c08acfd803e6310e29b44d4c61248ea5ded968edc39a764",
       "executable": false
     },
     "DEMO.md": {
@@ -1787,7 +1787,7 @@
       "executable": false
     },
     "src/agent-door/resources.ts": {
-      "sha256": "143804d93bcfc18f07721356ac051a5932c013549565e1d8893fd9618c656222",
+      "sha256": "3a6b2913c2d837501b8ffa8905b11be9792e9e651d4247023c7059f0eda5ca3b",
       "executable": false
     },
     "src/agent-door/schemas.ts": {
@@ -1979,7 +1979,7 @@
       "executable": false
     },
     "src/easel/agent-actions.ts": {
-      "sha256": "338326c4ea84df43065ac0c9f2d69ef15909f3f105874b186fa9412643b58495",
+      "sha256": "b371b548d7e15d0a9d77b7044f3d1ffd3023c57286890661e1a606364fc22d46",
       "executable": false
     },
     "src/easel/agents/agent-evaluate.ts": {
@@ -3031,7 +3031,7 @@
       "executable": false
     },
     "src/easel/review.ts": {
-      "sha256": "e619f74063303049df6bc25148eebba739bd98fb711383a02b5c7a9e4f25f397",
+      "sha256": "314a90aa381f5bde5dfaf8bab3d2c2ed097e2b72dbfb1d64d2a63e5c50dd2f56",
       "executable": false
     },
     "src/easel/sandboxes.ts": {
@@ -6711,7 +6711,7 @@
       "executable": false
     },
     "tests/intacct.test.mjs": {
-      "sha256": "b62e42dc6f9118db6525e82b05f0a754578f752ae63fe9cfe242b48d297da560",
+      "sha256": "58cc15e918c135e724fb51b675ad40bc6e9103e83ed63feb755732285953a53a",
       "executable": false
     },
     "tests/long-range-browser-journey.mjs": {
@@ -6751,7 +6751,7 @@
       "executable": false
     },
     "tests/mcp.test.mjs": {
-      "sha256": "a614b53f3946c85d4e7cf58c07438ed5346778e778b0fb04b23b99c16ef93c70",
+      "sha256": "2255fb1990d3ffccf9a1110bcfcef3a0f4bf2c75138450c66b604aa0fc9b5ab8",
       "executable": false
     },
     "tests/metric-tasks-browser.mjs": {

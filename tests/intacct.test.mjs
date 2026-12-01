@@ -169,7 +169,29 @@ test('CONNECT-011 recorded Web Services history, reviewed entity corrections, na
  await h.command('member',{email:'intacct-board@example.test',name:'Canadian scoped reader',role:'viewer',dimensionMembers:{[f.ca.dimension]:[f.ca.member]}})
  await h.get('/api/easel/scenario/'+euApproved.forecast.id,viewer,404)
  await h.get('/api/easel/variance/2026-01?scenario='+euApproved.forecast.id,viewer,404)
- assert.equal((await h.get('/api/easel/variance/2026-01?scenario='+approved.forecast.id,viewer)).rows.find(r=>r.line===row.line&&r.department===row.department).actual,10000)
+ const scopedReview = await h.get('/api/easel/variance/2026-01?scenario='+approved.forecast.id,viewer)
+ assert.equal(scopedReview.rows.find(r=>r.key===row.key).actual,10000)
+ let requestId = 0
+ const rpc = async (method, params, cookie = viewer) => {
+  const reply = await h.send('/api/easel/mcp', { jsonrpc: '2.0', id: ++requestId, method, params }, cookie)
+  assert.equal(reply.status, 200)
+  return reply.value
+ }
+ const forecastId = approved.forecast.id
+ const scopedVariance = await rpc('tools/call', { name: 'variance', arguments: { month: '2026-01', scenario: forecastId } })
+ assert.deepEqual(scopedVariance.result.structuredContent, scopedReview)
+ const links = scopedVariance.result.content.filter(item => item.type === 'resource_link')
+ const uri = links.find(link => link.uri.endsWith('/'+encodeURIComponent(row.key))).uri
+ const canadian = await rpc('resources/read', { uri })
+ assert.deepEqual(JSON.parse(canadian.result.contents[0].text), { month: scopedReview.month, currency: 'CAD', row: scopedReview.rows.find(r => r.key === row.key) })
+ const europeanReview = await h.get('/api/easel/variance/2026-01?scenario='+euApproved.forecast.id)
+ const europeanVariance = await rpc('tools/call', { name: 'variance', arguments: { month: '2026-01', scenario: euApproved.forecast.id } }, h.owner)
+ assert.deepEqual(europeanVariance.result.structuredContent, europeanReview)
+ const europeanLink = europeanVariance.result.content.find(item => item.type === 'resource_link')
+ const hidden = await rpc('resources/read', { uri: europeanLink.uri })
+ const missing = await rpc('resources/read', { uri: `easel://variance/${forecastId}/2026-01/missing` })
+ assert.deepEqual(hidden.error, { code: -32602, message: 'Resource unavailable', data: { code: 'resource_unavailable' } })
+ assert.deepEqual(hidden.error, missing.error)
  await h.command('member',{email:'intacct-board@example.test',name:'Board reader',role:'viewer',dimensionMembers:{}})
  const stageInput={sourceEntity:'CA',month:'2026-04',includeOpening:false,observedAt:'2026-05-15T10:00:00.000Z',nextExpectedAt:'2026-06-01T00:00:00.000Z',expectedPayroll:[]}
  let staged=await h.kit('intacct','stage',stageInput)

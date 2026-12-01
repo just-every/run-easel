@@ -12,7 +12,7 @@ import { cycle } from './cycle'
 import { INPUT_KINDS } from './model'
 import { month } from './months'
 import { plan } from './plan'
-import { review, variance } from './review'
+import { review, variance, varianceRow } from './review'
 import { load, readFence, save } from './store'
 import { Fault, get, requireThat, type Data } from './types'
 import { compareView, scenarioView, stateView } from './views'
@@ -84,7 +84,12 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
  }
  if (name === 'scenario') return scenarioView(c, b.scenario)
  if (name === 'compare') return compareView(c, b.a, b.b)
- if (name === 'variance') return variance(c, month(b.month), b.scenario)
+ if (name === 'variance') {
+  const period = month(b.month)
+  // Only the resource adapter supplies rowKey. The public tool projects the full view.
+  if (typeof b.rowKey === 'string') return { record: await varianceRow(c, period, b.scenario, b.rowKey) }
+  return variance(c, period, b.scenario)
+ }
  if (name === 'metrics') {
   const view = await scenarioView(c, b.scenario)
   const calc = view.calculation

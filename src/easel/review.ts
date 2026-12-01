@@ -36,8 +36,8 @@ export function forecastFor(s: State, month: string,scenario?:string) {
  return f
 }
 
-/** Variance rows for a closed month. Detail the person may not see is removed here, on the server. */
-export async function variance(c: Context, month: string,scenario?:string) {
+/** Variance rows for a closed month, filtered before resolving source evidence. */
+async function varianceProjection(c: Context, month: string, scenario?: string, rowKey?: string) {
  requireMember(c.x)
  requireThat(!scopedReader(c.x)||!!(scenario&&ledgerEntity(c.s,scenario)),'This view is unavailable for dimension-scoped access without an explicit entity forecast',403)
  const { s } = c
@@ -58,7 +58,7 @@ export async function variance(c: Context, month: string,scenario?:string) {
  const next = cellMap(budgetCalc, addMonths(month, 1)), previous = cellMap(budgetCalc, addMonths(month, -1))
  const lineById = new Map<string, Data>([...comparison.lines, ...lines(s), ...budget.body.lines].map(l => [l.id, l])), deptById = new Map<string, Data>([...comparison.departments, ...departments(s), ...budget.body.departments].map(d => [d.id, d]))
  const money = (n: number) => formatMoney(n, currentCalc.currency)
- const keys = [...new Set([...actual.keys(), ...planned.keys(), ...kept.keys(), ...comparison.keys])]
+ const keys = rowKey === undefined ? new Set([...actual.keys(), ...planned.keys(), ...kept.keys(), ...comparison.keys]) : [rowKey]
  const rows = []
  for (const k of keys) {
   const [line, department] = k.split('|')
@@ -90,9 +90,19 @@ export async function variance(c: Context, month: string,scenario?:string) {
   const explanation: Data | null = saved && (!payroll || seesPayDetail(c.x, department)) ? { ...saved, ...(saved.citationIds ? { citationIds: detail ? saved.citationIds : [] } : {}), ...(saved.claims ? { claims: saved.claims.map((claim: Data) => ({ ...claim, citationIds: detail ? claim.citationIds : [] })) } : {}) } : null
   rows.push({ key: k, line, lineName: l?.name ?? line, lineType: l?.type, payroll, department, departmentName: d?.name ?? 'No department', actual: a, budget: bud, priorForecast: priorCalc ? f : null, variance: v, forecastVariance: priorCalc ? a - f : null, favourable: v === 0 ? null : revenue ? v > 0 : v < 0, citations, planSources, hypotheses, draft, explanation, comparisons })
  }
+ return { rows, forecast, budget, prior, priorBody, currency: currentCalc.currency, versions: comparison.versions }
+}
+
+export async function variance(c: Context, month: string, scenario?: string) {
+ const { rows, forecast, budget, prior, priorBody, currency, versions } = await varianceProjection(c, month, scenario)
  rows.sort((p, q) => Math.abs(q.variance) - Math.abs(p.variance) || p.key.localeCompare(q.key))
  const names = await actorNames(c.db, [budget.body.approvedBy?.email, ...rows.flatMap(row => [row.explanation?.writtenBy, row.explanation?.confirmedBy])])
- return { gaugeFreshness: [...(await gaugeFreshness(c, budget.body.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Approved budget' })), ...(await gaugeFreshness(c, priorBody?.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Prior forecast' }))], month, label: monthLabel(month), currency: currentCalc.currency, forecast: { id: forecast.id, revision: forecast.revision }, budget: { snapshot: budget.id, sha256: budget.sha256, approvedBy: budget.body.approvedBy, approvedAt: budget.body.approvedAt, revision: budget.body.revision }, priorForecast: prior ? prior.snapshot : null, rows, versions: comparison.versions, actorNames: names }
+ return { gaugeFreshness: [...(await gaugeFreshness(c, budget.body.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Approved budget' })), ...(await gaugeFreshness(c, priorBody?.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Prior forecast' }))], month, label: monthLabel(month), currency, forecast: { id: forecast.id, revision: forecast.revision }, budget: { snapshot: budget.id, sha256: budget.sha256, approvedBy: budget.body.approvedBy, approvedAt: budget.body.approvedAt, revision: budget.body.revision }, priorForecast: prior ? prior.snapshot : null, rows, versions, actorNames: names }
+}
+
+export async function varianceRow(c: Context, month: string, scenario: string, key: string) {
+ const { currency, rows: [row] } = await varianceProjection(c, month, scenario, key)
+ return row ? { month, currency, row } : null
 }
 
 /** AGENT-007: citations bind accepted rows visible in this exact variance, never client-supplied evidence. */

@@ -33,9 +33,8 @@ const varianceResource: ResourceDefinition = {
   const [scenario, month, key] = uri.slice(variancePrefix.length).split('/').map(decodeSegment)
   if (!scenario || !month || !key) return null
   try {
-   const { result } = await nativeAction('variance', { scenario, month }, ctx, true)
-   const row = result.rows.find((record: Data) => record.key === key)
-   return row ? { json: { month: result.month, currency: result.currency, row }, untrusted: true } : null
+   const { result } = await nativeAction('variance', { scenario, month, rowKey: key }, ctx, true)
+   return result.record ? { json: result.record, untrusted: true } : null
   } catch (error) {
    if (error instanceof ToolRefusal && ['forbidden', 'resource_unavailable'].includes(error.code)) return null
    throw error
