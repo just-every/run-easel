@@ -14,14 +14,19 @@ if (mode === 'compare-archives') {
  assert.equal(process.argv.length, 5, 'Usage: node rehearse.mjs compare-archives BEFORE.rer AFTER.rer')
  const inspect = async path => {
   let contentHash, rows = 0
+  const rowids = createHash('sha256')
   for await (const record of fileRecords(path)) {
-   if (record.kind === 'part') rows += record.items.filter(item => item.kind === 'row').length
+   if (record.kind === 'part') for (const item of record.items) {
+    if (item.kind !== 'row') continue
+    rows++
+    rowids.update(JSON.stringify(item.rowid ?? null) + '\n')
+   }
    if (record.kind === 'closing') contentHash = record.contentHash
   }
-  return { contentHash, rows }
+  return { contentHash, rows, rowids: rowids.digest('hex') }
  }
  const [before, after] = await Promise.all([inspect(checkout), inspect(port)])
- assert.ok(before.rows > 0 && before.rows === after.rows && before.contentHash === after.contentHash,
+ assert.ok(before.rows > 0 && before.rows === after.rows && before.contentHash === after.contentHash && before.rowids === after.rowids,
   'The verified archives differ in portable content')
  console.log(`Harbour & Vine archive comparison: all portable content matched (${before.rows} rows)`)
  process.exit(0)
@@ -44,7 +49,7 @@ try {
   await pause(1000)
  } while (Date.now() < deadline)
  assert.equal(status, 200, 'The app must be ready at the rehearsal port')
- await lobby.getByRole('heading', { name: brand, exact: true }).waitFor()
+ await lobby.getByRole('heading', { name: brand + ' Dev', exact: true }).waitFor()
  await lobby.getByText('Harbour & Vine’s venue budgets and bottle-shop forecasts, in one private workspace.', { exact: true }).waitFor()
  assert.equal(await lobby.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), '#6b2546')
  await lobby.getByRole('link', { name: 'Sign in', exact: true }).click()
