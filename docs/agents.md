@@ -241,11 +241,11 @@ Finance: configure US tax planning estimates in your own draft proposal, with ex
 
 ### easel.variance.read
 
-Read role-filtered variance and evidence for a closed month.
+Read role-filtered variance and evidence for a closed month. Select an explicit forecast with scenario. Follow resource links to reread individual rows.
 
 - Scope: `planning:read`. Read only.
 - Possible classes: `standard`, `sensitive`.
-- Clauses: `EASEL-013`, `AGENT-007`, `API-003`.
+- Clauses: `EASEL-013`, `AGENT-007`, `BASE-AGENT-003`, `API-003`.
 - Computed class proof `standard`: `variance` in `./agent-surface.json`; `./src/modules/agent-door/conformance/journey.mjs` — `checkClasses` checks the actual decision and facts in both policy phases.
 - Computed class proof `sensitive`: `variance` in `./agent-surface.json`; `./src/modules/agent-door/conformance/journey.mjs` — `checkClasses` checks the actual decision and facts in both policy phases.
 
@@ -253,6 +253,7 @@ Read role-filtered variance and evidence for a closed month.
 
 - `easel://scenarios/{id}`
 - `easel://proposals/{id}`
+- `easel://variance/{forecast}/{month}/{key}`
 
 To follow a proposal, open `subscriptions / listen` and send its resource URI in `params.notifications.resourceSubscriptions`. The response is an SSE stream. A `notifications/resources/updated` message carries the URI and the retained event ID in `params._meta["com.runeditrun/eventId"]`. Proposal updates require `events:read`, `planning:read` and current access to that proposal.
 

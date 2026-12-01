@@ -35,7 +35,7 @@ const bindings: Record<string, [string, string[]]> = {
  'forecast-window': ['calendar.update', ['MODEL-002']],
  calculation_status: ['calculations.status', ['MODEL-007']],
  scenarios: ['scenarios.list', ['EASEL-011']], scenario: ['scenarios.read', ['EASEL-005','EASEL-011']],
- compare: ['scenarios.compare', ['EASEL-011']], variance: ['variance.read', ['EASEL-013','AGENT-007']], metrics: ['metrics.read', ['FIN-005']],
+ compare: ['scenarios.compare', ['EASEL-011']], variance: ['variance.read', ['EASEL-013','AGENT-007','BASE-AGENT-003']], metrics: ['metrics.read', ['FIN-005']],
  'proposal-create': ['proposals.create', ['EASEL-012']], 'proposal-submit': ['proposals.submit', ['EASEL-012']],
  revenue: ['revenue.update', ['EASEL-006','REV-003','REV-004']], position: ['positions.update', ['EASEL-007','PEOPLE-004']],
  expense: ['expenses.update', ['EASEL-008']], schedule: ['schedules.update', ['EASEL-008','MODEL-009']], formula: ['formulas.update', ['MODEL-004','MODEL-005']],

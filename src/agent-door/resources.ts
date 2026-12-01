@@ -7,16 +7,22 @@ import { canSeeScenario } from '../easel/scenario-access'
 import { readFence } from '../easel/store'
 
 const families = ['scenarios', 'proposals'] as const
+const variancePrefix = 'easel://variance/'
+
+function decodeSegment(encoded: string) {
+ try {
+  const value = decodeURIComponent(encoded)
+  return value && encodeURIComponent(value) === encoded ? value : null
+ } catch { return null }
+}
+
 type Family = typeof families[number]
 
 function scenarioId(uri: string, family: Family) {
  const prefix = `easel://${family}/`
  if (!uri.startsWith(prefix)) return null
  const encoded = uri.slice(prefix.length)
- try {
-  const id = decodeURIComponent(encoded)
-  return id && encodeURIComponent(id) === encoded ? id : null
- } catch { return null }
+ return decodeSegment(encoded)
 }
 
 export function scenarioLink(record: Data) {
@@ -24,9 +30,34 @@ export function scenarioLink(record: Data) {
  return { uri, name: String(record.name ?? 'Scenario') }
 }
 
+export function varianceLinks(view: Data) {
+ return view.rows.map((row: Data) => ({
+  uri: variancePrefix + [view.forecast.id, view.month, row.key].map(encodeURIComponent).join('/'),
+  name: `${row.lineName} · ${row.departmentName} · ${view.month}`,
+ }))
+}
+
+const varianceResource: ResourceDefinition = {
+ uriTemplate: `${variancePrefix}{forecast}/{month}/{key}`, name: 'Variance row',
+ description: 'Closed-month Review amounts and source evidence under the sponsoring person’s live grants.',
+ mimeType: 'application/json', scope: 'planning:read', classes: ['standard', 'sensitive'],
+ classify: ({ json }) => recordClasses(json, (json as { row: { payroll: boolean } }).row.payroll),
+ async read(uri, ctx) {
+  const [scenario, month, key] = uri.slice(variancePrefix.length).split('/').map(decodeSegment)
+  if (!scenario || !month || !key) return null
+  try {
+   const { result } = await nativeAction('variance', { scenario, month, rowKey: key }, ctx, true)
+   return result.record ? { json: result.record, untrusted: true } : null
+  } catch (error) {
+   if (error instanceof ToolRefusal && ['forbidden', 'resource_unavailable'].includes(error.code)) return null
+   throw error
+  }
+ },
+}
+
 /** Resource contents use the native view, erasure projection and live read fence. */
 export function planningResources(): ResourceDefinition[] {
- return families.map(family => ({
+ const scenarios = families.map<ResourceDefinition>(family => ({
   uriTemplate: `easel://${family}/{id}`, name: family === 'proposals' ? 'Planning proposal' : 'Planning scenario',
   description: 'Current native scenario view under the sponsoring person’s live grants.',
   mimeType: 'application/json', scope: 'planning:read', classes: ['standard', 'sensitive'],
@@ -39,6 +70,7 @@ export function planningResources(): ResourceDefinition[] {
    return { json: result, untrusted: true }
   },
  }))
+ return [...scenarios, varianceResource]
 }
 
 export async function planningResourceEventAccess(ctx: ResourceContext): Promise<ResourceEventAccess> {

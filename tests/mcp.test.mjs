@@ -74,7 +74,10 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const contributor = await h.person(address('planner'), 'contributor', [sales.id])
  const other = await h.person(address('other'), 'contributor', [engineering.id])
  const viewer = await h.person(address('viewer'), 'viewer')
+ const scopedViewer = await h.person(address('scoped-viewer'), 'viewer')
+ await cmd('member', { email: address('scoped-viewer'), name: 'Scoped viewer', role: 'viewer', groupOnly: true })
  const budget = (await h.get('/api/easel/state')).scenarios.find(s => s.kind === 'budget')
+ await cmd('revenue', { scenario: budget.id, department: sales.id, line: revenue.id, name: 'Sales plan', kind: 'volume', startVolume: '1', rate: '800', start: '2026-01' })
  await cmd('expense', { scenario: budget.id, department: sales.id, line: salary.id, name: 'Sales cost', kind: 'recurring', amount: '100', start: '2026-01' })
  await cmd('position', { scenario: budget.id, department: engineering.id, line: salary.id, title: 'Engineer', holder: 'Private Employee', annualSalary: '120000', start: '2026-01' })
  const approved = await cmd('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
@@ -117,7 +120,7 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  assert.equal(init.body.result.protocolVersion, '2025-11-25')
  assert.deepEqual(init.body.result.capabilities.resources, { subscribe: true, listChanged: false })
  const templates = (await rpc('resources/templates/list')).body.result.resourceTemplates
- assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}'])
+ assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}', 'easel://variance/{forecast}/{month}/{key}'])
  const workbook = new ExcelJS.Workbook()
  const sheet = workbook.addWorksheet('Synthetic plan')
  sheet.addRow(['Line', 'Department', '2026-02'])
@@ -183,9 +186,51 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  assert.equal((await rpc('prompts/get', { name: 'synthetic-easel-unknown' })).body.error.code, -32602)
  assert.equal((await rpc('prompts/get', { name: 'easel.proposal.prepare', arguments: { scenario: 123 } })).body.error.code, -32602)
  assert.deepEqual(await h.db.prepare('SELECT revision FROM e_meta WHERE id=1').first(), beforePrompts, 'Prompt reads never change the model')
- const variance = ok(await call('variance', { month: '2026-01' }))
- assert.equal(variance.month, '2026-01')
- assert.ok(variance.rows.some(row => row.line === revenue.id && row.actual === 100000))
+ const beforeVariance = await modelState()
+ const month = '2026-01'
+ const varianceCall = await call('variance', { month })
+ const variance = ok(varianceCall)
+ const varianceLinks = result => result.content.filter(item => item.type === 'resource_link').map(item => item.uri)
+ const varianceUri = key => `easel://variance/${forecast.id}/${month}/${encodeURIComponent(key)}`
+ const rowKey = `${revenue.id}|${sales.id}`
+ const uri = varianceUri(rowKey)
+ const reviewPath = `/api/easel/variance/${month}?scenario=${forecast.id}`
+ assert.equal(variance.month, month)
+ assert.deepEqual(varianceLinks(varianceCall), variance.rows.map(row => varianceUri(row.key)))
+ const extraArgument = await call('variance', { month, rowKey })
+ assert.deepEqual(ok(extraArgument), variance, 'Only a resource read selects an individual row')
+ assert.deepEqual(varianceLinks(extraArgument), varianceLinks(varianceCall))
+ for (const cookie of [contributor, viewer]) {
+  const native = await h.get(reviewPath, cookie)
+  const explicit = await call('variance', { month, scenario: forecast.id }, cookie)
+  assert.deepEqual(ok(explicit), native)
+  assert.ok(varianceLinks(explicit).includes(uri), 'Both roles get the same URI for the same row')
+  const resource = contents(await read(uri, cookie))
+  assert.deepEqual(resource, { month, currency: native.currency, row: native.rows.find(row => row.key === rowKey) })
+  assert.deepEqual([resource.row.actual, resource.row.budget, resource.row.variance], [100000, 80000, 20000])
+  if (cookie === contributor) {
+   assert.equal(resource.row.citations[0].file, source.filename)
+   assert.ok(resource.row.planSources.some(trace => trace.includes('starting volume')))
+  } else {
+   assert.deepEqual(resource.row.citations, [])
+   assert.deepEqual(resource.row.planSources, [])
+  }
+ }
+ const payroll = await read(varianceUri(`${salary.id}|${engineering.id}`), h.owner)
+ assert.equal(contents(payroll).row.payroll, true)
+ assert.ok(payroll.body.result._meta['com.runeditrun/decision'].classes.some(item => item.class === 'sensitive'))
+ await h.get(reviewPath, scopedViewer, 403)
+ const missing = await read(varianceUri(`${revenue.id}|missing`), scopedViewer)
+ const hidden = await read(uri, scopedViewer)
+ const absent = await read(varianceUri(`${revenue.id}|missing`), contributor)
+ const open = await read(uri.replace(`/${month}/`, '/2026-02/'))
+ for (const response of [missing, hidden, absent, open]) {
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.error, { code: -32602, message: 'Resource unavailable', data: { code: 'resource_unavailable' } })
+  assert.equal(response.body.result, undefined)
+ }
+ assert.deepEqual(await modelState(), beforeVariance)
+ console.log('PROBE BASE-AGENT-003 variance: /mcp stable row links match native Review for contributor and viewer; missing, open-month and out-of-scope rows return the same error')
  const scenarioRead = await call('scenario', { scenario: forecast.id })
  const scenarioLink = scenarioRead.content.find(item => item.type === 'resource_link')
  assert.equal(scenarioLink.uri, `easel://scenarios/${forecast.id}`)

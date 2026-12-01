@@ -87,6 +87,7 @@
       "clauses": [
         "EASEL-013",
         "AGENT-007",
+        "BASE-AGENT-003",
         "API-003"
       ]
     },
@@ -376,7 +377,8 @@
   ],
   "resources": [
     "easel://scenarios/{id}",
-    "easel://proposals/{id}"
+    "easel://proposals/{id}",
+    "easel://variance/{forecast}/{month}/{key}"
   ],
   "witness": {
     "tool": "easel.scenarios.list",

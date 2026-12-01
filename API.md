@@ -75,6 +75,8 @@ The rolling window keeps that many future months after the last close. Closed mo
 
 Company agents use the shared [MCP door](docs/mcp.md) at `POST /mcp` (also `/api/easel/mcp`) under the signed company policy and the sponsor's native planning grants. The namespaced catalogue supports filtered reads, draft proposals, comments, explanations and the already permitted working forecast-window update. Approval, close, publication and promotion retain their native human lifecycle.
 
+`easel.variance.read` returns a followable MCP resource link for each visible closed-month Review row. [Variance resource format](docs/mcp.md#planning-resources)
+
 ## Model audit trail (AUDIT-001)
 
 Finance reads `GET /api/easel/activity` with optional exact `actor` (email), `record` (ID), `scenario` (ID), and inclusive `from` / `to` dates (`YYYY-MM-DD`). Results are newest first, up to 300 rows; pass the last row's `seq` as `before` to read older rows. `GET /api/easel/activity.csv` accepts the same filters and exports all matching rows.
