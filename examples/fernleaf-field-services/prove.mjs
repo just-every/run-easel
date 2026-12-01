@@ -43,7 +43,7 @@ try {
  const tab = name => page.getByRole('navigation', { name: profile.name }).getByRole('button', { name, exact: true })
  const section = heading => page.locator('section.card').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
 
- await expect(page).toHaveTitle(profile.name)
+ await expect(page).toHaveTitle(`${profile.name} Dev`)
  await expect(page.getByText(profile.planIntro)).toBeVisible()
  await noOverflow(page, 'Fernleaf setup at 390px')
  await page.getByLabel('Company name', { exact: true }).fill(profile.name)
