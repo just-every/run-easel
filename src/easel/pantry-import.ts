@@ -11,22 +11,27 @@ import { all, find, requireThat, type Data } from './types'
 
 const csv=(value: unknown)=>`"${String(value??'').replaceAll('"','""')}"`
 const decimal=(n:number)=>`${n<0?'-':''}${Math.floor(Math.abs(n)/100)}.${String(Math.abs(n)%100).padStart(2,'0')}`
+const pantryReference=(entry: string,line: string,revision: string)=>`Pantry ${entry} line ${line} revision ${revision}`
 
-export type PantryDelta = Omit<PantryLedgerRow, 'accountId'> & { accountId?: string; acceptedAmount?: number; correctingFile?: boolean }
+export type PantryDelta = Omit<PantryLedgerRow, 'accountId'> & { accountId: string | null; acceptedAmount?: number; correctingFile?: boolean }
 
 export async function pantryChanges(c: Context, key: PantryKey, from: string, to: string) {
- const source = await readPantryLedger(key, from, to)
+ const lineDates = new Map<string, string>()
+ const source = await readPantryLedger(key, from, to, lineDates)
  requireThat(workspace(c.s).currency === source.currency, 'Pantry and Easel currencies differ; no exchange rate is inferred', 409)
  const scope = ledgerWhere(), accepted = acceptedLedgerFilter(c.s)
- const old = await c.db.prepare(`SELECT value FROM e_actuals WHERE json_extract(value,'$.date') BETWEEN ? AND ? AND json_extract(value,'$.pantryOrigin')=? AND ${scope.sql} AND ${accepted.sql}`)
-  .bind(from, to, key.origin, ...scope.params, ...accepted.params).all<{ value: string }>()
+ const old = await c.db.prepare(`SELECT value FROM e_actuals WHERE json_extract(value,'$.pantryOrigin')=? AND ${scope.sql} AND ${accepted.sql}
+  AND (json_extract(value,'$.date') BETWEEN ? AND ? OR json_extract(value,'$.pantryLine') IN (SELECT value FROM json_each(?)))`)
+  .bind(key.origin, ...scope.params, ...accepted.params, from, to, JSON.stringify(source.rows.map(row=>row.id))).all<{ value: string }>()
  const prior = new Map<string, PantryDelta>()
  for (const item of old.results) {
   const row = JSON.parse(item.value)
+  requireThat(row.reference === pantryReference(row.pantryEntry,row.pantryLine,row.pantryRevision).slice(0,200),
+   'An earlier Pantry import has inconsistent source attribution. Review its journal before pulling these dates again.',409)
   const earlier = prior.get(row.pantryLine)
   prior.set(row.pantryLine, {
    id: row.pantryLine, entryId: row.pantryEntry, revision: row.pantryRevision, date: row.date,
-   accountId: row.pantryAccount ?? earlier?.accountId, account: row.account, accountName: row.accountName, accountType: row.accountType,
+   accountId: row.pantryAccount ?? earlier?.accountId ?? null, account: row.account, accountName: row.accountName, accountType: row.accountType,
    class_name: row.sourceDimensions?.class ?? (row.department === '(blank)' ? '' : row.department), location_name: row.sourceDimensions?.location ?? '',
    project_name: row.sourceDimensions?.project ?? '', amount: pantryCents((earlier?.amount ?? 0) + row.amount),
   })
@@ -42,8 +47,11 @@ export async function pantryChanges(c: Context, key: PantryKey, from: string, to
   } else if (row.amount !== (before?.amount ?? 0)) deltas.push({ ...row, amount: pantryCents(row.amount - (before?.amount ?? 0)), acceptedAmount: before?.amount ?? 0 })
   prior.delete(row.id)
  }
- // A disappeared posted source line is a visible reversal.
- for (const before of prior.values()) if (before.amount) deltas.push({ ...before, amount: -before.amount, acceptedAmount: before.amount })
+ // Distinguish a removed posting from one moved outside the requested range.
+ for (const before of prior.values()) if (before.amount) deltas.push({
+  ...before, amount: -before.amount, acceptedAmount: before.amount,
+  ...(lineDates.has(before.id) ? { correctingFile: true } : {}),
+ })
  return { source, deltas }
 }
 
@@ -63,7 +71,7 @@ export async function pantryImport(c: Context,env: Bindings,op:string,b:Data):Pr
   requireThat(!blocked.length, `Review the Pantry closed-month correction in Connections before importing ${blocked.join(', ')}`, 409)
   requireThat(!all(c.s, 'batch').some(batch => batch.file?.startsWith('pantry-') && ['importing', 'undoing'].includes(batch.status)), 'Finish the Pantry import in progress before starting another', 409)
  }
- const rows=[['Date','Account','Account name','Account type','Department','Amount','Reference'],...deltas.map(r=>[r.date,r.account,r.accountName,r.accountType,r.class_name,decimal(r.amount),`Pantry ${r.entryId} line ${r.id} revision ${r.revision}`])]
+ const rows=[['Date','Account','Account name','Account type','Department','Amount','Reference'],...deltas.map(r=>[r.date,r.account,r.accountName,r.accountType,r.class_name,decimal(r.amount),pantryReference(r.entryId,r.id,r.revision)])]
  const file=rows.map(r=>r.map(csv).join(',')).join('\n')
  // The journal indexes provenance by physical CSV line, including quoted newlines.
  const metadata = Object.fromEntries(parseCsv(file).rows.map(({ line }, index) => {

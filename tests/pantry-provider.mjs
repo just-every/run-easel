@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 export const pantryGrant={key:'synthetic-easel-1',consent:true}
 export function pantryProvider() {
- const state={amount:10000,revision:'synthetic-easel-revision-1',status:200,changed:false,badCursor:false,pageSize:100,reversed:false,reads:[],extraAccounts:[],extraEntries:[],entries:null,periods:null}
+ const state={amount:10000,date:'2026-01-15',revision:'synthetic-easel-revision-1',status:200,changed:false,badCursor:false,pageSize:100,reversed:false,reads:[],extraAccounts:[],extraEntries:[],entries:null,periods:null}
  const accounts=[{id:'synthetic-easel-2',code:'1000',name:'Cash',type:'asset'},{id:'synthetic-easel-3',code:'4000',name:'Services',type:'income'}]
  state.accounts=accounts
- const entries=()=>[{id:'synthetic-easel-4',entry_date:'2026-01-15',status:'posted',revision:state.revision,lines:[{id:'synthetic-easel-5',account_id:accounts[0].id,debit_cents:state.amount,credit_cents:0,class_name:'Operations',location_name:'East',project_name:''},{id:'synthetic-easel-6',account_id:accounts[1].id,debit_cents:0,credit_cents:state.amount,class_name:'Operations',location_name:'East',project_name:''}]}]
+ const entries=()=>[{id:'synthetic-easel-4',entry_date:state.date,status:'posted',revision:state.revision,lines:[{id:'synthetic-easel-5',account_id:accounts[0].id,debit_cents:state.amount,credit_cents:0,class_name:'Operations',location_name:'East',project_name:''},{id:'synthetic-easel-6',account_id:accounts[1].id,debit_cents:0,credit_cents:state.amount,class_name:'Operations',location_name:'East',project_name:''}]}]
  state.outbound=async request=>{
   const u=new URL(request.url),path=u.pathname.replace('/api/pantry/integration/v1/','')
   assert.equal(u.origin,'https://pantry.example.test');assert.equal(request.method,'GET');assert.equal(request.headers.get('authorization'),`Bearer ${pantryGrant.key}`);state.reads.push(path)

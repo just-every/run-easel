@@ -78,8 +78,10 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
  const current = (await variance()).pantryFreshness
  assert.deepEqual(current, { stale: false, lastRefresh: now, coverage: { from: '2026-01-01', to: '2026-03-08' }, message: null })
  assert.equal((await h.get(variancePath, viewer)).pantryFreshness, undefined)
- now = '2026-03-09T09:06:00.000Z'
- assert.equal((await h.get(connection)).stale, true, 'The prior success ages out even without a new attempt')
+ now = '2026-03-09T07:59:00.000Z'
+ assert.equal((await h.get(connection)).stale, false, 'The source is current until the next local slot')
+ now = '2026-03-09T08:00:00.000Z'
+ assert.equal((await h.get(connection)).stale, true, 'The source becomes stale at the next local slot even without a new attempt')
  assert.deepEqual((await variance()).pantryFreshness, { ...current, stale: true })
  provider.status = 503
  const mailBeforeFailure = h.messages.length
@@ -170,6 +172,28 @@ test('CONNECT-005 Pantry schedule retains the last good ledger and opens one rev
   stale: true, lastRefresh: now, coverage: { from: '2026-02-01', to: '2026-03-11' },
   message: 'The latest refresh did not cover this entire period.',
  })
+ const oldAttribution = await h.db.prepare("SELECT destination,id,value FROM e_actuals WHERE account='1000' LIMIT 1").first()
+ await h.db.prepare("UPDATE e_actuals SET value=json_set(value,'$.pantryLine','another-line') WHERE destination=? AND id=?")
+  .bind(oldAttribution.destination,oldAttribution.id).run()
+ const inconsistent = await h.kit('pantry', 'preview', range, h.owner, 409)
+ assert.match(inconsistent.error, /inconsistent source attribution/)
+ await h.db.prepare('UPDATE e_actuals SET value=? WHERE destination=? AND id=?')
+  .bind(oldAttribution.value,oldAttribution.destination,oldAttribution.id).run()
+ provider.date = '2026-02-15'
+ provider.revision = 'synthetic-easel-revision-4'
+ await h.db.prepare("UPDATE e_actuals SET value=json_remove(value,'$.pantryAccount')").run()
+ await h.kit('pantry', 'preview', range, h.owner, 409)
+ await h.kit('pantry', 'preview', { from: '2026-02-01', to: '2026-02-28' }, h.owner, 409)
+ const [moved] = (await post('refresh')).restatements
+ assert.equal(moved.id, item.id)
+ assert.equal(moved.status, 'open')
+ assert.equal(moved.correctingFile, true, 'A posting moved out of a closed period is still flagged from its new range')
+ assert.equal(await actual(), 17500)
+ // Restores retain connection metadata and actuals, with no credential.
+ await h.db.prepare("DELETE FROM e_connection_secrets WHERE id='pantry'").run()
+ assert.match((await h.get(connection)).error, /Reconnect Pantry after restore/)
+ assert.equal((await post('connect', pantryGrant)).connected, true)
+ assert.equal((await h.get(connection)).schedule, 'manual', 'Replacement requires fresh standing consent')
  await post('disconnect')
  assert.equal((await variance()).pantryFreshness.message, 'Reconnect Pantry to refresh these actuals.')
  assert.equal(await actual(), 17500)

@@ -32,25 +32,30 @@ export function refreshDate(now: string, zone: string) {
  return `${parts.year}-${parts.month}-${parts.day}`
 }
 
+function refreshSlot(cadence: string, now: string, zone: string, mostRecent = false) {
+ if (cadence === 'hourly') return `${now.slice(0, 13)}:00:00.000Z`
+ let date = refreshDate(now, zone)
+ if (cadence === 'weekly') date = addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7))
+ const slot = zonedInstant(date, 3, zone)
+ return mostRecent && slot > now ? zonedInstant(addDays(date, cadence === 'weekly' ? -7 : -1), 3, zone) : slot
+}
+
 export function refreshDue(s: State, schedule: Data, now: string) {
  if (schedule.cadence === 'manual') return null
  const zone = workspace(s).timeZone ?? ['America', 'New_York'].join('/')
- let scheduledAt: string
- if (schedule.cadence === 'hourly') scheduledAt = `${now.slice(0, 13)}:00:00.000Z`
- else {
-  let date = refreshDate(now, zone)
-  if (schedule.cadence === 'weekly') date = addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7))
-  scheduledAt = zonedInstant(date, 3, zone)
- }
+ const scheduledAt = refreshSlot(schedule.cadence, now, zone)
  if (now < scheduledAt || schedule.savedAt > scheduledAt || schedule.lastRun === scheduledAt) return null
  return { scheduledAt, zone }
 }
 
-export function refreshStale(connection: Data, now: string) {
+export function refreshStale(connection: Data, now: string, zone?: string) {
  const cadence = connection.refreshSchedule?.cadence ?? 'manual'
  const maxAge = { hourly: 3600000, nightly: 90000000, weekly: 608400000, manual: 86400000 }[cadence as 'hourly'] ?? 86400000
  const age = Date.parse(now) - Date.parse(connection.lastRefresh ?? '')
- return !!connection.error || !Number.isFinite(age) || age < 0 || age > maxAge
+ if (connection.error || !Number.isFinite(age) || age < 0 || age > maxAge) return true
+ if (!zone || cadence === 'manual') return false
+ const slot = refreshSlot(cadence, now, zone, true)
+ return slot >= connection.refreshSchedule.savedAt && connection.lastRefresh < slot
 }
 
 /** Open and save as the active native finance operator who consented to a refresh. */

@@ -1,6 +1,6 @@
 import type { Bindings } from '../auth.server'
 import { requireCapability, requireCapabilityGrant, requireFinance } from './access'
-import { refreshStale } from './gauge-schedule'
+import { refreshDate, refreshStale } from './gauge-schedule'
 import { scopedReader } from './group-projections'
 import type { Context } from './context'
 import { openConnection, sealConnection } from './connection-seal'
@@ -23,17 +23,24 @@ export function pantryObservationAuthority(c: Context) {
  'The saved Pantry refresh schedule is no longer authorized', 403)
 }
 
+export function pantryRefreshRange(c: Context, connection?: Data) {
+ const w=find(c.s,'workspace','main'), zone=w?.timeZone??'America/New_York'
+ const to=refreshDate(c.now,zone), localMonth=to.slice(0,7)
+ const defaultFromMonth=w?.planStart && w.planStart <= localMonth ? w.planStart : localMonth
+ return { from:`${connection?.refreshSchedule?.fromMonth ?? defaultFromMonth}-01`, to, zone, defaultFromMonth }
+}
+
 export async function pantryStatus(c: Context,env: Bindings) {
  pantryAuthority(c)
  const row=find(c.s,'connection','pantry'),stored=await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind('pantry').first()
  const connected=!!(stored&&row?.connected&&env.PANTRY_ORIGIN&&row.origin===pantryOrigin(env))
- const w=find(c.s,'workspace','main')
+ const { from, zone, defaultFromMonth } = pantryRefreshRange(c, row)
  const lastGood: { from: string; to: string } | undefined = row?.lastGood
  const lastRefresh: string | undefined = row?.lastRefresh
- const sameRange=lastGood?.from === `${row?.refreshSchedule?.fromMonth ?? w?.planStart}-01`
+ const sameRange=lastGood?.from === from
  return {...row,origin:typeof row?.origin==='string'?row.origin:undefined,configured:!!env.PANTRY_ORIGIN,connected,scopes:PANTRY_SCOPES,
-  schedule:row?.refreshSchedule?.cadence??'manual',timeZone:w?.timeZone??'America/New_York',lastGood,lastRefresh,
-  defaultFromMonth:w?.planStart,stale:!connected||!sameRange||refreshStale(row??{},c.now),ownerStep:PANTRY_REVOKE,
+  schedule:row?.refreshSchedule?.cadence??'manual',timeZone:zone,lastGood,lastRefresh,
+  defaultFromMonth,stale:!connected||!sameRange||refreshStale(row??{},c.now,zone),ownerStep:PANTRY_REVOKE,
   error:row?.connected&&!stored?'Reconnect Pantry after restore; credentials are excluded from archives':row?.error??null}
 }
 export async function pantryKey(c: Context,env: Bindings,options?:{observation:boolean}):Promise<PantryKey> {
@@ -55,7 +62,7 @@ export async function pantryConnection(c: Context,env: Bindings,op: string,b: Da
   c.activity.push({action:'pantry-disconnected',record:'pantry',detail:{localCredentialDeleted:true,providerRevocation:'unsupported',ownerStep:PANTRY_REVOKE}})
   return [c.db.prepare('DELETE FROM e_connection_secrets WHERE id=?').bind('pantry')]
  }
- requireThat(!prior?.connected,'Disconnect Pantry before replacing its credential',409)
+ if(prior?.connected) requireThat(!(await pantryStatus(c,env)).connected,'Disconnect Pantry before replacing its credential',409)
  requireThat(b.consent===true,'Explicitly consent to read Pantry accounts, periods, posted journals and financial reports')
  const origin=pantryOrigin(env),token=text(b.key,'Pantry scoped read credential',2000)
  requireThat(!/\s/.test(token),'Use a scoped Pantry credential without whitespace')

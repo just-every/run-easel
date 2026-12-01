@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "f3173c720afc9546670f72f3000c93f2c678264501145cb01f63246c8da3272f",
+      "sha256": "063d2b21c3fbfd0d030d3cbb56a109f0d9797369195d6ce9b5ee031a25926be3",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bf04fc3dab10e5d8ee12f2d6bdd184c7a436c74e8de969338cb0deb2fd163da4",
+      "sha256": "3e0e57f58bebacafe75da420daff4228bd83dd0219a8c32e1f9d386dbb006e68",
       "executable": false
     },
     "DEMO.md": {
@@ -2535,7 +2535,7 @@
       "executable": false
     },
     "src/easel/gauge-schedule.ts": {
-      "sha256": "4be8bdec6152094def617c3dcd0928814f635d848a5087218da4f37b9a8de04a",
+      "sha256": "05c3ac49f6cd53c083e7b49f6c6806827bd2ea92b8a2cd528ad841998f44d5c2",
       "executable": false
     },
     "src/easel/gauge-source.ts": {
@@ -2895,7 +2895,7 @@
       "executable": false
     },
     "src/easel/pantry-connection.ts": {
-      "sha256": "e507ae9445debe0d68272278bf0712e5623966deedf3bd5fd73b0768943a768b",
+      "sha256": "af0bca650428c4cf5241253df94198e126006539c8f6a0490c5694235fc39fca",
       "executable": false
     },
     "src/easel/pantry-freshness.ts": {
@@ -2903,19 +2903,19 @@
       "executable": false
     },
     "src/easel/pantry-import.ts": {
-      "sha256": "b6e867ce8eb70bf01669c35bd1aa05f9d60fc2d079681b8929b8f67c93c7033a",
+      "sha256": "a4b9a5fcdbfb5b66602a3eea2847611d3bdef51a58bef3d868c936410da5e125",
       "executable": false
     },
     "src/easel/pantry-provider.ts": {
-      "sha256": "efe09a0f106802a9064679c96173ce0feeb38d772e05c151015a7e31e550bec8",
+      "sha256": "2ef11631ced3842f9b0f3471decb6007ac25bb33050ce530aa549a72ef491843",
       "executable": false
     },
     "src/easel/pantry-restatements.ts": {
-      "sha256": "3445ac9a192bb8aeace8dbed901e484b9f8d9cb13539b210ac99401dee459d98",
+      "sha256": "4f0d3fac477bdd528014ded17cbe99818d5a875d936d93cb6f4f1cef0ac46887",
       "executable": false
     },
     "src/easel/pantry-schedule.ts": {
-      "sha256": "0e648ed9bb21831a60fdc2bd303e70f8c0e5cc70e45069be2c5db4c8c5031cd6",
+      "sha256": "47ea0f7b66b6ca08d3ad5e5c14a535ecec73e2b5df5756ef37cf569357bf5fb5",
       "executable": false
     },
     "src/easel/parallel-month.ts": {
@@ -6879,11 +6879,11 @@
       "executable": false
     },
     "tests/pantry-provider.mjs": {
-      "sha256": "836d0b4d132cd0661dcf5fce5ec0d9f82d4cb025f8076abd959b759643c8a153",
+      "sha256": "1fe97ec3c780faf654a59df2b2e14d9dd9e5b830e7492bf6ec03af38dd070ad2",
       "executable": false
     },
     "tests/pantry-schedule.test.mjs": {
-      "sha256": "db5d885eae8bd2e5f739eff2e5b55341ed8892e9bb8dd276c2253baab61beff5",
+      "sha256": "dda3179e32da2c85bdb2bfc44050f3e339711cbf24a20a6396147b9dd934f1bf",
       "executable": false
     },
     "tests/parallel-month-browser.mjs": {

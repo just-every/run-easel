@@ -37,8 +37,8 @@ export async function recordPantryRestatements(c: Context, origin: string, from:
  const changed = closedPantryChanges(c, deltas)
  const changedMonths = new Set(changed.map(r => r.month))
  for (const prior of all(c.s, 'pantry-restatement')) {
-  if (prior.origin !== origin || (prior.reviewRange?.from ?? prior.affectedFrom) < from ||
-   (prior.reviewRange?.to ?? prior.affectedTo) > to ||
+  if (prior.origin !== origin || prior.affectedFrom < from || prior.affectedTo > to ||
+   prior.reviewRange?.from < from || prior.reviewRange?.to > to ||
    changedMonths.has(prior.month) || prior.status === 'resolved') continue
   put(c.s, 'pantry-restatement', prior.id, { ...prior, status: 'resolved', resolvedAt: c.now })
   c.activity.push({ action: 'pantry-restatement-resolved', record: prior.id, detail: { month: prior.month } })
@@ -49,9 +49,12 @@ export async function recordPantryRestatements(c: Context, origin: string, from:
  for (const { month, rows, fingerprint, affected } of changed) {
   const id = pantryReviewId(origin, month), prior = find(c.s, 'pantry-restatement', id)
   const period = periodForKey(workspace(c.s), month)
-  const reviewRange = { from: from > period.startDate ? from : period.startDate, to: to < period.endDate ? to : period.endDate }
+  const reviewRange = rows.some(row => row.correctingFile) ? undefined : {
+   from: from > period.startDate ? from : period.startDate,
+   to: to < period.endDate ? to : period.endDate,
+  }
   if (prior?.fingerprint === fingerprint && prior.status !== 'resolved') {
-   if (!prior.reviewRange) put(c.s, 'pantry-restatement', id, { ...prior, reviewRange })
+   if (reviewRange && !prior.reviewRange) put(c.s, 'pantry-restatement', id, { ...prior, reviewRange })
    continue
   }
   const accounts = new Map<string, Data>()

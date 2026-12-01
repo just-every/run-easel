@@ -1,11 +1,10 @@
 import { runtimeBindings, type Bindings } from '../auth.server'
 import type { Context } from './context'
-import { refreshCadences, refreshDate, refreshDue, refreshScheduler } from './gauge-schedule'
-import { workspace } from './model'
+import { refreshCadences, refreshDue, refreshScheduler } from './gauge-schedule'
 import { month } from './months'
 import { financeRecipients, notify } from './notify'
 import { deliverNotifications } from './notify-dispatch'
-import { pantryAuthority, pantryKey, pantryObservationAuthority, pantryStatus } from './pantry-connection'
+import { pantryAuthority, pantryKey, pantryObservationAuthority, pantryRefreshRange, pantryStatus } from './pantry-connection'
 import { pantryChanges } from './pantry-import'
 import { pantryDigest } from './pantry-provider'
 import { recordPantryRestatements } from './pantry-restatements'
@@ -22,8 +21,8 @@ export async function pantrySchedule(c: Context, env: Bindings, b: Data) {
   requireThat((await pantryStatus(c, env)).connected, 'Connect Pantry before enabling scheduled refreshes', 409)
  }
  const fromMonth = month(b.fromMonth, 'Pantry refresh start month')
- const zone = workspace(c.s).timeZone ?? 'America/New_York'
- requireThat(fromMonth <= refreshDate(c.now, zone).slice(0, 7), 'Choose a Pantry refresh start month no later than this month')
+ const { to, zone } = pantryRefreshRange(c)
+ requireThat(fromMonth <= to.slice(0, 7), 'Choose a Pantry refresh start month no later than this month')
  const refreshSchedule = { id: uid(), cadence, fromMonth, owner: c.x.actor.email, ownerId: c.x.actor.id, savedAt: c.now }
  put(c.s, 'connection', 'pantry', { ...connection, refreshSchedule })
  c.activity.push({ action: 'pantry-schedule-saved', record: 'pantry', detail: { cadence, fromMonth, zone } })
@@ -33,11 +32,10 @@ export async function refreshPantry(c: Context, env: Bindings) {
  pantryObservationAuthority(c)
  const connection = get(c.s, 'connection', 'pantry')
  requireThat(connection.connected, 'Connect Pantry before refreshing its ledger', 409)
- const w = workspace(c.s), zone = w.timeZone ?? 'America/New_York'
- const from = `${connection.refreshSchedule?.fromMonth ?? w.planStart}-01`, to = refreshDate(c.now, zone)
- requireThat(from <= to, 'Set a Pantry refresh start month no later than this month')
+ const { from, to } = pantryRefreshRange(c, connection)
  let observation: Awaited<ReturnType<typeof pantryChanges>>
  try {
+  requireThat(from <= to, 'Set a Pantry refresh start month no later than this month')
   const key = await pantryKey(c, env, { observation: true })
   observation = await pantryChanges(c, key, from, to)
  } catch (e) {

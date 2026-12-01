@@ -74,7 +74,7 @@ export async function pantryPages(key: PantryKey, path: string, envelope='record
 export const pantryDigest=(value: unknown)=>sha256(canonicalJson(value as any))
 
 /** Complete posted source; no provider memo, person identity or credential leaves this boundary. */
-export async function readPantryLedger(key: PantryKey, from: string, to: string) {
+export async function readPantryLedger(key: PantryKey, from: string, to: string, lineDates?: Map<string, string>) {
  pantryDate(from);pantryDate(to);requireThat(from<=to,'Choose an ascending Pantry date range')
  const business=await pantryPages(key,'business');requireThat(business.length===1 && typeof business[0].currency==='string','Pantry business currency is unavailable',502)
  const accounts=await pantryPages(key,'accounts'),periods=await pantryPages(key,'periods')
@@ -91,11 +91,18 @@ export async function readPantryLedger(key: PantryKey, from: string, to: string)
  const rows: PantryLedgerRow[]=[],ids=new Set<string>(),movement=new Map<string,number>()
  for(const entry of entries) {
   requireThat(entry.status==='posted' && typeof entry.revision==='string' && /^[A-Za-z0-9_-]{1,120}$/.test(entry.revision) && Array.isArray(entry.lines),'Pantry returned an incomplete posted entry',502)
-  const date=pantryDate(entry.entry_date);if(date<from||date>to)continue
+  const date=pantryDate(entry.entry_date), inRange=date>=from&&date<=to
+  if(!inRange&&!lineDates)continue
   let net=0
   for(const line of entry.lines) {
    ledgerRow(line)
-   const id=pantryId(line.id),account=chart.get(pantryId(line.account_id));requireThat(account && typeof account.code==='string' && typeof account.name==='string' && typeof account.type==='string' && !ids.has(id),'Pantry returned an unknown account or repeated line',502);ids.add(id)
+   const id=pantryId(line.id)
+   requireThat(!ids.has(id),'Pantry returned a repeated line',502)
+   ids.add(id)
+   lineDates?.set(id,date)
+   if(!inRange)continue
+   const account=chart.get(pantryId(line.account_id))
+   requireThat(account,'Pantry returned an unknown account',502)
    const debit=pantryCents(line.debit_cents),credit=pantryCents(line.credit_cents)
    requireThat(debit>=0&&credit>=0&&!(debit&&credit),'Pantry returned an invalid journal amount',502)
    const amount=pantryCents(debit-credit);net=pantryCents(net+amount)
