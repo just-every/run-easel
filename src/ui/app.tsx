@@ -86,25 +86,26 @@ export function App() {
  if (!state.workspace) return <main className="shell">{header()}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
  const shared: Shared = { state, refresh, go }
  const tabs = TABS.filter(t => t.roles.includes(role))
+ const activeTab = tabs.some(t => t.id === tab) ? tab : 'cash'
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>
-  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label="Easel" onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
+  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label="Easel" onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={activeTab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
   {state.workspace.calendar && state.workspace.calendar !== 'calendar-month' && <p className="note">{state.workspace.calendar} retail calendar. YYYY-MM inputs and headings are consecutive accounting-period keys, not Gregorian months. See Overview → Fiscal summaries → Accounting periods for dates.</p>}
-  {tab !== 'cash' && <PageHead state={state} />}
+  {activeTab !== 'cash' && <PageHead state={state} />}
   {error && <p role="alert" className="error">{error}</p>}
   {calculation && <CalculationState state={state} job={calculation} continueImport={() => { setCalculation(null); go('actuals') }} reload={async () => { setCalculation(null); await refresh() }} />}
   {!calculation && <>
-  {tab === 'cash' && <CashDrivers {...shared} />}
-  {tab === 'overview' && <Overview {...shared} />}
-  {tab === 'reports' && <SavedReports {...shared} />}
-  {tab === 'dashboards' && <Dashboards {...shared} />}
-  {tab === 'plan' && <Plan {...shared} />}
-  {tab === 'pipeline' && <Pipeline {...shared} />}
-  {tab === 'actuals' && <Actuals {...shared} />}
-  {tab === 'cycle' && <Cycle {...shared} />}
-  {tab === 'scenarios' && <Scenarios {...shared} />}
-  {tab === 'review' && <Review {...shared} />}
-  {tab === 'settings' && <Settings {...shared} />}
-  {tab === 'activity' && <Activity state={state} />}
+  {activeTab === 'cash' && <CashDrivers {...shared} />}
+  {activeTab === 'overview' && <Overview {...shared} />}
+  {activeTab === 'reports' && <SavedReports {...shared} />}
+  {activeTab === 'dashboards' && <Dashboards {...shared} />}
+  {activeTab === 'plan' && <Plan {...shared} />}
+  {activeTab === 'pipeline' && <Pipeline {...shared} />}
+  {activeTab === 'actuals' && <Actuals {...shared} />}
+  {activeTab === 'cycle' && <Cycle {...shared} />}
+  {activeTab === 'scenarios' && <Scenarios {...shared} />}
+  {activeTab === 'review' && <Review {...shared} />}
+  {activeTab === 'settings' && <Settings {...shared} />}
+  {activeTab === 'activity' && <Activity state={state} />}
   </>}
  </main></DateFormatContext.Provider>
 }

@@ -5755,7 +5755,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "71b05c8a776cc4e5e506cc28839c853d8828360cc76fe3cabcba3e5a5407d9ed",
+      "sha256": "0b48eb53be32f0296d056a2711330e495b1993374f358958c5c3598879175d6b",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
