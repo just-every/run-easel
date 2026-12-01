@@ -125,7 +125,8 @@
       "name": "model-browser",
       "browser": true,
       "commands": [
-        "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-model-calculation\" node tests/calculation-browser.mjs"
+        "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-model-calculation\" node tests/calculation-browser.mjs",
+        "EASEL_EVIDENCE=\"$RUNNER_TEMP/easel-grid\" node tests/grid-browser.mjs"
       ]
     }
   ],
@@ -177,6 +178,7 @@
     "tests/gauge-browser.mjs": [],
     "tests/gauge-schedule-browser.mjs": [],
     "tests/gauge-utilization.test.mjs": [],
+    "tests/grid-browser.mjs": [],
     "tests/grid.test.mjs": [],
     "tests/groups.test.mjs": [],
     "tests/headcount.test.mjs": [],

@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "75435e8031eec1d54f3eb7704421053dcc643f736f692269158d0a72e2c61975",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "f135a9612517151ce6330c26f71a905331dc6a72e28ee51146c50bf33cbf0e96",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "5278db6efd7bf2e4a9b6cdd05b56e2a1248d3e4020a15da23a6e9d0fce624677",
       "executable": false
     },
     "DEMO.md": {
@@ -2559,7 +2559,7 @@
       "executable": false
     },
     "src/easel/grid.ts": {
-      "sha256": "dbbde3b443da141fd18d8ca0ef021da989eb957484ff687cffce3fef09baf619",
+      "sha256": "d9417bebe1e83263c81dd8eab49ca8dc4f1048585ffb48ce8d8ee244aead7548",
       "executable": false
     },
     "src/easel/group-projections.ts": {
@@ -3179,7 +3179,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "92276b9b36b46288c7925c471094ba78448a2c8001fc5b40234f2da35bd2b10f",
+      "sha256": "07385c3559873d7eee984a8e9f9bce36e67b2277c083c3db090fc8bd1db0db15",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5999,7 +5999,7 @@
       "executable": false
     },
     "src/ui/plan.tsx": {
-      "sha256": "51be932bf430892ddbba8f7fb9b23155b624e727a1a5ba2d94ceaeca9a497eb5",
+      "sha256": "feb4fe25c5bf6b7002ca83b62c77093983087316c33211ce6d77daf0040e5e85",
       "executable": false
     },
     "src/ui/planning-grid.css": {
@@ -6007,7 +6007,7 @@
       "executable": false
     },
     "src/ui/planning-grid.tsx": {
-      "sha256": "ea8df0ea17a0e7e9092aa7539d6845ea2177d927901179b6245410f8bb71f9a9",
+      "sha256": "242ced94131a9d05a9a7bea17dbdb759765b1ddcfb5a2ef44cfde61296a012c5",
       "executable": false
     },
     "src/ui/position-payroll-fields.tsx": {
@@ -6599,15 +6599,15 @@
       "executable": false
     },
     "tests/grid-browser.mjs": {
-      "sha256": "4498103c976f34e9e8fcd792916b1c71db2b878ff10140b3063d8f3aeac5e277",
+      "sha256": "04ff4fa73baf776fb2b2a615c03b28a4274935979aef9025f9bb2000610386ab",
       "executable": false
     },
     "tests/grid-fixture.mjs": {
-      "sha256": "874bf7f8b3f1e91effc6fd9a4490c0982baff3b0271609985c9a5c70d97893e5",
+      "sha256": "d730c85a4103d255a045c75be90f52347e6452fb71be5a04a97ae3c43dd61ec7",
       "executable": false
     },
     "tests/grid.test.mjs": {
-      "sha256": "8d031c496f5a5eb9d8873839378298979df42ac32faa2165021ca113bd9a10c8",
+      "sha256": "984a74bb5734877aeb32d23b1b922d560c36541e62b9f38d927a886def60e85d",
       "executable": false
     },
     "tests/groups-browser.mjs": {
@@ -7131,7 +7131,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "063a573c926d041f4d1efb8cc0fc0a20a6021a9b91972ff0add28c3711736407",
       "executable": false
     },
     "vite.config.ts": {

@@ -4,6 +4,49 @@ import JSZip from 'jszip'
 import { harness } from './harness.mjs'
 import { acceptHistory, historyFile } from './history-fixture.mjs'
 
+test('MODEL-008: a new row and existing cells share one reviewed save and undo', async () => {
+ const h = await harness()
+ try {
+  await h.command('workspace', { name: 'Ridgeline Planning', currency: 'USD', planStart: '2025-01' })
+  const sales = await h.command('department', { name: 'Sales' }), other = await h.command('department', { name: 'Delivery' })
+  const line = await h.command('line', { name: 'Travel', type: 'operating-expense' })
+  const scenario = (await h.get('/api/easel/state')).scenarios.find(row => row.kind === 'budget').id
+  const month = '2025-01'
+  const existing = await h.command('schedule', { scenario, name: 'Airfare', line: line.id, department: sales.id, values: { [month]: '100' } })
+  const contributor = await h.person('sales@example.test', 'contributor', [sales.id])
+  const view = () => h.get(`/api/easel/scenario/${scenario}`)
+  const before = await view()
+  const request = {
+   scenario, revision: before.scenario.revision, newRow: { name: 'Hotels', line: line.id, department: sales.id },
+   changes: [{ schedule: existing.id, month, value: '120', address: 'A1' }, { schedule: 'new', month, value: '230', address: 'A2' }],
+  }
+  const unrequested = await h.command('grid-preview', request, contributor)
+  assert.ok(unrequested.refused.some(cell => cell.address === 'A2' && /not requested/.test(cell.error)))
+  await h.command('request-submissions', { scenario, departments: [sales.id] })
+  request.revision = (await view()).scenario.revision
+  const preview = await h.command('grid-preview', request, contributor)
+  assert.deepEqual(preview.refused, [])
+  const reviewed = { ...request, fingerprint: preview.fingerprint }
+  const preSave = await view()
+  await h.command('grid-save', { ...reviewed, newRow: { ...request.newRow, name: 'Changed after preview' } }, contributor, 409)
+  const invalid = { ...reviewed, changes: [request.changes[0], { ...request.changes[1], value: 'invalid' }] }
+  await h.command('grid-save', invalid, contributor, 400)
+  assert.deepEqual(await view(), preSave, 'A substituted row or invalid amount leaves both rows untouched')
+  const saved = await h.command('grid-save', reviewed, contributor)
+  assert.equal(saved.scenario.revision, request.revision + 1)
+  const after = await view()
+  const created = after.inputs.schedule.find(row => row.name === 'Hotels')
+  assert.equal(saved.changes[1].schedule, created.id)
+  assert.equal(after.calculation.cells.find(cell => cell.line === line.id && cell.department === sales.id && cell.month === month).amount, 35000)
+  const undo = { scenario, revision: after.scenario.revision }
+  await h.command('member', { email: 'sales@example.test', name: 'Sales', role: 'contributor', departments: [other.id] })
+  await h.command('grid-undo', undo, contributor, 403)
+  assert.deepEqual((await view()).inputs.schedule, after.inputs.schedule)
+  await h.command('grid-undo', undo)
+  assert.deepEqual((await view()).inputs.schedule, preSave.inputs.schedule)
+ } finally { await h.close() }
+})
+
 test('MODEL-008: exact grid operations, preview, split custody, revisions, traces and undo through HTTP', async () => {
  const h = await harness()
  try {

@@ -22,11 +22,11 @@ import { closedImportPeriods, reconciliation } from './actuals'
 import { actorNames } from './actor-names'
 import type { Context } from './context'
 import { type Calculation, type Source } from './engine'
-import { departments, INPUT_KINDS, lines, model, scenarioInputs, workspace } from './model'
+import { departments, INPUT_KINDS, lines, model, requireEditable, scenarioInputs, workspace } from './model'
 import { snapshot, snapshotList } from './store'
 import { frozenModel } from './reforecasts'
 import { semanticEqual } from './semantic'
-import { all, find, get, requireThat, type Access, type Data, type State } from './types'
+import { all, Fault, find, get, requireThat, type Access, type Data, type State } from './types'
 
 export { canSeeScenario } from './scenario-access'
 
@@ -116,7 +116,11 @@ export async function scenarioView(c: Context, id: string) {
  const m = frozen ?? model(c.s, id)
  const calc = frozen ? frozen.calculation : await workingCalculation(c, id)
  const actualsHistory = frozen ? (frozen.actualsHistory ?? { status: 'not-captured', cells: [], months: [], blockedMonths: [], missingMonths: [] }) : await historyOverlay(c, [...new Set(calc.months.flatMap(m => [m, addMonths(m, -12)]))],id)
- return { entity:ledgerEntity(c.s,id)??null,gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue ?? [], { months: calc.months.filter(month => !calc.actualsThrough || month > calc.actualsThrough) }), dimensionStructure: (m as Data).dimensionStructure ?? dimensionStructure(c.s), fiscal: fiscalSummary(m.workspace, scopedCalculation(c.s, c.x, calc, m.lines), m.lines), actualsHistory: filterHistory(c.x, actualsHistory), cashHealth: scopedReader(c.x) ? null : cashHealth(calc.cash, calc.actualsThrough, calc.currency, workspace(c.s).cashAgreement), scenario: { ...m.scenario, ledgerAllocations: undefined, ...(find(c.s, 'scenario-designation', sc.id) ? { official: find(c.s, 'scenario-designation', sc.id)!.official } : {}) } as Data, workspace: m.workspace, lines: m.lines, departments: m.departments, inputs: filterInputs(c.x, m.inputs, m.lines.filter(l => l.payroll).map(l => l.id), c.s), calculation: filterCalculation(c.x, calc, m.lines.filter(l => l.payroll).map(l => l.id), c.s) }
+ const gridDepartments = m.departments.filter(department => {
+  try { requireEditable(c.s, c.x, sc, department.id); return true }
+  catch (error) { if (error instanceof Fault) return false; throw error }
+ }).map(department => department.id)
+ return { entity:ledgerEntity(c.s,id)??null,gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue ?? [], { months: calc.months.filter(month => !calc.actualsThrough || month > calc.actualsThrough) }), dimensionStructure: (m as Data).dimensionStructure ?? dimensionStructure(c.s), fiscal: fiscalSummary(m.workspace, scopedCalculation(c.s, c.x, calc, m.lines), m.lines), actualsHistory: filterHistory(c.x, actualsHistory), cashHealth: scopedReader(c.x) ? null : cashHealth(calc.cash, calc.actualsThrough, calc.currency, workspace(c.s).cashAgreement), scenario: { ...m.scenario, ledgerAllocations: undefined, ...(find(c.s, 'scenario-designation', sc.id) ? { official: find(c.s, 'scenario-designation', sc.id)!.official } : {}) } as Data, workspace: m.workspace, lines: m.lines, departments: m.departments, gridDepartments, inputs: filterInputs(c.x, m.inputs, m.lines.filter(l => l.payroll).map(l => l.id), c.s), calculation: filterCalculation(c.x, calc, m.lines.filter(l => l.payroll).map(l => l.id), c.s) }
 }
 
 const comparable = (input: Data) => { const { id: _i, scenario: _s, ...rest } = input; return rest }
