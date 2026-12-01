@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Action, api, command, Field, Form, Person, Table, useDate, type D } from './shared'
 import { Dots, DotText } from './dots'
 
@@ -9,9 +9,12 @@ const CHANNEL: Record<string, string> = { email: 'Email', slack: 'Slack', teams:
 export function PlanningCalendar({ state }: { state: D }) {
  const displayDate = useDate()
  const [view, setView] = useState<D | null>(null), [error, setError] = useState('')
+ const [editing, setEditing] = useState<D | null>(null)
+ const editHeading = useRef<HTMLHeadingElement>(null)
  const finance = state.me.role === 'finance'
  const reload = async () => { try { setView(await api('calendar')); setError('') } catch (e) { setError((e as Error).message) } }
  useEffect(() => { void reload() }, [state])
+ useEffect(() => { if (editing) editHeading.current?.focus() }, [editing])
  const deptName = (id: string) => id ? state.departments.find((d: D) => d.id === id)?.name ?? id : 'Company-wide'
  return <section className="card" id="planning-calendar">
   <h2>Planning calendar</h2>
@@ -26,12 +29,28 @@ export function PlanningCalendar({ state }: { state: D }) {
      <td><span className="date-token">{displayDate(t.due)}</span></td>
      <td className="wrap">{t.reminderLabel}<small style={{ display: 'block' }}>Escalates {t.escalationLabel}</small></td>
      <td className="wrap"><span className="pill">{t.open ? 'Open' : t.doneLabel}</span>{t.completedAt && <Dots as="small"><Person state={state} email={t.completedBy} /><span className="date-token">{displayDate(t.completedAt)}</span></Dots>}</td>
-     <td>{t.open && t.source === 'calendar' && (finance || t.owners.includes(state.me.email)) && <Action label="Mark complete" run={async () => { await command('calendar-task-complete', { id: t.id, revision: t.revision }); await reload() }} />}</td>
+     <td>{t.open && t.source === 'calendar' && <>
+      {finance && <button type="button" className="quiet" onClick={() => setEditing(t)}>Edit task</button>}
+      {(finance || t.owners.includes(state.me.email)) && <Action label="Mark complete" run={async () => { await command('calendar-task-complete', { id: t.id, revision: t.revision }); if (editing?.id === t.id) setEditing(null); await reload() }} />}
+     </>}</td>
     </tr>)}
    </Table> : <p>No planning tasks for you.</p>}
    {finance && <>
-    <h3>New planning task</h3>
-    <TaskForm state={state} kinds={view.kinds} saved={reload} />
+    {editing ? <>
+     <h3 ref={editHeading} tabIndex={-1}>Edit {editing.name}</h3>
+     <button type="button" className="quiet" onClick={() => setEditing(null)}>Cancel editing</button>
+     <Form key={`${editing.id}:${editing.revision}`} submit="Save task changes" onSubmit={async ({ owner, due }) => {
+      const { id, revision, kind, name, department } = editing
+      await command('calendar-task-save', { id, revision, kind, name, department, owner, due })
+      setEditing(null)
+      await reload()
+     }}>
+      <TaskOwnerFields department={editing.department} owners={view.ownersByDepartment[editing.department] ?? []} owner={editing.owners[0]} due={editing.due} />
+     </Form>
+    </> : <>
+     <h3>New planning task</h3>
+     <TaskForm state={state} view={view} saved={reload} />
+    </>}
     <h3>Reminders</h3>
     <ReminderSettings view={view} saved={reload} />
     {view.canConnectNook && <NookConnection view={view} saved={reload} />}
@@ -49,19 +68,23 @@ export function PlanningCalendar({ state }: { state: D }) {
  </section>
 }
 
-function TaskForm({ state, kinds, saved }: { state: D; kinds: Record<string, string>; saved: () => Promise<void> }) {
+function TaskForm({ state, view, saved }: { state: D; view: D; saved: () => Promise<void> }) {
  const [department, setDepartment] = useState('')
- const members: D[] = state.members.filter((m: D) => m.active)
- const owners = department ? members.filter(m => m.role === 'contributor' && m.departments.includes(department)) : [state.me, ...members.filter(m => m.role === 'finance' && m.email !== state.me.email)]
  return <Form submit="Add task" onSubmit={async (v, form) => { await command('calendar-task-save', { kind: v.kind, name: v.name, department, owner: v.owner, due: v.due }); form.reset(); setDepartment(''); await saved() }}>
-  <Field label="Task" name="kind" options={Object.entries(kinds).map(([value, label]) => ({ value, label }))} />
+  <Field label="Task" name="kind" options={Object.entries<string>(view.kinds).map(([value, label]) => ({ value, label }))} />
   <Field label="Task name" name="name" />
   <label>Department<select aria-label="Department" value={department} onChange={e => setDepartment(e.target.value)}>
    <option value="">Company-wide (finance owns)</option>{state.departments.map((d: D) => <option key={d.id} value={d.id}>{d.name}</option>)}
   </select></label>
-  <Field key={department} label="Owner" name="owner" options={owners.map(m => ({ value: m.email, label: `${m.name} · ${m.email}` }))} hint={department ? 'An active contributor assigned to this department.' : 'Active finance.'} />
-  <Field label="Due date" name="due" type="date" />
+  <TaskOwnerFields department={department} owners={view.ownersByDepartment[department] ?? []} />
  </Form>
+}
+
+function TaskOwnerFields({ department, owners, owner, due }: { department: string; owners: { name: string; email: string }[]; owner?: string; due?: string }) {
+ return <>
+  <Field key={department} label="Owner" name="owner" defaultValue={owner} options={owners.map(m => ({ value: m.email, label: `${m.name} · ${m.email}` }))} hint={department ? 'An active contributor assigned to this department.' : 'Active finance.'} />
+  <Field label="Due date" name="due" type="date" defaultValue={due} />
+ </>
 }
 
 function ReminderSettings({ view, saved }: { view: D; saved: () => Promise<void> }) {

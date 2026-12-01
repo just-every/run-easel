@@ -13,14 +13,16 @@ import { all, choice, find, get, put, requireThat, text, uid, type Data } from '
 
 export const TASK_KINDS = { 'review-headcount': 'Review headcount', 'confirm-variances': 'Confirm variance explanations', other: 'Other planning task' } as const
 const DATE = /^\d{4}-\d{2}-\d{2}$/
-const validDate = (v: unknown) => typeof v === 'string' && DATE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v
+const validDate = (v: unknown) => typeof v === 'string' && DATE.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v
+const departmentContributor = (member: Data | undefined, department: string) =>
+ !!member?.active && member.role === 'contributor' && member.departments?.includes(department)
 
 export type CalendarTask = { id: string; source: 'calendar' | 'submission'; name: string; kind: string; department: string; owners: string[]; due: string; open: boolean; doneLabel: string; revision?: number; record: Data }
 
 /** Every dated task: finance-set calendar tasks and requested department submissions. */
 export function calendarTasks(c: Context): CalendarTask[] {
  const names = Object.fromEntries(departments(c.s).map(d => [d.id, d.name]))
- const contributors = (department: string) => all(c.s, 'member').filter(m => m.active && m.role === 'contributor' && m.departments?.includes(department)).map(m => m.email)
+ const contributors = (department: string) => all(c.s, 'member').filter(m => departmentContributor(m, department)).map(m => m.email)
  const tasks: CalendarTask[] = all(c.s, 'calendar-task').map(t => ({ id: t.id, source: 'calendar', name: t.name, kind: t.kind, department: t.department, owners: [t.owner], due: t.due, open: t.status === 'open', doneLabel: 'Completed', revision: t.revision, record: t }))
  for (const sub of all(c.s, 'submission').filter(s => s.due && validDate(s.due))) {
   const scenario = find(c.s, 'scenario', sub.scenario)
@@ -41,8 +43,16 @@ export async function eligibleOwner(c: Context, task: { department: string; sour
  const native = await c.db.prepare("SELECT role FROM oa_operators WHERE email=? AND status='active'").bind(email).first<{ role: string }>()
  if (!native) return false
  if (!task.department) return ['owner', 'admin'].includes(native.role)
- const m = find(c.s, 'member', email)
- return !!m?.active && m.role === 'contributor' && m.departments?.includes(task.department)
+ return departmentContributor(find(c.s, 'member', email), task.department)
+}
+
+async function ownersByDepartment(c: Context) {
+ const { results } = await c.db.prepare("SELECT email,display_name AS name,role FROM oa_operators WHERE status='active' ORDER BY email").all<{ email: string; name: string; role: string }>()
+ return Object.fromEntries(['', ...departments(c.s).map(d => d.id)].map(department => [department, results.flatMap(({ email, name, role }) => {
+  const member = find(c.s, 'member', email)
+  const eligible = department ? departmentContributor(member, department) : ['owner', 'admin'].includes(role)
+  return eligible ? [{ email, name: department ? member!.name : name }] : []
+ })]))
 }
 
 const sees = (c: Context, task: CalendarTask) => c.x.role === 'finance' || (c.x.role === 'contributor' && task.owners.includes(c.x.actor.email) && (!task.department || c.x.departments.includes(task.department)))
@@ -59,6 +69,7 @@ export async function calendarView(c: Context, env: Bindings) {
   .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt) || a.id.localeCompare(b.id))
  return {
   zone, tasks, deliveries, kinds: TASK_KINDS,
+  ...(finance ? { ownersByDepartment: await ownersByDepartment(c) } : {}),
   schedule: schedule ? { enabled: schedule.enabled, channels: schedule.channels, revision: schedule.revision, ...(finance ? { configuredBy: schedule.configuredBy, configuredAt: schedule.configuredAt, paused: schedule.enabled && !operator ? 'The person who turned reminders on is no longer an active owner or admin; turn reminders on again.' : null } : {}) } : null,
   channels: finance ? await channelStatus(c, env) : null,
   canConnectNook: c.x.actor.baseRole === 'owner' && !c.x.actor.token,

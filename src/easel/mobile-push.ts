@@ -15,7 +15,7 @@ type Source = 'notification' | 'calendar-delivery'
 async function readable(c: Context, source: Source, n: Data) {
  if (source === 'notification') return canReadNotification(c, n)
  const task = calendarTasks(c).find(t => t.id === n.task)
- if (!task?.open || !find(c.s, 'calendar-schedule', 'main')?.enabled) return false
+ if (!task?.open || task.due !== n.due || task.department !== n.department || !find(c.s, 'calendar-schedule', 'main')?.enabled) return false
  return n.kind === 'reminder' ? task.owners.includes(n.recipient) && await eligibleOwner(c, task, n.recipient) : (await financeEmails(c.db)).includes(n.recipient)
 }
 

@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "db2cd48aff44af7433fded840035852852e3c24da52deadee5a9881fb3fb0fcc",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "3ab6c4838281101f1309eaedde32f5e06e7087264f4bc9075416670c20b367d6",
       "executable": false
     },
     "DEMO.md": {
@@ -191,7 +191,7 @@
       "executable": false
     },
     "docs/budget-cycle.md": {
-      "sha256": "1dae5f7ca3999223860788eb108a80699784a12c666b5d4d84757c01b31cc173",
+      "sha256": "62d8068af2e7d7db1e4ae82b47f5c529230f9b476978d087e4776d7781b840ad",
       "executable": false
     },
     "docs/build-the-plan.md": {
@@ -2191,7 +2191,7 @@
       "executable": false
     },
     "src/easel/calendar-dispatch.ts": {
-      "sha256": "eb00b42dfbee8418a8180f4f82a41478afb79383755d78d6507e0f63731f3c95",
+      "sha256": "12a983791a211640c9668c4b52e082dd1b9889f5b273c7ecb43c3165964cba45",
       "executable": false
     },
     "src/easel/calendar-time.ts": {
@@ -2199,7 +2199,7 @@
       "executable": false
     },
     "src/easel/calendar.ts": {
-      "sha256": "f00f4135b36a660d052714da5cb39445e1040cff23cb4eca19e29449242dae2a",
+      "sha256": "2aa54409bd26fe820dd87768628169383faec6afaf25b68806fc01ab075928a4",
       "executable": false
     },
     "src/easel/cash-alert-check.ts": {
@@ -2711,7 +2711,7 @@
       "executable": false
     },
     "src/easel/mobile-push.ts": {
-      "sha256": "e699a5bb0a651389cd43952496a75ef91392c85e192ffcc9fbb79c0db21b400e",
+      "sha256": "61c8921f435eaba67012b4d0794e4198e14d4ec322f9635553194dff5e9c2f46",
       "executable": false
     },
     "src/easel/model.ts": {
@@ -5791,7 +5791,7 @@
       "executable": false
     },
     "src/ui/calendar.tsx": {
-      "sha256": "5053906de08906600ce2039de9b490c43546412f65aaf68dec299c2f352a54b9",
+      "sha256": "b7f83dff2fd697a7a224d59cffc2694613057ff63d439327f58939733cc482d4",
       "executable": false
     },
     "src/ui/cash-alerts.tsx": {
@@ -6342,8 +6342,12 @@
       "sha256": "639b760c79fa53e442105fcabccd471af951bd0168b73b3c095ae7200fd50d15",
       "executable": false
     },
+    "tests/calendar-reschedule-browser.mjs": {
+      "sha256": "73bbb4221c5d2a35eb485f3a4c344f4723d5728de6f38cb1576f9504747421b8",
+      "executable": false
+    },
     "tests/calendar.test.mjs": {
-      "sha256": "6df028268ef64d166d50e4ec3314e12a1301c30a12d50bb223aa304061303a79",
+      "sha256": "89361aeaf93cd638fa605182d5ff8768462dbf4ba012bcabe52842733019c5c5",
       "executable": false
     },
     "tests/cash-alerts-browser.mjs": {
@@ -7131,7 +7135,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "d9c2d9b5a260ff5435139fc0ac5adb8b9c303c527360958b9e6fa2cc10b2da8f",
       "executable": false
     },
     "vite.config.ts": {

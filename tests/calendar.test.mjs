@@ -3,6 +3,41 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 
 const NOOK_TOKEN='nookit_abcdefghijklmnopqrstuvwxyz0123456789'
+test('CYCLE-001 only finance can revise an open task, and a superseded reminder cannot be retried', async t => {
+ let now = '2026-10-26T12:00:00.000Z', mailStatus = 422
+ const h = await harness({ now: () => now, mailResponse: message => Response.json({ id: crypto.randomUUID() }, { status: message.subject.startsWith('Reminder:') ? mailStatus : 200 }) })
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const eng = await h.command('department', { name: 'Engineering' })
+ const owner = 'engineering@example.test'
+ const contributor = await h.person(owner, 'contributor', [eng.id])
+ const fields = { kind: 'review-headcount', name: 'Review headcount', department: eng.id, owner, due: '2026-10-30' }
+ const task = await h.command('calendar-task-save', fields)
+ await h.command('calendar-schedule-save', { enabled: true })
+ const worker = await h.mf.getWorker()
+ now = '2026-10-29T13:00:00.000Z'
+ await worker.scheduled({ cron: '*/15 * * * *' })
+ const previous = (await h.get('/api/easel/calendar')).deliveries.find(d => d.task === task.id)
+ assert.equal(previous.status, 'pending')
+ assert.equal(previous.attempts, 1)
+
+ const edit = { ...fields, id: task.id, revision: task.revision, due: '2026-11-03' }
+ await h.command('calendar-task-save', edit, contributor, 403)
+ const updated = await h.command('calendar-task-save', edit)
+ await h.command('calendar-task-save', { ...edit, due: '2026-11-04' }, h.owner, 409)
+ const sent = h.messages.length
+ await h.command('calendar-delivery-retry', { id: previous.id })
+ assert.equal(h.messages.length, sent)
+ assert.equal((await h.get('/api/easel/calendar')).deliveries.find(d => d.id === previous.id).status, 'blocked')
+
+ mailStatus = 200
+ now = '2026-11-02T14:00:00.000Z'
+ await worker.scheduled({ cron: '*/15 * * * *' })
+ assert.deepEqual(h.messages.slice(sent).map(m => m.subject), ['Reminder: Review headcount is due 2026-11-03'])
+ const done = await h.command('calendar-task-complete', { id: task.id, revision: updated.revision }, contributor)
+ await h.command('calendar-task-save', { ...edit, revision: done.revision }, h.owner, 409)
+})
+
 test('CYCLE-001 planning calendar reminds owners in the company zone, cancels on submission, escalates to finance and stays private in shared chat',async t=>{
  let now='2026-10-26T12:00:00.000Z',teamsStatus=302,submissionMail=422,companyOverdueMail=200
  const chats=[]

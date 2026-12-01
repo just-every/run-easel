@@ -66,6 +66,7 @@ export async function deliverCalendar(ids: string[], original: Bindings, open: O
   const record = (status: string, reason: string, extra: Data = {}) => { put(c.s, 'calendar-delivery', id, { ...d, ...extra, status, reason, history: [...d.history, { status, at: c.now, reason }] }); c.activity.push({ action: 'calendar-delivery-result', record: id, detail: { status, reason, channel: d.channel } }) }
   let blocked = ''
   if (!task?.open) blocked = 'The task was completed before sending'
+  else if (task.due !== d.due || task.department !== d.department) blocked = 'The task schedule or department changed before sending'
   else if (d.channel === 'email') blocked = d.kind === 'reminder' ? (task.owners.includes(d.recipient) && await eligibleOwner(c, task, d.recipient) ? '' : 'The recipient is no longer an active owner of this task')
    : ((await financeEmails(c.db)).includes(d.recipient) ? '' : 'The recipient is no longer active finance')
   else if (!(find(c.s, 'calendar-schedule', 'main')?.channels ?? []).includes(d.channel) || !(await chatReady(c, env, d.channel))) blocked = 'This chat channel is no longer turned on and configured'

@@ -44,6 +44,7 @@
       "browser": true,
       "commands": [
         "pnpm exec rer build",
+        "node tests/calendar-reschedule-browser.mjs",
         "node tests/approval-chains-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",
@@ -146,6 +147,7 @@
     "tests/calculation-background.mjs": [],
     "tests/calculation-browser.mjs": [],
     "tests/calendar-browser.mjs": [],
+    "tests/calendar-reschedule-browser.mjs": [],
     "tests/calendar.test.mjs": [],
     "tests/cash-alerts-browser.mjs": [],
     "tests/cash-alerts.test.mjs": [],
