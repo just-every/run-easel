@@ -1,5 +1,6 @@
 import { monthLabel } from './months'
 import { usDate } from './date-format'
+import { formatHundredths, formatMoney } from './units'
 import type { Data } from './types'
 
 /** Format captured dates without changing the evidence stored in the snapshot. */
@@ -17,3 +18,9 @@ export function packDate(body: Data, value?: string | null): string {
 }
 
 export const packChartMonth = (month: string) => monthLabel(month).replace(/ (\d{2})(\d{2})$/, ' $2')
+
+export function packKpiValue(value: number | null | undefined, unit: string, currency: string, unavailable = '—'): string {
+ if (value == null) return unavailable
+ if (unit === 'months') return `${formatHundredths(value)} months`
+ return unit === 'count' ? String(value) : formatMoney(value, currency)
+}

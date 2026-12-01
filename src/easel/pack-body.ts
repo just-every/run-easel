@@ -4,6 +4,7 @@ import { ledgerEntity } from './ledger-scope'
 // draft shows them live and records their fingerprint; publication freezes
 // exactly the fingerprinted numbers into an immutable snapshot.
 import { workingCalculation } from './calculation'
+import { cashHealth } from './cash-health'
 import { fiscalSummary } from './fiscal-summary'
 import { aggregateFinancing } from './financing-view'
 import type { Context } from './context'
@@ -58,7 +59,8 @@ function periodRows(parts: Rows[], months: string[]): Rows {
 
 /** Everything a pack states about its numbers; decisions and publication details are added at publication. */
 export async function packNumbers(c: Context, pack: Data) {
- const s = c.s, w:Data = {...workspace(s),currency:model(s,pack.forecast).workspace.currency}, months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
+ const s = c.s, w = workspace(s), forecastModel = model(s, pack.forecast), entity = ledgerEntity(s, pack.forecast)
+ const months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
  const parts = await monthRows(c,months,pack.forecast), v = periodRows(parts, months)
  for (const mv of parts) {
   for (const row of mv.rows) {
@@ -76,11 +78,26 @@ export async function packNumbers(c: Context, pack: Data) {
  const total = (calc: Data, id: string, ms: string[]) => sum(ms.map(m => calc.lineTotals[id]?.[m] ?? 0))
  const lineRows = reportLines.map(l => ({ line: l.name, type: l.type, actual: total(forecastCalc, l.id, months), budget: total(budget.body.calculation, l.id, months), ytdActual: total(forecastCalc, l.id, ytd), ytdBudget: total(budget.body.calculation, l.id, ytd) }))
  const profitOf = (calc: Data) => { const rows = calc.profit.filter((p: Data) => months.includes(p.month)); return rows.length === 1 ? rows[0] : { month: last, ...Object.fromEntries(['revenue', 'costOfSales', 'operatingExpenses', 'grossMargin', 'profit'].map(k => [k, sum(rows.map((r: Data) => r[k]))])) } }
- const batches = all(s, 'batch').filter(x => x.status === 'accepted' && x.entity===ledgerEntity(s,pack.forecast) && x.periods.some((p: string) => months.includes(p))).map(x => ({ file: x.file, sha256: x.sha256, rows: x.accepted, acceptedBy: x.acceptedBy, acceptedAt: x.acceptedAt }))
+ const batches = all(s, 'batch').filter(x => x.status === 'accepted' && x.entity === entity && x.periods.some((p: string) => months.includes(p))).map(x => ({ file: x.file, sha256: x.sha256, rows: x.accepted, acceptedBy: x.acceptedBy, acceptedAt: x.acceptedAt }))
  const cashRow = (m: string) => forecastCalc.cash.find(x => x.month === m)
  const budgetCash = (m: string) => budget.body.calculation.cash.find((b: Data) => b.month === m)?.closing ?? null
  const headcount = (calc: Data, m: string) => sum(Object.values(calc.headcount as Record<string, Record<string, number>>).map(byMonth => byMonth[m] ?? 0))
  const revenueIds = reportLines.filter(l => l.type === 'revenue').map(l => l.id)
+ // Stripe accepts one account-wide total per forecast month. Other planning
+ // drivers do not imply missing Stripe coverage or an entity breakdown.
+ const accepted = forecastModel.inputs.revenue
+  .filter(r => ['customers', 'seats'].includes(r.kind) && r.start <= last && revenueIds.includes(r.line))
+  .flatMap(r => r.billingActuals?.[last] ? [r.billingActuals[last]] : [])
+ const billing = !entity && accepted.length === 1 ? accepted[0] : undefined
+ const billingCurrency = billing?.currency ?? (billing && all(s, 'billing-review').find(r => r.digest === billing.digest)?.currency)
+ const arr = billingCurrency === forecastCalc.currency ? billing.arrCents : null
+ const missingActuals = forecastCalc.months.some(m => m <= last && forecastCalc.warnings.includes(`${monthLabel(m)} is closed but has no accepted actuals`))
+ const finalCash = cashRow(last)
+ const trailingCash = forecastCalc.cash.filter(m => m.month <= last).slice(-3)
+ const cash = missingActuals || !finalCash || finalCash.incompleteReasons?.length ? undefined : finalCash
+ const runway = cash && trailingCash.every(m => !m.incompleteReasons?.length)
+  ? cashHealth(trailingCash, forecastCalc.actualsThrough, forecastCalc.currency).months.at(-1)
+  : undefined
  const chartMonths = ytd
  const numbers = {
   currency: forecastCalc.currency,
@@ -94,6 +111,9 @@ export async function packNumbers(c: Context, pack: Data) {
    { key: 'profit', label: 'Profit', actual: profitOf(forecastCalc).profit, budget: profitOf(budget.body.calculation).profit, unit: 'money' },
    { key: 'closingCash', label: 'Closing cash', actual: cashRow(last)?.closing ?? null, budget: budgetCash(last), unit: 'money' },
    { key: 'headcount', label: 'Planned headcount', actual: headcount(forecastCalc, last), budget: headcount(budget.body.calculation, last), unit: 'count' },
+   { key: 'arr', label: 'ARR', actual: arr, unit: 'money' },
+   { key: 'burn', label: 'Net burn', actual: cash ? cash.payments - cash.collections : null, unit: 'money' },
+   { key: 'runway', label: 'Runway', actual: runway?.runwayBasis === 'cash-exhausted' ? 0 : runway?.runwayHundredths ?? null, unit: 'months' },
   ],
   charts: [
    { id: 'revenue', title: 'Revenue by month, actual against budget', kind: 'bars', months: chartMonths, series: [

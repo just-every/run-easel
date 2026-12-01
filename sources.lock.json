@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b4905f1682765c746e8057897e01eb6c3819f58b1ccf1f8cd9d75c44513400b5",
+      "sha256": "151c4a89bca69e5414b064c12c2233d89aa3919da65d8f537370f2bd2e5d5a09",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f790a9c650a6810770a5a8aed75b59de6c8ed6e28ad0b9b446ab9ab911a52d77",
+      "sha256": "635b83f9fa08e9fbdb574a3e17648d8fad9d84059820485200d74ef25c6d57c3",
       "executable": false
     },
     "DEMO.md": {
@@ -2175,7 +2175,7 @@
       "executable": false
     },
     "src/easel/billing-import.ts": {
-      "sha256": "1056307219c2ba7053169bbfb1a7a119c907a79cafb853e2f364a46535920cd2",
+      "sha256": "e3ff184818e31849928bf8aff060e5328e5db685be29c4474b14c2a07b2f0ac4",
       "executable": false
     },
     "src/easel/billing-metrics.ts": {
@@ -2867,15 +2867,15 @@
       "executable": false
     },
     "src/easel/pack-blocks.ts": {
-      "sha256": "ead3497b48bc3e1dbffc73be4fc64fe5bdc280b711cf3193fae0cfb95bee0377",
+      "sha256": "43a92670edf079635fa5cdc01c3f6bf319390d111ea0b7bbaf0679c23be4d341",
       "executable": false
     },
     "src/easel/pack-body.ts": {
-      "sha256": "3009c450c5563c3961a4ba3e230dabb5cdb594ea48558d806f0fa3585d95cafc",
+      "sha256": "7e5cc11c89cc478c6fa3335d33a82662e1158ab4b357cd91c7ab7beb24225de3",
       "executable": false
     },
     "src/easel/pack-documents.ts": {
-      "sha256": "0e902869f25624ccd4b78a68ebd8b3b1a4618c750eeb42f20ac3fff78a8fc407",
+      "sha256": "741aba93a9b72c67d30cdc6445e579abcd1aa04c68a54b55eb6416abac763dfa",
       "executable": false
     },
     "src/easel/pack-formats.ts": {
@@ -2891,7 +2891,7 @@
       "executable": false
     },
     "src/easel/pack-presentation.ts": {
-      "sha256": "e452de376e9a91ddf2575259031f33e71d384997eedc196adc10e7f7c1728568",
+      "sha256": "94164268b5c825aecd2b7670473554ffb1cea3217b8231e3ec0acdacb206bd51",
       "executable": false
     },
     "src/easel/pack-preview.ts": {
@@ -2911,7 +2911,7 @@
       "executable": false
     },
     "src/easel/pack-workbook.ts": {
-      "sha256": "079a98365067d3127872cc2607b391e429fe896eb29b3a24006d570c7714ae17",
+      "sha256": "8a09207c4e25bdced8737f7e57774845115242a4ee8cb5fd5acaa2ad14145d99",
       "executable": false
     },
     "src/easel/pantry-cash.ts": {
@@ -6355,7 +6355,7 @@
       "executable": false
     },
     "tests/board-pack.test.mjs": {
-      "sha256": "28af731dbee16051725329f9cbb35f7570132b03acb4208898fd94a5a67f5c1f",
+      "sha256": "d043dba2c846d36f9e9f5e0f286e2de9b79789e90c5ed62f766e71f931cb9d38",
       "executable": false
     },
     "tests/browser-identity.mjs": {

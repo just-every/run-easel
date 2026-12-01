@@ -3,7 +3,7 @@
 // Blocks are built only from the immutable snapshot body.
 import { monthLabel } from './months'
 import { formatMoney } from './units'
-import { packDate } from './pack-presentation'
+import { packDate, packKpiValue } from './pack-presentation'
 import type { Data } from './types'
 
 export type Chart = { title: string; months: string[]; series: { name: string; values: number[] }[] }
@@ -23,7 +23,12 @@ export function packBlocks(sn: Data): { title: string; subtitle: string; blocks:
  blocks.push({ type: 'text', text: `Approved budget revision ${b.budget.revision}, approved by ${b.budget.approvedBy?.name ?? ''} on ${packDate(b, b.budget.approvedAt)}. Forecast ${b.forecast.name} revision ${b.forecast.revision}, actuals through ${monthLabel(b.forecast.actualsThrough)}.` })
  if (has(b, 'kpis') && b.kpis) {
   blocks.push({ type: 'heading', text: 'Key figures' })
-  table(['KPI', 'Actual', 'Budget', 'Difference'], b.kpis.map((k: Data) => { const f = (n: number | null) => k.unit === 'count' ? (n === null ? '—' : String(n)) : money(n); return [k.label, f(k.actual), f(k.budget), k.actual === null || k.budget === null ? '—' : f(k.actual - k.budget)] }))
+  table(['KPI', 'Actual', 'Budget', 'Difference'], b.kpis.map((k: Data) => [
+   k.label,
+   packKpiValue(k.actual, k.unit, cur, k.budget === undefined ? 'Unavailable' : '—'),
+   packKpiValue(k.budget, k.unit, cur),
+   k.actual == null || k.budget == null ? '—' : packKpiValue(k.actual - k.budget, k.unit, cur),
+  ]))
  }
  if (has(b, 'statements') && b.lines) {
   blocks.push({ type: 'heading', text: `Profit and loss, ${b.label ?? monthLabel(b.month)}` })
