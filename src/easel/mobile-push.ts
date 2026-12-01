@@ -24,7 +24,7 @@ export async function deliverMobilePush(ids: string[], source: Source, env: Bind
  for (const sourceId of ids) {
   let c = await open()
   const n = find(c.s, source, sourceId)
-  if (!n || source === 'calendar-delivery' && n.channel !== 'email') continue
+  if (!n || n.privateSlack || source === 'calendar-delivery' && n.channel !== 'email') continue
   const devices = all(c.s, 'mobile-device').filter(d => d.status === 'active' && d.email === n.recipient)
   const planned: string[] = []
   for (const d of devices) {

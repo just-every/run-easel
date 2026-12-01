@@ -16,7 +16,7 @@ export const shortName = (scenario: D) => scenario.kind === 'forecast' ? 'Foreca
 const monthShort = (m: string) => monthLabel(m).split(' ')[0]
 export const windowText = (tree: Tree) => tree.from === tree.month ? monthShort(tree.month) : `${monthShort(tree.from)}–${monthShort(tree.month)}`
 
-export function RootCard({ tree, months, forecast, option, optionName }: { tree: Tree; months: string[]; forecast: number[]; option: number[] | null; optionName: string }) {
+export function RootCard({ tree, months, forecast, option, optionName }: { tree: Tree; months: string[]; forecast: number[]; option: (number | null)[] | null; optionName: string }) {
  const short = tree.floor !== null && tree.value < tree.floor ? tree.floor - tree.value : 0
  return <article className="t-card t-root" data-node="root" aria-labelledby="t-root-title">
   <Dots as="h2" id="t-root-title" itemClass={when}>Lowest cash{monthLabel(tree.month)}</Dots>

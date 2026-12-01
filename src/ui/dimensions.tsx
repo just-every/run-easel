@@ -40,10 +40,25 @@ export const dimensionValues = (b: D) => Object.fromEntries(Object.entries(b).fi
 
 export function DimensionPlan({ state, view, refresh }: Pick<Shared, 'state' | 'refresh'> & { view: D }) {
  const [dimension, setDimension] = useState(''), [member, setMember] = useState(''), [actuals, setActuals] = useState(false)
- const [report, setReport] = useState<D | null>(null), [error, setError] = useState('')
+ const [memberSearch, setMemberSearch] = useState('')
+ const [result, setResult] = useState<{ path: string; view: D; report?: D; error?: string } | null>(null)
  const structure = view.dimensionStructure ?? { dimension: [], 'dimension-member': [] }
- const path = `dimension-report/${actuals ? 'actuals' : view.scenario.id}?${new URLSearchParams({ ...(dimension ? { dimension } : {}), ...(member ? { member } : {}),...(actuals&&view.entity?{entity:view.entity}:{}) })}`
- useEffect(() => { let live = true; setReport(null); setError(''); api(path).then(r => { if (live) setReport(r) }).catch(e => { if (live) setError(e.message) }); return () => { live = false } }, [path, view])
+ const query = memberSearch.trim().toLowerCase()
+ const members = structure['dimension-member'].filter((m: D) => m.dimension === dimension)
+ const matchesSearch = (m: D) => m.name.toLowerCase().includes(query)
+ const memberOptions = members.filter((m: D) => m.id === member || matchesSearch(m))
+ const resource = `dimension-report/${actuals ? 'actuals' : view.scenario.id}`
+ const params = new URLSearchParams({ ...(dimension ? { dimension } : {}), ...(member ? { member } : {}), ...(actuals && view.entity ? { entity: view.entity } : {}) })
+ const path = `${resource}?${params}`
+ const { report, error } = result?.path === path && result.view === view ? result : {}
+ useEffect(() => {
+  let live = true
+  api(path).then(
+   report => { if (live) setResult({ path, view, report }) },
+   error => { if (live) setResult({ path, view, error: error.message }) },
+  )
+  return () => { live = false }
+ }, [path, view])
  const inputOptions = Object.entries(view.inputs).flatMap(([kind, rows]) => (rows as D[]).map(row => ({ value: `${kind}|${row.id}`, label: row.name ?? row.title ?? kind })))
  return <section className="card" aria-label="Dimension planning and reports">
   <h2>Dimension planning and reports</h2>
@@ -51,13 +66,15 @@ export function DimensionPlan({ state, view, refresh }: Pick<Shared, 'state' | '
    <Field label="Input to classify" name="input" options={inputOptions} /><DimensionFields structure={structure} />
   </Form>}
   <div className="row controls">
-   <label>Report dimension<select aria-label="Report dimension" value={dimension} onChange={e => { setDimension(e.target.value); setMember('') }}><option value="">All dimensions</option>{options(structure.dimension).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-   <label>Report member<select aria-label="Report member" value={member} onChange={e => setMember(e.target.value)}><option value="">All members</option>{options(structure['dimension-member'].filter((m: D) => m.dimension === dimension)).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+   <label>Report dimension<select aria-label="Report dimension" value={dimension} onChange={e => { setDimension(e.target.value); setMember(''); setMemberSearch('') }}><option value="">All dimensions</option>{options(structure.dimension).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+   {dimension && <label>Search report members<input type="search" value={memberSearch} onChange={e => setMemberSearch(e.target.value)} /></label>}
+   <label>Report member<select aria-label="Report member" value={member} onChange={e => { setMember(e.target.value); setMemberSearch('') }}><option value="">All members</option>{options(memberOptions).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
    <label className="check"><input aria-label="Accepted dimension actuals" type="checkbox" checked={actuals} onChange={e => setActuals(e.target.checked)} />Accepted actuals</label>
   </div>
+  {query && !members.some(matchesSearch) && <p role="status">No report members match this search.</p>}
   {error && <p role="alert" className="error">{error}</p>}
   {report && <>
-   <p><a href={`/api/easel/dimension-report/${actuals ? 'actuals' : view.scenario.id}/document.xlsx?${path.split('?')[1]}`} download>Download dimension report Excel</a></p>
+   <p><a href={`/api/easel/${resource}/document.xlsx?${params}`} download>Download dimension report Excel</a></p>
    {report.blocked.length > 0 && <p role="status">Some source members need mapping. Dependent line cells are unavailable; independent lines remain readable.</p>}
    <Table caption="Dimension rollups" heads={['Dimension / member', ...report.months.map(monthLabel)]}>{report.dimensions.flatMap((d: D) => d.members.map((m: D) => <tr key={`${d.id}:${m.id}`}><th scope="row">{d.name}: {m.name}{m.rollup ? ' (rollup)' : ''}</th>{report.months.map((month: string) => <td className="num" key={month}>{m.amounts[month] === null ? 'Unavailable' : money(m.amounts[month], report.currency)}</td>)}</tr>))}</Table>
    <Table caption="Account hierarchy subtotals" heads={['Account group', ...report.months.map(monthLabel)]}>{report.accountHierarchy.map((g: D) => <tr key={g.id}><th scope="row">{g.name}</th>{report.months.map((month: string) => <td key={month} className="num">{g.amounts[month] === null ? 'Unavailable' : money(g.amounts[month], report.currency)}</td>)}</tr>)}</Table>

@@ -18,6 +18,6 @@
   "verifyWorkflow": "Verify",
   "setup": {
     "path": "rer-setup.json",
-    "sha256": "a881b06d2799b7e488e5541abfee4367d30e90be8dddfaf7e3dc309aa3485b3b"
+    "sha256": "30b47ba8f46b4fa855c647709771e1efb843407be48bd40e2fce0da2fbadded6"
   }
 }

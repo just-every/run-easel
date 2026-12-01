@@ -1,10 +1,111 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createPortability } from '@runeditrun/rer/modules/portability'
+import { exportArchive, importArchive } from '@runeditrun/rer/modules/portability/files'
+import { easelPolicy } from '../scripts/installer/easel-policy.mjs'
 import { harness } from './harness.mjs'
+import { billingGrant } from './billing-fixture.mjs'
+import { churnBillingHistory, churnExplanations, closeMonths, csv, months, prepareChurnForecast } from './forecast-learning-fixture.mjs'
 
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
-const months = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
-const csv = (month, rows) => ({ filename: `gl-${month}.csv`, csv: `Date,Account,Department,Amount\n${rows.map(([account, amount]) => `${month}-28,${account},Sales,${amount}`).join('\n')}\n`, columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive' })
+test('AGENT-004 reviewed customer churn improves kept forecasts and changes the working rate only on promotion', async t => {
+ const h = await harness({ now: () => '2026-09-15T12:00:00.000Z', outbound: churnBillingHistory() }); t.after(() => h.close())
+ const { forecast, reviewed, other, line, department } = await prepareChurnForecast(h)
+ const scenario = id => h.get(`/api/easel/scenario/${id}`)
+ const current = () => scenario(forecast.id)
+ const learning = () => h.get(`/api/easel/forecast-learning/${forecast.id}`)
+ const measureKey = `customer-churn:${reviewed.originId}`
+ const churn = async () => (await learning()).measures.find(m => m.key === measureKey)
+ const input = (view, origin = reviewed.originId) => view.inputs.revenue.find(r => r.originId === origin)
+ const kept = await Promise.all((await current()).scenario.priorForecasts.map(k => h.get(`/api/easel/snapshot/${k.snapshot}`)))
+ const post = async (path, body) => {
+  const r = await h.send(`/api/easel/${path}`, body, h.owner)
+  assert.equal(r.status, 200, r.text)
+  return r.value
+ }
+ await post('connections/stripe/connect', billingGrant)
+ const pull = async (from, to) => {
+  const view = await current()
+  const payload = { scenario: forecast.id, driver: input(view).id, scenarioRevision: view.scenario.revision, from, to, explanations: churnExplanations }
+  const preview = await post('billing/preview', payload)
+  assert.equal(await churn(), undefined, 'preview alone supplies no evidence')
+  return post('billing/accept', { ...payload, digest: preview.digest })
+ }
+ assert.match((await learning()).churn, /review and accept closed months/i)
+ await pull('2026-01', '2026-05')
+ const short = await churn()
+ assert.equal(short.rateBps, 2000)
+ assert.equal(short.samples, 4, 'A month without opening customers does not provide a churn observation')
+ assert.equal(short.backtest.forecasts[0].baseline, 300000, 'A reviewed month with no opening customers still provides an MRR comparison')
+ assert.equal(short.backtest.keptForecasts, 5, 'unreviewed months cannot add backtests')
+ assert.equal(short.suggestion.eligible, false)
+ assert.match(short.suggestion.reasons.join(' '), /at least 6 kept forecasts with comparable reviewed billing/)
+ await h.command('learning-propose', { scenario: forecast.id, measure: measureKey, evidence: short.evidenceSha }, h.owner, 409)
+ await post('billing/undo', { scenario: forecast.id, driver: input(await current()).id, scenarioRevision: (await current()).scenario.revision })
+ assert.equal(await churn(), undefined, 'undone billing reviews supply no evidence')
+ const accepted = await pull('2026-02', '2026-08')
+ assert.deepEqual(accepted.bridge.map(row => [row.openingCustomers, row.churnedCustomers]), Array.from({ length: 7 }, () => [10, 2]))
+
+ const measure = await churn()
+ assert.deepEqual((await learning()).measures.map(m => m.key), [measureKey])
+ assert.deepEqual([measure.samples, measure.rateBps, measure.suggestion.effectiveFrom], [7, 2000, '2026-09'])
+ assert.match(measure.evidence, /14 customer losses across 70 opening customers/)
+ assert.equal(measure.backtest.keptForecasts, 8)
+ assert.equal(measure.backtest.baselineError, 4060000)
+ assert.deepEqual(measure.backtest.forecasts[0], { month: '2026-01', baseline: 700000, revised: 0 })
+ assert.deepEqual(measure.backtest.forecasts.at(-1), { month: '2026-08', baseline: 160000, revised: 112000 }, 'the August revision preserves the customer base forecast through July')
+ assert.ok(measure.backtest.revisedError < measure.backtest.baselineError)
+ assert.equal(measure.backtest.lowerOn, 8)
+ assert.equal(measure.suggestion.eligible, true, measure.suggestion.reasons.join(' '))
+ const before = await current()
+ const propose = { scenario: forecast.id, measure: measureKey, evidence: measure.evidenceSha }
+ const contributor = await h.person('sales@example.test', 'contributor', [department.id])
+ await h.get(`/api/easel/forecast-learning/${forecast.id}`, contributor, 403)
+ await h.command('learning-propose', propose, contributor, 403)
+ await h.command('learning-propose', { ...propose, evidence: short.evidenceSha }, h.owner, 409)
+ const proposal = await h.command('learning-propose', propose)
+ assert.equal(proposal.proposalStatus, 'draft')
+ assert.deepEqual(proposal.learning.changes, [{ kind: 'revenue', originId: reviewed.originId, name: 'Subscriptions', field: 'churnBps', from: 0, to: 2000 }])
+ assert.match(proposal.request, /20\.00%.*Backtest on 8 kept forecasts.*monthly recurring revenue error/)
+ const draft = await scenario(proposal.id)
+ assert.equal(input(draft).churnBps, 2000)
+ assert.equal(input(draft, other.originId).churnBps, 500)
+ const september = view => view.calculation.cells.find(c => c.line === line.id && c.month === '2026-09').sources.find(s => s.id === reviewed.originId).amount
+ assert.deepEqual([september(before), september(draft)], [120000, 100000])
+ assert.deepEqual(await current(), before)
+ const submitted = await h.command('proposal-submit', { id: proposal.id, revision: draft.scenario.revision })
+ assert.deepEqual(await current(), before)
+ await h.command('proposal-promote', { id: proposal.id, revision: submitted.revision }, contributor, 403)
+ await h.command('proposal-promote', { id: proposal.id, revision: submitted.revision })
+ const promoted = await current()
+ assert.equal(input(promoted).churnBps, 2000)
+ assert.equal(september(promoted), 100000)
+ assert.deepEqual(promoted.calculation.cells.filter(c => c.basis === 'actual'), before.calculation.cells.filter(c => c.basis === 'actual'))
+ for (const snapshot of kept) assert.deepEqual(await h.get(`/api/easel/snapshot/${snapshot.id}`), snapshot)
+ assert.equal((await churn()).suggestion.eligible, false, 'the working forecast already uses the learned rate')
+
+ const dir = await mkdtemp(join(tmpdir(), 'easel-churn-archive-'))
+ t.after(() => rm(dir, { recursive: true, force: true }))
+ const destination = await harness(); t.after(() => destination.close())
+ const path = join(dir, 'churn.rer')
+ await exportArchive(await createPortability({ db: h.db, policy: easelPolicy }), path, [])
+ await importArchive(await createPortability({ db: destination.db, policy: easelPolicy }), path, [])
+ const records = async ({ db }) => (await db.prepare('SELECT * FROM e_records ORDER BY kind, id').all()).results
+ assert.deepEqual(await records(destination), await records(h), 'Restore preserves every source, driver and proposal field')
+ assert.deepEqual(await destination.get(`/api/easel/forecast-learning/${forecast.id}`), await learning())
+ assert.equal((await destination.mf.dispatchFetch(destination.origin + `/api/easel/forecast-learning/${forecast.id}`, { headers: { cookie: h.owner } })).status, 401)
+
+ await h.stepUp()
+ const token = await post('tokens/issue', { label: 'Finance integration', kind: 'personal', scope: 'write' })
+ await h.command('department', { name: 'New restricted department' })
+ const scopedProposal = await h.mf.dispatchFetch(h.origin + '/api/easel/command/learning-propose', {
+  method: 'POST', headers: { authorization: `Bearer ${token.token}`, 'content-type': 'application/json' }, body: JSON.stringify(propose),
+ })
+ assert.equal(scopedProposal.status, 403)
+})
 
 test('AGENT-004 deals that close 34 days late produce a backtested slippage proposal that changes nothing until finance promotes it', async t => {
  const h = await harness(); t.after(() => h.close())
@@ -92,15 +193,6 @@ test('AGENT-004 deals that close 34 days late produce a backtested slippage prop
  assert.equal(after.inputs.revenue.find(r => r.name === 'Deal 2026-09').startDate, '2026-10-14')
  for (const sn of keptBefore) assert.deepEqual(await h.get(`/api/easel/snapshot/${sn.id}`), sn, 'kept forecasts stay reproducible after promotion')
 })
-
-const GL = (month, rows) => csv(month, rows)
-async function closeMonths(h, forecast, count, rowsFor) {
- for (const month of months.slice(0, count)) {
-  const body = GL(month, rowsFor(month).filter(([, amount]) => Number(amount) !== 0)), preview = await h.kit('actuals', 'preview', body)
-  await h.kit('actuals', 'commit', { ...body, fingerprint: preview.fingerprint })
-  await h.command('close-month', { scenario: forecast.id, month })
- }
-}
 
 test('AGENT-004 hire start slippage from accepted roster history and collection lag from paid invoices are backtested and proposed through the same doors', async t => {
  const h = await harness(); t.after(() => h.close())

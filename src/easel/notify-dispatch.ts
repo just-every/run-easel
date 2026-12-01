@@ -42,12 +42,23 @@ export async function deliverNotifications(ids: string[], original: Bindings, op
   const record = (status: string, extra: Data = {}) => { n = { ...n, ...extra, status, history: [...n.history, { status, at: c.now, reason: extra.reason ?? '' }] }; put(c.s, 'notification', id, n); c.activity.push({ action: 'notification-result', record: id, detail: { status, channel: n.channel, reason: extra.reason ?? '' } }) }
   if (!['new', 'pending'].includes(n.status)) continue
   if (n.nativeOnly) { record('native-only', { channel: 'push', label: 'Native push outcomes are recorded per opted-in device', completedAt: c.now }); await commit(c); continue }
-  const pref = n.status === 'new' ? privateSlackRoute(c, n) ? { mode: 'chat', channel: 'slack-private' } : preference(c, n.recipient) : { mode: n.channel === 'email' ? 'email' : 'chat', channel: n.channel }
+  const pref = n.status === 'new' ? n.privateSlack || privateSlackRoute(c, n) ? { mode: 'chat', channel: 'slack-private' } : preference(c, n.recipient) : { mode: n.channel === 'email' ? 'email' : 'chat', channel: n.channel }
   if (pref.mode === 'digest') { record('digest-queued', { channel: 'digest' }); await commit(c); continue }
   const channel = pref.mode === 'email' ? 'email' : pref.channel
   if (!(await canReadNotification(c, n))) { record('blocked', { channel, reason: 'The recipient can no longer read this record', completedAt: c.now }); await commit(c); continue }
   const detailed = channel === 'email' || channel === 'slack-private'
-  const message = n.message ?? { ...(detailed ? { subject: `${EVENT_LABEL[n.event]}: ${n.title}`, text: [`${EVENT_LABEL[n.event]}.`, '', n.title, '', ...(n.body ? [n.body, ''] : []), `Open it in Easel: ${link(env.AUTH_ORIGIN, n)}`].join('\n') } : { subject: NOTICE, text: NOTICE }), ...(channel === 'slack-private' ? { privateSlack: privateSlackCapture(c, n.recipient) } : {}) }
+  const destination = link(env.AUTH_ORIGIN, n)
+  const detail = [`${EVENT_LABEL[n.event]}.`, '', n.title, ...(n.body ? ['', n.body] : [])].join('\n')
+  const message = n.message ?? {
+   ...(detailed ? { subject: `${EVENT_LABEL[n.event]}: ${n.title}`, text: `${detail}\n\nOpen it in Easel: ${destination}` } : { subject: NOTICE, text: NOTICE }),
+   ...(channel === 'slack-private' ? {
+    privateSlack: n.privateSlack ?? privateSlackCapture(c, n.recipient),
+    blocks: [
+     { type: 'section', text: { type: 'plain_text', text: detail } },
+     { type: 'section', text: { type: 'mrkdwn', text: `<${escape(destination)}|Open it in Easel>` } },
+    ],
+   } : {}),
+  }
   if (channel === 'slack-private' ? !(await privateSlackReady(c, env, n.recipient, message.privateSlack)) : channel !== 'email' && !(await chatReady(c, env, channel))) { record('blocked', { channel, reason: 'The selected chat route is not currently authorized and ready', completedAt: c.now }); await commit(c); continue }
   record('sending', { channel, message, attempts: n.attempts + 1, dispatchedAt: c.now })
   await commit(c)

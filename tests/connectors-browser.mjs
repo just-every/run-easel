@@ -80,6 +80,7 @@ try{
  await context.close();context=undefined;await runtime.close();runtime=undefined
 
  const qbo=qboProvider(),q=await native(qbo),qp=q.page,fixture=await qboFixture(q.h)
+ qbo.offsetMonth='2026-02'
  await qp.goto(runtime.origin+'/app?tab=settings');await qp.getByRole('navigation',{name:'Easel'}).waitFor()
  const qc=card(qp,'QuickBooks Online connection')
  await qc.getByText('Connect an existing OAuth company grant',{exact:true}).click();await capture(qp,qc,'qbo-connect')
@@ -121,7 +122,51 @@ try{
  const link=rows.getByRole('link').first();await link.focus();await capture(qp,sourceFrame,'qbo-variance-link',()=>link.scrollIntoViewIfNeeded());assert.match(await link.getAttribute('href'),/txnId=synthetic-easel-transaction-2026-01/)
  const sourcePage=await Promise.all([context.waitForEvent('page'),link.click()]).then(([p])=>p);await sourcePage.getByRole('heading',{name:'Source journal',exact:true}).waitFor();await sourcePage.close()
  const qboBoard=await board(q.send)
- try{const bp=await qboBoard.newPage();track(bp);await bp.goto(runtime.origin+'/app?tab=review');await bp.getByRole('heading',{name:'Variances, Jan 2026',exact:true}).waitFor();assert.equal(await bp.getByRole('table',{name:'Accepted rows',exact:true}).count(),0);await bp.getByRole('cell',{name:'$100.00',exact:true}).first().waitFor();await capture(bp,bp.locator('main.shell'),'qbo-viewer-variance')}finally{await qboBoard.close()}
+ try{
+  const bp=await qboBoard.newPage();track(bp);await bp.goto(runtime.origin+'/app?tab=review');await bp.getByRole('heading',{name:'Variances, Jan 2026',exact:true}).waitFor();assert.equal(await bp.getByRole('table',{name:'Accepted rows',exact:true}).count(),0);await bp.getByRole('cell',{name:'$100.00',exact:true}).first().waitFor();await capture(bp,bp.locator('main.shell'),'qbo-viewer-variance')
+  await q.h.command('close-month',{scenario:approval.forecast.id,month:qbo.offsetMonth})
+  await Promise.all([qp,bp].map(page=>page.goto(runtime.origin+'/app?tab=overview')))
+  const actualCell=(page,month)=>card(page,'Profit and loss').getByRole('button',{name:`${fixture.line.name} ${month}: how it was calculated`,exact:true})
+  const actualPanel=(page,month)=>page.getByRole('region',{name:`${fixture.line.name}, ${month}`,exact:true})
+  const cents=text=>Number(text.replace(/[$,.]/g,''))
+  for(const width of [1440,390]){
+   await Promise.all([qp,bp].map(page=>page.setViewportSize({width,height:1000})))
+   for(const [month,period,expected] of [['Jan 2026','2026-01',[10000]],['Feb 2026','2026-02',[-10000,10000]]]){
+    const cell=actualCell(qp,month), panel=actualPanel(qp,month)
+    const total=cents(await cell.innerText())
+    await cell.click()
+    const ledger=panel.getByRole('list',{name:'Accepted ledger rows',exact:true})
+    await ledger.waitFor()
+    const itemAmounts=await ledger.getByRole('listitem').locator('.trace-from span:last-child').allTextContents()
+    const amounts=itemAmounts.map(cents).sort((a,b)=>a-b)
+    assert.deepEqual(amounts,expected)
+    assert.equal(amounts.reduce((sum,amount)=>sum+amount,0),total)
+    const links=ledger.getByRole('link',{name:'Open transaction',exact:true})
+    const url=`https://app.sandbox.qbo.intuit.com/app/journal?txnId=synthetic-easel-transaction-${period}`
+    const hrefs=await Promise.all((await links.all()).map(link=>link.getAttribute('href')))
+    assert.deepEqual(hrefs.sort(),expected.length===1?[url]:[url,`${url}-reversal`])
+    if(expected.length===1){
+     const [source]=await Promise.all([context.waitForEvent('page'),links.click()])
+     await source.getByRole('heading',{name:'Source journal',exact:true}).waitFor()
+     assert.equal(source.url(),url);await source.close()
+    }
+    await noOverflow(qp,`QuickBooks Overview ${month} ${width}`)
+    await panel.screenshot({path:join(evidence,`qbo-overview-${period}-${width}.png`)})
+    await panel.getByRole('button',{name:'Close',exact:true}).click()
+
+    const viewerCell=actualCell(bp,month), viewerPanel=actualPanel(bp,month)
+    const viewerAmount=await viewerCell.innerText()
+    assert.equal(cents(viewerAmount),total)
+    const [response]=await Promise.all([bp.waitForResponse(r=>r.url().includes('/actual-rows?')),viewerCell.click()])
+    assert.equal(response.status(),200);assert.deepEqual(await response.json(),{rows:[]})
+    await viewerPanel.getByText(viewerAmount,{exact:true}).waitFor()
+    await viewerPanel.getByText('Loading ledger rows…',{exact:true}).waitFor({state:'hidden'})
+    assert.equal(await viewerPanel.getByRole('list').count(),0)
+    assert.equal(await viewerPanel.getByRole('link').count(),0)
+    await viewerPanel.getByRole('button',{name:'Close',exact:true}).click()
+   }
+  }
+ }finally{await qboBoard.close()}
  await qp.goto(runtime.origin+'/app?tab=settings');await qc.getByText('Accepted source months',{exact:true}).click();await capture(qp,qc,'qbo-accepted-months')
  await action(qp,'/connections/qbo/disconnect',()=>qc.getByRole('button',{name:'Disconnect QuickBooks',exact:true}).click());await capture(qp,qc,'qbo-disconnected')
  }

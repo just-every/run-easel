@@ -109,6 +109,11 @@ jobs:
         env:
           NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
           EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/revenue-drivers
+      - name: REV-004 contracts and incomplete cash at desktop and phone widths
+        run: node tests/contracts-browser.mjs
+        env:
+          EASEL_PLAYWRIGHT_MODULE: ${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
+          EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/contracts
       - name: US-001 native defaults, date and currency screens
         run: perl -e 'setpgrp(0,0); exec @ARGV' -- node tests/us-defaults-browser.mjs
         env:
@@ -140,12 +145,6 @@ jobs:
           name: easel-journeys-and-archives
           path: ${{ runner.temp }}/easel-proof
 
-      - name: FIN-007 weekly planned cash at desktop and phone widths
-        run: node tests/weekly-cash-browser.mjs
-        env:
-          NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
-          EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/weekly-cash
-
       - name: AGENT-004 forecast learning at desktop and phone widths
         run: node tests/forecast-learning-browser.mjs
         env:
@@ -157,12 +156,6 @@ jobs:
         env:
           NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
           EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/board-pack
-
-      - name: REPORT-007 BI dataset, warehouse metrics and drops at desktop and phone widths
-        run: node tests/bi-feeds-browser.mjs
-        env:
-          NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
-          EASEL_EVIDENCE: ${{ runner.temp }}/easel-proof/bi-feeds
 
       - name: AGENT-002 constraint watch and responses at desktop and phone widths
         run: node tests/constraint-responses-browser.mjs

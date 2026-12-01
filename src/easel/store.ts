@@ -6,6 +6,7 @@ import { access } from './access'
 // so a concurrent change or a revoked session writes nothing.
 import { erasedView } from './erasure'
 import { actorAuthority, changeEvent, eventStatement } from './audit-write'
+import { proposalEventStatement } from './proposal-events'
 import { operatorAuth, runtimeBindings, type Bindings } from '../auth.server'
 import { tokenActor, tokenAuthority } from './token-auth'
 import { sheetAddonActor, sheetAddonAuthority } from './sheet-addon-auth'
@@ -77,13 +78,18 @@ export async function save(db: D1Database, a: Actor, before: State, after: State
  const guard = (extra = '') => db.prepare(`INSERT INTO e_guard SELECT CASE WHEN (${auth.sql})${extra} THEN 1 ELSE 0 END`)
  const q: D1PreparedStatement[] = [guard(' AND (SELECT revision FROM e_meta WHERE id=1)=?').bind(...auth.params, revision)]
  for (const [k, r] of after) {
-  if (before.get(k)?.revision === r.revision) continue
-  q.push(eventStatement(db, a, changeEvent(before.get(k), r)))
+  const prior = before.get(k)
+  if (prior?.revision === r.revision) continue
+  q.push(eventStatement(db, a, changeEvent(prior, r)))
+  const event = proposalEventStatement(db, a, at, prior, r)
+  if (event) q.push(event)
   if (['approval-chain-version', 'approval-content'].includes(r.kind)) { q.push(db.prepare('INSERT INTO e_approval_captures(kind,id,revision,value) VALUES(?,?,?,?)').bind(r.kind, r.id, r.revision, JSON.stringify(r.value))); continue }
   q.push(db.prepare('INSERT INTO e_records(destination,kind,id,revision,value) VALUES(?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,value=excluded.value').bind(r.destination, r.kind, r.id, r.revision, JSON.stringify(r.value)))
  }
  for (const [k, r] of before) if (!after.has(k)) {
   q.push(eventStatement(db, a, changeEvent(r, undefined)))
+  const event = proposalEventStatement(db, a, at, r)
+  if (event) q.push(event)
   const table = ['approval-chain-version', 'approval-content'].includes(r.kind) ? 'e_approval_captures' : 'e_records'
   q.push(db.prepare(`DELETE FROM ${table} WHERE kind=? AND id=?`).bind(r.kind, r.id))
  }

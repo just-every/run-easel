@@ -23,8 +23,11 @@ export function moveBytes(file: MoveArtifact): Uint8Array {
 }
 
 export function moveText(file: MoveArtifact): string {
- const bytes = moveBytes(file)
- requireThat(bytes.length <= 8_000_000, `${file.name}: export exceeds 8 MB`)
+ return decodeMoveText(moveBytes(file), file.name)
+}
+
+export function decodeMoveText(bytes: Uint8Array, name: string): string {
+ requireThat(bytes.length <= 8_000_000, `${name}: export exceeds 8 MB`)
  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '') }
- catch { requireThat(false, `${file.name}: export must be UTF-8`) }
+ catch { requireThat(false, `${name}: export must be UTF-8`) }
 }

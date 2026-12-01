@@ -69,7 +69,8 @@ try {
   const retrieved = await rpc('prompts/get', { name: prompt.name })
   assert.ok(guide.includes(text(retrieved.messages[0].content.text)), 'The published job is retrievable through MCP')
  }
- assert.deepEqual(resourceTemplates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}'])
+ const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
+ assert.deepEqual(resourceTemplates.map(item => item.uriTemplate).sort(), surface.resources.sort())
  for (const resource of resourceTemplates) assert.ok(guide.includes(resource.uriTemplate), 'The guide names every live resource template')
  for (const value of Object.values(discovery._meta['com.runeditrun/limits'])) assert.ok(guide.includes(value.toLocaleString('en-US')), 'The guide names the configured capacity')
  const sizes = await article.locator('p, li, h1, h2, h3, code').evaluateAll(elements => elements.map(element => parseFloat(getComputedStyle(element).fontSize)))

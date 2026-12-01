@@ -1,5 +1,5 @@
 import type { AgentDoorOptions } from '../modules/agent-door/types.ts'
-import { catalogue, specialist } from './catalogue.ts'
+import { catalogue, publicCatalogue, specialist } from './catalogue.ts'
 
 const tool = (nativeName: string) => {
  const entry = catalogue.find(item => item.nativeName === nativeName)
@@ -27,5 +27,5 @@ export const planningPrompts: NonNullable<AgentDoorOptions['prompts']> = jobs.ma
 }))
 
 export function planningInstructions() {
- return `Easel: tools for the ${specialist} specialist. Act for the sponsoring person under their company policy; people decide approvals at the supplied URL. Read /docs/agents for the generated registry, class proofs, scopes, limits and errors. Jobs: ${planningPrompts.map(prompt => `${prompt.name}: ${prompt.description}`).join(' ')} Tools: ${[...catalogue].sort((a, b) => a.name.localeCompare(b.name)).map(tool => `${tool.name} (${tool.scope}; ${tool.classes.join(', ')})`).join('; ')}. Native finance retains promotion, approval, close and publication. Prompts prepare work and grant no authority.`
+ return `Easel: tools for the ${specialist} specialist. Act for the sponsoring person under their company policy; people decide approvals at the supplied URL. Read /docs/agents for the generated registry, class proofs, scopes, limits and errors. Follow proposals with subscriptions/listen and catch up with easel.events.list. Jobs: ${planningPrompts.map(prompt => `${prompt.name}: ${prompt.description}`).join(' ')} Tools: ${publicCatalogue.map(tool => `${tool.name} (${tool.scope}; ${tool.classes.join(', ')})`).join('; ')}. Native finance retains promotion, approval, close and publication. Prompts prepare work and grant no authority.`
 }

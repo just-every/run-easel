@@ -67,12 +67,16 @@ test('PEOPLE-005 separate owner pay grants filter plans, frozen reads, Excel pul
  const input={filename:'payroll.csv',csv:`Date,Account,Department,Amount,Description\n2026-01-31,5000,Sales,14000.00,${privateName}\n`,columns:{date:'Date',account:'Account',department:'Department',amount:'Amount',description:'Description'},amountMode:'debit-positive',dateFormat:'YYYY-MM-DD'}
  const preview=await h.kit('actuals','preview',input); await h.kit('actuals','commit',{...input,fingerprint:preview.fingerprint})
  await h.command('close-month',{scenario:approved.forecast.id,month:'2026-01'})
+ const ledger=`/api/easel/scenario/${approved.forecast.id}/actual-rows?month=2026-01&line=${payroll.id}`
+ for (const cookie of [analyst,head,viewer]) assert.deepEqual(await h.get(ledger,cookie),{rows:[]})
+ assert.equal((await h.get(ledger,grantedHead)).rows[0].description,privateName)
  const statement=(await h.get('/api/easel/department-statements',head)).find(s=>s.department===sales.id)
  for (const cookie of [analyst,head]) { const view=await h.get(`/api/easel/department-statements/${statement.id}`,cookie); safe(view); assert.equal(view.rows[0].actual,1400000); assert.equal(view.rows[0].citations.length,0); safe(await workbookText(h,`/api/easel/department-statements/${statement.id}/document.xlsx`,cookie)) }
  const emails=h.messages.filter(m=>m.subject.includes('Monthly statement'))
  safe(emails.find(m=>m.to.includes('head@example.test')).text)
  assert.ok(emails.find(m=>m.to.includes('granted@example.test')).text.includes(privateName))
  await h.command('pay-detail',{email:'granted@example.test',granted:false})
+ assert.deepEqual(await h.get(ledger,grantedHead),{rows:[]})
  safe(await h.get(`/api/easel/department-statements/${statement.id}`,grantedHead))
  const count=h.messages.length
  await h.command('department-statement-retry',{id:statement.id})

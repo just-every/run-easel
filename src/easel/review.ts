@@ -1,4 +1,5 @@
 import { scopedReader } from './group-projections'
+import { hasFullScope } from './access-grants'
 import { filterCalculation } from './views'
 import { ledgerEntity } from './ledger-scope'
 import { scenarioAccess } from './scenario-access'
@@ -9,8 +10,8 @@ import { workingCalculation } from './calculation'
 // each difference. Drafts state what the evidence shows and mark anything
 // else as an unconfirmed hypothesis; the department confirms the business
 // explanation and finance publishes the pack.
-import { requireCapability, requireDepartment, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
-import { rowsFor } from './actuals'
+import { requireCapability, requireDepartment, requireFinance, requireMember, seesPayDetail } from './access'
+import { rowsFor, seesActualDetail } from './actuals-read'
 import { actorNames } from './actor-names'
 import { linkedProposal } from './decision-followup'
 import { mentions } from './notify'
@@ -23,9 +24,33 @@ import { packNumbers, packPeriod, templateBody } from './pack-body'
 import { packTemplate, PACK_SECTIONS } from './pack-template'
 import { versionComparison } from './version-comparison'
 import { formatMoney } from './units'
-import { all, find, get, put, requireThat, text, uid, type Access, type Data, type State } from './types'
+import { all, find, get, key, put, requireThat, text, uid, type Access, type Data, type State } from './types'
 
 const cellMap = (calc: Calculation, month: string) => new Map(calc.cells.filter(c => c.month === month).map(c => [`${c.line}|${c.department}`, c]))
+const hasPosition = (cell?: Cell) => cell?.sources.some(source => source.kind === 'position') === true
+const MAX_EXPLANATION_CITATIONS = 100
+
+// Existing IDs belong to the original, unbound forecast.
+export function explanationId(forecast: Data, entity: string | undefined, month: string, rowKey: string) {
+ return `${entity || forecast.alternativeBudget ? forecast.id + '|' : ''}${month}|${rowKey}`
+}
+
+// An explanation is shared at the forecast and department level, so reading or
+// writing one requires the whole department slice of that forecast.
+function withinExplanationScope(s: State, x: Access, forecast: Data, department: string, edit = false) {
+ const entityTags = x.scenarioDimensions?.[forecast.id]
+ if (!scopedReader(x)) {
+  return !edit || !x.editGrants?.length || hasFullScope(s, { ...x, readGrants: x.editGrants }, entityTags, department)
+ }
+ return !!entityTags && hasFullScope(s, edit ? { ...x, readGrants: x.editGrants } : x, entityTags, department)
+}
+
+// At least 100 currency units and 2% of the absolute budget. With a zero
+// budget, only the currency floor applies.
+function materialVariance(variance: number, budget: number) {
+ const amount = Math.abs(variance)
+ return amount >= 10_000 && BigInt(amount) * 50n >= BigInt(Math.abs(budget))
+}
 
 export function forecastFor(s: State, month: string,scenario?:string) {
  const candidates=all(s,'scenario').filter(x=>x.kind==='forecast'&&!x.alternativeBudget)
@@ -36,8 +61,8 @@ export function forecastFor(s: State, month: string,scenario?:string) {
  return f
 }
 
-/** Variance rows for a closed month. Detail the person may not see is removed here, on the server. */
-export async function variance(c: Context, month: string,scenario?:string) {
+/** Variance rows for a closed month, filtered before resolving source evidence. */
+async function varianceProjection(c: Context, month: string, scenario?: string, rowKey?: string) {
  requireMember(c.x)
  requireThat(!scopedReader(c.x)||!!(scenario&&ledgerEntity(c.s,scenario)),'This view is unavailable for dimension-scoped access without an explicit entity forecast',403)
  const { s } = c
@@ -56,9 +81,12 @@ export async function variance(c: Context, month: string,scenario?:string) {
  const planned = cellMap(budgetCalc, month)
  const kept = priorCalc ? cellMap(priorCalc, month) : new Map<string, Cell>()
  const next = cellMap(budgetCalc, addMonths(month, 1)), previous = cellMap(budgetCalc, addMonths(month, -1))
+ const frozenBudget = cellMap(budget.body.calculation, month)
+ const frozenPrior = priorBody?.calculation ? cellMap(priorBody.calculation, month) : null
+ const payrollLines = new Set([...lines(s), ...budget.body.lines].filter(l => l.payroll).map(l => l.id))
  const lineById = new Map<string, Data>([...comparison.lines, ...lines(s), ...budget.body.lines].map(l => [l.id, l])), deptById = new Map<string, Data>([...comparison.departments, ...departments(s), ...budget.body.departments].map(d => [d.id, d]))
  const money = (n: number) => formatMoney(n, currentCalc.currency)
- const keys = [...new Set([...actual.keys(), ...planned.keys(), ...kept.keys(), ...comparison.keys])]
+ const keys = rowKey === undefined ? new Set([...actual.keys(), ...planned.keys(), ...kept.keys(), ...comparison.keys]) : [rowKey]
  const rows = []
  for (const k of keys) {
   const [line, department] = k.split('|')
@@ -70,15 +98,16 @@ export async function variance(c: Context, month: string,scenario?:string) {
   const l = lineById.get(line), d = deptById.get(department)
   const v = a - bud
   const revenue = l?.type === 'revenue'
-  const payroll = l?.payroll === true || (planned.get(k)?.sources ?? []).some(source => source.kind === 'position')
-  const detail = c.x.role!=='viewer' && seesDepartmentDetail(c.x, department) && (!payroll || seesPayDetail(c.x, department))
+  const payroll = payrollLines.has(line) || hasPosition(frozenBudget.get(k)) || hasPosition(frozenPrior?.get(k))
+  const detail = seesActualDetail(c.x, department, payroll)
   const citations = detail ? (await rowsFor(c.db,s,month,line,department,entity,c.x)) : []
   const planSources = detail ? (planned.get(k)?.sources ?? []).map(x => x.trace) : []
   // A budgeted item in the neighbouring month that matches the difference
   // suggests timing. It stays a hypothesis until the department confirms it.
   const near = (amount: number) => Math.abs(Math.abs(v) - Math.abs(amount)) <= Math.max(100, Math.abs(v) / 20)
-  const hypotheses = v === 0 || !detail ? [] : ([[next, addMonths(month, 1)], [previous, addMonths(month, -1)]] as const).flatMap(([cells, m]) =>
-   (cells.get(k)?.sources ?? []).filter(src => src.amount !== 0 && near(src.amount) && !(planned.get(k)?.sources ?? []).some(here => here.id === src.id)).map(src => `Possibly timing: ${src.label} (${money(src.amount)}) is budgeted in ${monthLabel(m)}. This is a hypothesis until the department confirms it.`))
+  const timingMatches = v === 0 || !detail ? [] : ([[next, addMonths(month, 1)], [previous, addMonths(month, -1)]] as const).flatMap(([cells, m]) =>
+   (cells.get(k)?.sources ?? []).filter(src => src.amount !== 0 && near(src.amount) && !(planned.get(k)?.sources ?? []).some(here => here.id === src.id)).map(source => ({ month: m, source })))
+  const hypotheses = timingMatches.map(({ month, source }) => `Possibly timing: ${source.label} (${money(source.amount)}) is budgeted in ${monthLabel(month)}. This is a hypothesis until the department confirms it.`)
   const direction = v === 0 ? 'on budget' : `${v > 0 ? 'above' : 'below'} budget by ${money(Math.abs(v))} (${(revenue ? v > 0 : v < 0) ? 'favourable' : 'unfavourable'})`
   const draft = [
    `${l?.name ?? 'Unknown line'} · ${d?.name ?? 'No department'}, ${monthLabel(month)}: actual ${money(a)} against budget ${money(bud)}, ${direction}.`,
@@ -86,19 +115,44 @@ export async function variance(c: Context, month: string,scenario?:string) {
    detail && planSources.length ? `The budget came from: ${planSources.slice(0, 3).join(' | ')}.` : '',
    ...hypotheses,
   ].filter(Boolean).join(' ')
-  const saved = find(s,'explanation',`${entity?forecast.id+'|':''}${month}|${k}`)
-  const explanation: Data | null = saved && (!payroll || seesPayDetail(c.x, department)) ? { ...saved, ...(saved.citationIds ? { citationIds: detail ? saved.citationIds : [] } : {}), ...(saved.claims ? { claims: saved.claims.map((claim: Data) => ({ ...claim, citationIds: detail ? claim.citationIds : [] })) } : {}) } : null
-  rows.push({ key: k, line, lineName: l?.name ?? line, lineType: l?.type, payroll, department, departmentName: d?.name ?? 'No department', actual: a, budget: bud, priorForecast: priorCalc ? f : null, variance: v, forecastVariance: priorCalc ? a - f : null, favourable: v === 0 ? null : revenue ? v > 0 : v < 0, citations, planSources, hypotheses, draft, explanation, comparisons })
+  const id = explanationId(forecast, entity, month, k)
+  const saved = find(s, 'explanation', id)
+  const inScope = withinExplanationScope(s, c.x, forecast, department)
+  const explanation: Data | null = saved && inScope && (!payroll || seesPayDetail(c.x, department)) ? { ...saved, ...(saved.citationIds ? { citationIds: detail ? saved.citationIds : [] } : {}), ...(saved.claims ? { claims: saved.claims.map((claim: Data) => ({ ...claim, citationIds: detail ? claim.citationIds : [] })) } : {}) } : null
+  const canWriteExplanation = inScope && (c.x.role === 'finance' || c.x.role === 'contributor' && c.x.departments.includes(department)) &&
+   withinExplanationScope(s, c.x, forecast, department, true)
+  let suggestedExplanation = null
+  if (!saved && !payroll && canWriteExplanation && citations.length && materialVariance(v, bud)) {
+   // Pack readers see confirmed text. Keep private ledger descriptions and
+   // plan labels in the separately filtered Review evidence.
+   const facts = `Evidence: Actual ${money(a)} against budget ${money(bud)}, ${direction}.`
+   const timingMonths = timingMatches.filter(({ source }) => source.kind !== 'restricted' && source.kind !== 'position').map(match => match.month)
+   const possibleCauses = [...new Set(timingMonths)].map(m =>
+    `Hypothesis: An item budgeted for ${monthLabel(m)} has a similar amount, so timing may explain the variance.`)
+   suggestedExplanation = { text: [facts, ...possibleCauses].join('\n'), citationIds: citations.slice(0, MAX_EXPLANATION_CITATIONS).map(row => row.id) }
+  }
+  const explanationRevision = canWriteExplanation && explanation ? s.get(key('explanation', id))?.revision ?? null : null
+  rows.push({ key: k, line, lineName: l?.name ?? line, lineType: l?.type, payroll, department, departmentName: d?.name ?? 'No department', actual: a, budget: bud, priorForecast: priorCalc ? f : null, variance: v, forecastVariance: priorCalc ? a - f : null, favourable: v === 0 ? null : revenue ? v > 0 : v < 0, citations, planSources, hypotheses, draft, suggestedExplanation, explanation, explanationRevision, canWriteExplanation, comparisons })
  }
+ return { rows, forecast, budget, prior, priorBody, currency: currentCalc.currency, versions: comparison.versions }
+}
+
+export async function variance(c: Context, month: string, scenario?: string) {
+ const { rows, forecast, budget, prior, priorBody, currency, versions } = await varianceProjection(c, month, scenario)
  rows.sort((p, q) => Math.abs(q.variance) - Math.abs(p.variance) || p.key.localeCompare(q.key))
  const names = await actorNames(c.db, [budget.body.approvedBy?.email, ...rows.flatMap(row => [row.explanation?.writtenBy, row.explanation?.confirmedBy])])
- return { gaugeFreshness: [...(await gaugeFreshness(c, budget.body.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Approved budget' })), ...(await gaugeFreshness(c, priorBody?.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Prior forecast' }))], month, label: monthLabel(month), currency: currentCalc.currency, forecast: { id: forecast.id, revision: forecast.revision }, budget: { snapshot: budget.id, sha256: budget.sha256, approvedBy: budget.body.approvedBy, approvedAt: budget.body.approvedAt, revision: budget.body.revision }, priorForecast: prior ? prior.snapshot : null, rows, versions: comparison.versions, actorNames: names }
+ return { gaugeFreshness: [...(await gaugeFreshness(c, budget.body.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Approved budget' })), ...(await gaugeFreshness(c, priorBody?.inputs?.revenue ?? [], { months: [month] })).map(row => ({ ...row, version: 'Prior forecast' }))], month, label: monthLabel(month), currency, forecast: { id: forecast.id, revision: forecast.revision }, budget: { snapshot: budget.id, sha256: budget.sha256, approvedBy: budget.body.approvedBy, approvedAt: budget.body.approvedAt, revision: budget.body.revision }, priorForecast: prior ? prior.snapshot : null, rows, versions, actorNames: names }
+}
+
+export async function varianceRow(c: Context, month: string, scenario: string, key: string) {
+ const { currency, rows: [row] } = await varianceProjection(c, month, scenario, key)
+ return row ? { month, currency, row } : null
 }
 
 /** AGENT-007: citations bind accepted rows visible in this exact variance, never client-supplied evidence. */
 async function explanationCitations(c: Context, month: string, line: string, department: string, ids: unknown,scenario?:string): Promise<string[]> {
  if (ids === undefined) return []
- requireThat(Array.isArray(ids) && ids.length <= 100 && ids.every(id => typeof id === 'string' && id.length > 0), 'Citation IDs must be an array of at most 100 row IDs')
+ requireThat(Array.isArray(ids) && ids.length <= MAX_EXPLANATION_CITATIONS && ids.every(id => typeof id === 'string' && id.length > 0), `Citation IDs must be an array of at most ${MAX_EXPLANATION_CITATIONS} row IDs`)
  const unique = [...new Set(ids as string[])]
  if (!unique.length) return []
  const row = (await variance(c,month,scenario)).rows.find(row => row.line === line && row.department === department)
@@ -127,8 +181,11 @@ export async function review(c: Context, op: string, b: Data): Promise<Data | un
   const line = get(s, 'line', b.line).id
   const department = b.department ? get(s, 'department', b.department).id : ''
   requireDepartment(x, department)
-  const id = `${ledgerEntity(s,forecast.id)?forecast.id+'|':''}${month}|${line}|${department}`
+  requireThat(withinExplanationScope(s, x, forecast, department) && withinExplanationScope(s, x, forecast, department, true), 'Variance explanations require full department access within this forecast', 403)
+  const id = explanationId(forecast, ledgerEntity(s, forecast.id), month, `${line}|${department}`)
   const prior = find(s, 'explanation', id)
+  const currentRevision = s.get(key('explanation', id))?.revision ?? null
+  requireThat(b.expectedRevision === undefined || b.expectedRevision === currentRevision, 'The explanation changed. Reload Review to see the current version.', 409)
   if (op === 'explanation') {
    requireThat(!prior || prior.status !== 'confirmed' || x.role === 'finance', 'This explanation is confirmed; finance can reopen it', 409)
    const citationIds = await explanationCitations(c, month, line, department, b.citationIds,(b.scenario??b.forecast))
@@ -160,7 +217,9 @@ export async function review(c: Context, op: string, b: Data): Promise<Data | un
   requireThat(pack.status === 'draft', 'A published pack cannot be refreshed; start a new pack for the period', 409)
   const { fingerprint } = await packNumbers(c, pack)
   const changed = fingerprint !== pack.generated?.fingerprint
-  const commentary = all(s, 'explanation').filter(e => (pack.months ?? [pack.month]).includes(e.month)).length
+  const forecast = get(s, 'scenario', pack.forecast), entity = ledgerEntity(s, forecast.id)
+  const commentary = all(s, 'explanation').filter(e => (pack.months ?? [pack.month]).includes(e.month) &&
+   e.id === explanationId(forecast, entity, e.month, `${e.line}|${e.department}`)).length
   put(s, 'pack', pack.id, { ...pack, generated: { fingerprint, at: c.now, by: x.actor.email }, refreshes: [...(pack.refreshes ?? []), { at: c.now, by: x.actor.email, before: pack.generated?.fingerprint ?? null, after: fingerprint, changed }] })
   c.activity.push({ action: op, record: pack.id, detail: { changed, commentaryKept: commentary } })
   return { pack: get(s, 'pack', pack.id), changed, commentaryKept: commentary }

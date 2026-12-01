@@ -3,43 +3,12 @@ import { sharedFormula } from './xlsx-formulas'
 // value and keeps its formula text as provenance. It never evaluates a formula
 // and runs no macro: what Excel last calculated is what Easel sees.
 import { requireThat } from './types'
+import { zipEntries } from './zip'
 
 export type XlsxCell = { ref: string; row: number; col: number; value: string | number | boolean | null; formula?: string; error?: string }
 export type XlsxSheet = { name: string; cells: XlsxCell[] }
 
 const MAX_ENTRY = 40_000_000
-
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
- const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
- const out = new Uint8Array(await new Response(stream).arrayBuffer())
- requireThat(out.length <= MAX_ENTRY, 'A workbook part is too large to read')
- return out
-}
-
-async function unzip(bytes: Uint8Array): Promise<Map<string, () => Promise<Uint8Array>>> {
- const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
- let end = -1
- for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break }
- requireThat(end >= 0, 'This is not an .xlsx workbook (no zip directory found)')
- const count = view.getUint16(end + 10, true)
- let p = view.getUint32(end + 16, true)
- const files = new Map<string, () => Promise<Uint8Array>>()
- const decoder = new TextDecoder()
- for (let i = 0; i < count; i++) {
-  requireThat(p + 46 <= bytes.length && view.getUint32(p, true) === 0x02014b50, 'The workbook\'s zip directory is damaged')
-  const method = view.getUint16(p + 10, true), size = view.getUint32(p + 20, true)
-  const nameLength = view.getUint16(p + 28, true), extra = view.getUint16(p + 30, true), comment = view.getUint16(p + 32, true)
-  const local = view.getUint32(p + 42, true)
-  const name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLength))
-  requireThat(local + 30 <= bytes.length && view.getUint32(local, true) === 0x04034b50, 'The workbook\'s zip entries are damaged')
-  const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
-  const data = bytes.subarray(start, start + size)
-  requireThat(method === 0 || method === 8, `Workbook part ${name} uses an unsupported compression`)
-  files.set(name, () => method === 0 ? Promise.resolve(data) : inflate(data))
-  p += 46 + nameLength + extra + comment
- }
- return files
-}
 
 const decodeXml = (s: string) => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (_, e: string) =>
  e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))))
@@ -54,8 +23,8 @@ export const columnName = (index: number): string => (index > 26 ? columnName(Ma
 
 export async function readXlsx(bytes: Uint8Array): Promise<XlsxSheet[]> {
  requireThat(bytes.length > 0 && bytes.length <= 5_000_000, 'Choose an .xlsx workbook of at most 5 MB')
- const files = await unzip(bytes)
- const read = async (name: string) => { const f = files.get(name); return f ? new TextDecoder().decode(await f()) : null }
+ const files = zipEntries(bytes, '.xlsx workbook')
+ const read = async (name: string) => { const f = files.get(name); return f ? new TextDecoder().decode(await f(MAX_ENTRY)) : null }
  const workbook = await read('xl/workbook.xml')
  requireThat(workbook, 'This zip file is not an Excel workbook (xl/workbook.xml is missing)')
  const rels = (await read('xl/_rels/workbook.xml.rels')) ?? ''

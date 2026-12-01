@@ -27,6 +27,16 @@ Expenses are **Recurring monthly** from a start month, or **One-off** in the mon
 
 An allocation spreads a shared department's costs over the departments you choose, by **Headcount each month** or by **Fixed shares** you enter. Every allocated amount names the rule that moved it.
 
+## Dimensions
+
+Add a dimension and its members under **Settings → Dimensions and account
+hierarchy** to classify work across departments. Under **Plan**, choose a
+member when adding an entered monthly schedule, or use **Dimensions for new
+inputs** before adding a driver, position or expense. In **Dimension planning
+and reports**, choose the dimension, search for a member by name and select
+it to filter the report. **Download dimension report Excel** exports the same
+selection.
+
 ## Opening cash and timing
 
 Opening cash is either **an estimate** you enter or **imported from actuals** (the rows mapped to the cash balance), and Easel says which. Add opening receivables and payables, and how many months after it is earned revenue is collected and costs are paid. Payroll is paid in its own month.

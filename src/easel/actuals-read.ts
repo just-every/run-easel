@@ -1,4 +1,4 @@
-import { dimensionAllowed } from './access'
+import { dimensionAllowed, seesDepartmentDetail, seesPayDetail } from './access'
 import { acceptedLedgerFilter,entityReceipts,ledgerWhere } from './ledger-scope'
 import { intacctEntryUrl } from './intacct-links'
 import { ledgerPredicate, ledgerDimensions } from './ledger-scope'
@@ -95,16 +95,20 @@ export async function cashBalance(db: D1Database, s: State, before: string, enti
  return { cents, rows, batches: [...batches] }
 }
 
-export async function rowsFor(db: D1Database, s: State, month: string, line: string, department: string, entity?:string,x?:Access) {
+export const seesActualDetail = (x: Access, department: string, payroll: boolean) =>
+ x.role !== 'viewer' && seesDepartmentDetail(x, department) && (!payroll || seesPayDetail(x, department))
+
+export async function rowsFor(db: D1Database, s: State, month: string, line: string, department: string | string[], entity?:string,x?:Access) {
  const scope=ledgerWhere(entity),accepted=acceptedLedgerFilter(s)
  const { results } = await db.prepare(`SELECT id, value, amount FROM e_actuals WHERE period=? AND ${scope.sql} AND ${accepted.sql} ORDER BY ABS(amount) DESC, id`).bind(month,...scope.params,...accepted.params).all<any>()
  const type = lines(s).find(l => l.id === line)?.type
+ const visible = new Set(typeof department === 'string' ? [department] : department)
  return results.flatMap(r => {
   const v = JSON.parse(r.value), mapping = resolved(s, { ...v, accountType: v.accountType ?? '' })
-  if (mapping.blocked || mapping.target !== line || mapping.department !== department) return []
+  if (mapping.blocked || mapping.target !== line || !visible.has(mapping.department)) return []
   const owner=entity?get(s,'entity',entity):undefined
   const dimensions={...resolveDimensions(s,v.sourceDimensions).dimensions,...(owner?{[owner.dimension]:owner.member}:{})}
-  if(x&&!dimensionAllowed(s,x,dimensions,false,department))return []
+  if(x&&!dimensionAllowed(s,x,dimensions,false,mapping.department))return []
   let providerUrl: string | undefined
   if (v.pantryOrigin && /^[A-Za-z0-9_-]{1,120}$/.test(v.pantryEntry)) {
    try { const origin = new URL(v.pantryOrigin); if (!origin.username && !origin.password && origin.pathname === '/' && !origin.search && !origin.hash && (origin.protocol === 'https:' || origin.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(origin.hostname))) providerUrl = new URL('/app/search?' + new URLSearchParams({type:'journal',record:v.pantryEntry}), origin).href } catch {}
@@ -115,6 +119,6 @@ export async function rowsFor(db: D1Database, s: State, month: string, line: str
   if (v.qboRealm && /^[A-Za-z0-9_-]{1,120}$/.test(v.qboTransactionId)) {
    providerUrl=qboTransactionUrl(v.qboEnvironment,v.qboTransactionType,v.qboTransactionId)??undefined
   }
-  return [{ providerUrl, dimensions, id: r.id, file: v.file, line: v.line, date: v.date, account: v.account, description: v.description, reference: v.reference, amount: type === 'revenue' ? -Number(r.amount) : Number(r.amount) }]
+  return [{ providerUrl, dimensions, department: mapping.department, id: r.id, file: v.file, line: v.line, date: v.date, account: v.account, description: v.description, reference: v.reference, amount: type === 'revenue' ? -Number(r.amount) : Number(r.amount) }]
  })
 }

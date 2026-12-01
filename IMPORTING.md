@@ -69,6 +69,7 @@ any schedule someone has since edited, and the scenario it belongs to.
 `fixtures/build-workbook.mjs` (formulas with cached values, a total row, a name
 that needs mapping and values that need rounding).
 
-Later kits (Cube, Pigment, Adaptive, Planful, Anaplan exports) wait for
-representative owner-authorized exports; generic CSV intake is not a certified
-importer for any of them.
+## Planning exports from other products
+
+See the move-in profiles for [Oracle Cloud EPM Planning](docs/move-in.md#oracle-cloud-epm-planning)
+and [Adaptive Planning, Planful, Anaplan, Runway and Pigment](docs/move-in.md#adaptive-planning-planful-anaplan-runway-and-pigment).

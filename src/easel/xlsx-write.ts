@@ -1,3 +1,5 @@
+import { crc32 } from './zip'
+
 export type Cell = string | number | null | { formula: string; value: number }
 export type Sheet = { name: string; rows: Cell[][] }
 
@@ -75,22 +77,6 @@ export function workbook(sheets: Sheet[]): Uint8Array {
  add('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetRels}</Relationships>`)
  sheets.forEach((sheet, i) => add(`xl/worksheets/sheet${i + 1}.xml`, worksheet(sheet)))
  return zipFiles(files)
-}
-
-const crcTable = (() => {
- const table = new Uint32Array(256)
- for (let n = 0; n < 256; n++) {
-  let value = n
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-  table[n] = value >>> 0
- }
- return table
-})()
-
-function crc32(bytes: Uint8Array): number {
- let crc = 0xffffffff
- for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)
- return (crc ^ 0xffffffff) >>> 0
 }
 
 export function zipFiles(files: { name: string; bytes: Uint8Array }[]): Uint8Array {

@@ -2,13 +2,27 @@ The budget is the plan your departments agree to. Finance asks for submissions, 
 
 ## Request submissions
 
-On the **Budget cycle** tab, finance chooses the departments and an optional due date and presses **Request submissions**. Each department appears in the table with its status: requested, submitted or returned, and the last change with who made it and when.
+On the **Budget cycle** tab, finance chooses the departments and an optional due date and presses **Request submissions**. The table shows each department's status (requested, reviewing, submitted or returned) and records who last changed it and when.
 
 ## Revise and submit
 
 A contributor opens **Plan**, chooses the budget and changes only their own department's revenue, positions and expenses. They can leave a note under **Comments** for finance, then press **Submit Sales**, named for their department.
 
 To see and edit positions, the contributor also needs the owner to press **Grant pay detail** beside their name under **Settings → People**. Without that grant, they can still plan permitted revenue and expenses and see aggregate payroll amounts. See [People and access](/docs/people-and-access).
+
+## Department approval chains
+
+For departments that need a review before finance approves the budget, open
+**Department approval chains** on the **Budget cycle** tab. Finance can
+configure one or more ordered review steps for each department. Select a
+person or group with read access to every submitted input they must review,
+including pay detail when the submission includes individual pay.
+
+A submission with a chain enters **reviewing**. Each reviewer approves the
+exact submitted content at their step. The submission is ready for finance
+after every step is complete. A changed input restarts review. A changed
+chain applies to future submissions, and finance can explicitly restart an
+in-flight review on the new chain version.
 
 ## Planning calendar and reminders
 

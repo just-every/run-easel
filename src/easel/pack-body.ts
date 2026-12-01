@@ -4,6 +4,7 @@ import { ledgerEntity } from './ledger-scope'
 // draft shows them live and records their fingerprint; publication freezes
 // exactly the fingerprinted numbers into an immutable snapshot.
 import { workingCalculation } from './calculation'
+import { cashHealth } from './cash-health'
 import { fiscalSummary } from './fiscal-summary'
 import { aggregateFinancing } from './financing-view'
 import type { Context } from './context'
@@ -43,11 +44,12 @@ function periodRows(parts: Rows[], months: string[]): Rows {
   const mine = parts.map((p, i) => ({ month: months[i], row: p.rows.find(r => r.key === key) }))
   const first = mine.find(x => x.row)!.row!
   const actual = sum(mine.map(x => x.row?.actual ?? 0)), budget = sum(mine.map(x => x.row?.budget ?? 0))
-  const confirmed = mine.filter(x => x.row?.explanation?.status === 'confirmed' && !first.payroll)
+  const confirmed = mine.filter(x => x.row?.explanation?.status === 'confirmed' && !x.row.payroll)
   const variances = actual - budget
   return { ...first, actual, budget, variance: variances, favourable: variances === 0 ? null : first.lineType === 'revenue' ? variances > 0 : variances < 0,
+   payroll: mine.every(x => !x.row || x.row.payroll),
    priorForecast: mine.every(x => x.row?.priorForecast !== null && x.row?.priorForecast !== undefined) ? sum(mine.map(x => x.row!.priorForecast!)) : null,
-   citations: mine.flatMap(x => x.row?.citations ?? []),
+   citations: mine.flatMap(x => x.row && !x.row.payroll ? x.row.citations : []),
    explanation: confirmed.length ? { text: confirmed.map(x => `${monthLabel(x.month)}: ${x.row!.explanation!.text}`).join(' '), status: 'confirmed', citationIds: confirmed.flatMap(x => x.row!.explanation!.citationIds ?? []), confirmedBy: [...new Set(confirmed.map(x => x.row!.explanation!.confirmedBy))].join(', ') } : null,
    comparisons: (first.comparisons ?? []).map((cmp: Data, i: number) => ({ id: cmp.id, amount: sumOrNull(mine.map(x => x.row ? x.row.comparisons[i].amount : 0)), variance: sumOrNull(mine.map(x => x.row ? x.row.comparisons[i].variance : 0)) })) } as Rows['rows'][number]
  })
@@ -57,7 +59,8 @@ function periodRows(parts: Rows[], months: string[]): Rows {
 
 /** Everything a pack states about its numbers; decisions and publication details are added at publication. */
 export async function packNumbers(c: Context, pack: Data) {
- const s = c.s, w:Data = {...workspace(s),currency:model(s,pack.forecast).workspace.currency}, months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
+ const s = c.s, w = workspace(s), forecastModel = model(s, pack.forecast), entity = ledgerEntity(s, pack.forecast)
+ const months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
  const parts = await monthRows(c,months,pack.forecast), v = periodRows(parts, months)
  for (const mv of parts) {
   for (const row of mv.rows) {
@@ -75,11 +78,26 @@ export async function packNumbers(c: Context, pack: Data) {
  const total = (calc: Data, id: string, ms: string[]) => sum(ms.map(m => calc.lineTotals[id]?.[m] ?? 0))
  const lineRows = reportLines.map(l => ({ line: l.name, type: l.type, actual: total(forecastCalc, l.id, months), budget: total(budget.body.calculation, l.id, months), ytdActual: total(forecastCalc, l.id, ytd), ytdBudget: total(budget.body.calculation, l.id, ytd) }))
  const profitOf = (calc: Data) => { const rows = calc.profit.filter((p: Data) => months.includes(p.month)); return rows.length === 1 ? rows[0] : { month: last, ...Object.fromEntries(['revenue', 'costOfSales', 'operatingExpenses', 'grossMargin', 'profit'].map(k => [k, sum(rows.map((r: Data) => r[k]))])) } }
- const batches = all(s, 'batch').filter(x => x.status === 'accepted' && x.entity===ledgerEntity(s,pack.forecast) && x.periods.some((p: string) => months.includes(p))).map(x => ({ file: x.file, sha256: x.sha256, rows: x.accepted, acceptedBy: x.acceptedBy, acceptedAt: x.acceptedAt }))
+ const batches = all(s, 'batch').filter(x => x.status === 'accepted' && x.entity === entity && x.periods.some((p: string) => months.includes(p))).map(x => ({ file: x.file, sha256: x.sha256, rows: x.accepted, acceptedBy: x.acceptedBy, acceptedAt: x.acceptedAt }))
  const cashRow = (m: string) => forecastCalc.cash.find(x => x.month === m)
  const budgetCash = (m: string) => budget.body.calculation.cash.find((b: Data) => b.month === m)?.closing ?? null
  const headcount = (calc: Data, m: string) => sum(Object.values(calc.headcount as Record<string, Record<string, number>>).map(byMonth => byMonth[m] ?? 0))
  const revenueIds = reportLines.filter(l => l.type === 'revenue').map(l => l.id)
+ // Stripe accepts one account-wide total per forecast month. Other planning
+ // drivers do not imply missing Stripe coverage or an entity breakdown.
+ const accepted = forecastModel.inputs.revenue
+  .filter(r => ['customers', 'seats'].includes(r.kind) && r.start <= last && revenueIds.includes(r.line))
+  .flatMap(r => r.billingActuals?.[last] ? [r.billingActuals[last]] : [])
+ const billing = !entity && accepted.length === 1 ? accepted[0] : undefined
+ const billingCurrency = billing?.currency ?? (billing && all(s, 'billing-review').find(r => r.digest === billing.digest)?.currency)
+ const arr = billingCurrency === forecastCalc.currency ? billing.arrCents : null
+ const missingActuals = forecastCalc.months.some(m => m <= last && forecastCalc.warnings.includes(`${monthLabel(m)} is closed but has no accepted actuals`))
+ const finalCash = cashRow(last)
+ const trailingCash = forecastCalc.cash.filter(m => m.month <= last).slice(-3)
+ const cash = missingActuals || !finalCash || finalCash.incompleteReasons?.length ? undefined : finalCash
+ const runway = cash && trailingCash.every(m => !m.incompleteReasons?.length)
+  ? cashHealth(trailingCash, forecastCalc.actualsThrough, forecastCalc.currency).months.at(-1)
+  : undefined
  const chartMonths = ytd
  const numbers = {
   currency: forecastCalc.currency,
@@ -93,6 +111,9 @@ export async function packNumbers(c: Context, pack: Data) {
    { key: 'profit', label: 'Profit', actual: profitOf(forecastCalc).profit, budget: profitOf(budget.body.calculation).profit, unit: 'money' },
    { key: 'closingCash', label: 'Closing cash', actual: cashRow(last)?.closing ?? null, budget: budgetCash(last), unit: 'money' },
    { key: 'headcount', label: 'Planned headcount', actual: headcount(forecastCalc, last), budget: headcount(budget.body.calculation, last), unit: 'count' },
+   { key: 'arr', label: 'ARR', actual: arr, unit: 'money' },
+   { key: 'burn', label: 'Net burn', actual: cash ? cash.payments - cash.collections : null, unit: 'money' },
+   { key: 'runway', label: 'Runway', actual: runway?.runwayBasis === 'cash-exhausted' ? 0 : runway?.runwayHundredths ?? null, unit: 'months' },
   ],
   charts: [
    { id: 'revenue', title: 'Revenue by month, actual against budget', kind: 'bars', months: chartMonths, series: [
@@ -111,7 +132,7 @@ export async function packNumbers(c: Context, pack: Data) {
   // Pack audience projections omit private native definitions and individual pay detail.
   variances: v.rows.map(r => ({ line: r.lineName, department: r.departmentName, actual: r.actual, budget: r.budget, priorForecast: r.priorForecast, variance: r.variance, favourable: r.favourable,
    explanation: !r.payroll && r.explanation?.status === 'confirmed' ? { text: r.explanation.text, status: r.explanation.status, citationIds: r.explanation.citationIds ?? [], confirmedBy: r.explanation.confirmedBy ?? null } : null,
-   evidence: [...allLines(s), ...budget.body.lines].some(l => l.id === r.line && l.payroll) ? [] : r.citations.map((x: Data) => `${x.file} line ${x.line}`) })),
+   evidence: r.payroll ? [] : r.citations.map((x: Data) => `${x.file} line ${x.line}`) })),
   sources: batches,
  }
  const figures = { currency: numbers.currency, lines: numbers.lines, profit: numbers.profit, cash: numbers.cash, kpis: numbers.kpis, charts: numbers.charts, versions: numbers.versionComparison, variances: numbers.variances.map(r => [r.line, r.department, r.actual, r.budget, r.priorForecast]), balanceSheet: numbers.balanceSheet ?? null, cashFlow: numbers.cashFlow ?? null, contracts: numbers.contracts?.months ?? null, sources: batches.map(b => [b.file, b.sha256]) }

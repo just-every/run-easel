@@ -76,11 +76,11 @@ function sensitiveRecords(value: unknown): number {
  if (Object.hasOwn(object, 'annualSalaryCents') || Object.hasOwn(object, 'annualSalary') || Object.hasOwn(object, 'holder') && !!object.holder) return 1
  return Object.values(object).reduce<number>((n, item) => n + sensitiveRecords(item), 0)
 }
-export function recordClasses(value: unknown): ClassAndFacts[] {
+export function recordClasses(value: unknown, payroll = false): ClassAndFacts[] {
  const view = value && typeof value === 'object' && !Array.isArray(value) ? value as Data : null
  const payrollLines = new Set<string>((view?.lines ?? []).filter((line: Data) => line.payroll).map((line: Data) => line.id))
  const payrollInputs = Object.entries(view?.inputs ?? {}).filter(([kind]) => kind !== 'position')
   .flatMap(([, inputs]) => inputs as Data[]).filter(input => payrollLines.has(input.line)).length
- const n = sensitiveRecords(value) + payrollInputs
+ const n = Math.max(sensitiveRecords(value) + payrollInputs, Number(payroll))
  return [{ class: 'standard', facts: { measure: 1 } }, ...(n ? [{ class: 'sensitive' as const, facts: { measure: n, kind: 'payroll' } }] : [])]
 }

@@ -17,7 +17,10 @@ import { qboImport } from './qbo-import'
 import { greenhouseStatus, greenhouseConnection, greenhousePreview, greenhousePropose } from './greenhouse'
 import { pantryCash, pantryCashForecast } from './pantry-cash'
 import { pantryImport } from './pantry-import'
+import { pantrySchedule, refreshPantry } from './pantry-schedule'
+import { decidePantryRestatement, pantryRestatements } from './pantry-restatements'
 import { pantryStatus, pantryConnection, pantryKey } from './pantry-connection'
+import { pantryReviewFreshness } from './pantry-freshness'
 import { readPantryLedger } from './pantry-provider'
 import { missionList, missionCommand } from './agents/missions'
 import { analystPreview, beginAnalyst, authorizeAnalyst, finishAnalyst, analystWhatIf } from './agents/analyst'
@@ -61,7 +64,7 @@ import { officeReport, officeWorkbook } from './office-report'
 import { officeManifest } from './office-manifest'
 import { plaidConnection, plaidStatus } from './plaid-connection'
 import { weeklyCashWorkbook } from './weekly-cash-workbook'
-import { weeklyCash, weeklyCashCommand } from './weekly-cash'
+import { weeklyCash, weeklyCashCommand, weeklyPayrollCash } from './weekly-cash'
 import { publicLedger } from './ledger-public'
 import { ledgerAllocation } from './ledger-allocation'
 import { workbookDrivers } from './workbook-model'
@@ -137,7 +140,7 @@ import { openExport } from './open-export'
 import { tokenAdmin } from './token-admin'
 import { tokenRate, tokenUse } from './token-auth'
 import { all, choice, Fault, get, requireThat, type Actor, type Data } from './types'
-import { actualsView, compareView, scenarioView, snapshotView, stateView, paySafePack } from './views'
+import { actualsView, closedActualRows, compareView, scenarioView, snapshotView, stateView, paySafePack } from './views'
 import { workbookCommand } from './workbook'
 import { moveImport } from './move-import'
 
@@ -210,7 +213,7 @@ async function body(c: HonoContext<Env>, limit = 1_600_000): Promise<Data> {
  return value
 }
 
-async function read<T>(c: HonoContext<Env>, view: (ctx: Context) => Promise<T>) {
+async function read<T>(c: HonoContext<Env>, view: (ctx: Awaited<ReturnType<typeof open>>) => Promise<T>) {
  const ctx = await open(c)
  const result = await view(ctx)
  await readFence(ctx.db, ctx.x.actor, ctx.revision)
@@ -236,7 +239,11 @@ api.post('/api/easel/spend/:op', async c => {
  else await readFence(ctx.db, ctx.x.actor, ctx.revision)
  return c.json(result)
 })
-api.get('/api/easel/connections/pantry', c => read(c, ctx => pantryStatus(ctx,c.env)))
+async function pantryConnectionView(ctx: Context, env: Bindings) {
+ const status = await pantryStatus(ctx, env)
+ return { ...status, restatements: pantryRestatements(ctx, status.origin) }
+}
+api.get('/api/easel/connections/pantry', c => read(c, ctx => pantryConnectionView(ctx,c.env)))
 api.get('/api/easel/connections/stripe', c => read(c, billingStatus))
 api.get('/api/easel/connections/pipeline/:provider',c=>read(c,ctx=>pipelineStatus(ctx,c.req.param('provider'))))
 api.get('/api/easel/connections/pipeline/:provider/callback',async c=>{
@@ -247,17 +254,25 @@ api.post('/api/easel/connections/pipeline/:provider/:op',async c=>{
  const ctx=await open(c),result=await pipelineConnection(ctx,runtimeBindings(c.env),c.req.param('provider'),c.req.param('op'),await body(c))
  ctx.extra=result.extra;await commit(ctx);return c.json({...await pipelineStatus(ctx,c.req.param('provider')),...(result.authorizationUrl?{authorizationUrl:result.authorizationUrl}:{})})
 })
-api.get('/api/easel/pipeline/:scenario',c=>read(c,async ctx=>pipelineView(ctx,c.req.param('scenario'))))
+api.get('/api/easel/pipeline/:scenario',c=>read(c,ctx=>pipelineView(ctx,c.req.param('scenario'))))
 api.post('/api/easel/pipeline/:op',async c=>{
- const ctx=await open(c),input=await body(c)
- if(['undo','resume','status'].includes(c.req.param('op')))return executeImport(c,ctx,await pipelineJournal(ctx,c.req.param('op'),input))
+ const ctx=await open(c),input=await body(c),op=c.req.param('op')
+ if(['undo','resume','status'].includes(op))return executeImport(c,ctx,await pipelineJournal(ctx,op,input))
  let result:Data
- try{result=await pipelinePull(ctx,c.env,c.req.param('op'),input)}
+ try{result=await pipelinePull(ctx,c.env,op,input)}
  catch(error){if(pipelineFailed(ctx,error,input.provider)){await evaluateMetricTasks(ctx);await commit(ctx)}throw error}
  if(result.pipelineStep)return executeImport(c,ctx,result.pipelineStep)
- if(c.req.param('op')!=='sources'&&c.req.param('op')!=='preview'){await evaluateMetricTasks(ctx);if(needsConstraintCheck(ctx))await watchConstraints(ctx);await commit(ctx);await deliverNotifications(newNotifications(ctx),c.env,()=>open(c),commit)}
- else await readFence(ctx.db,ctx.x.actor,ctx.revision)
- return c.json(result)
+ if(op==='sources'||op==='preview'){
+  await readFence(ctx.db,ctx.x.actor,ctx.revision)
+  return c.json(result)
+ }
+ const {ownerQuestionNotifications=[],...response}=result
+ await evaluateMetricTasks(ctx)
+ if(needsConstraintCheck(ctx))await watchConstraints(ctx)
+ await commit(ctx)
+ const ids=[...new Set([...newNotifications(ctx),...ownerQuestionNotifications])]
+ await deliverNotifications(ids,c.env,()=>open(c),commit)
+ return c.json(response)
 })
 api.get('/api/easel/connections/intacct',c=>read(c,intacctStatus))
 api.post('/api/easel/connections/intacct/:op',async c=>{
@@ -304,10 +319,19 @@ api.post('/api/easel/billing/:op', async c => {
  return c.json(result)
 })
 api.post('/api/easel/connections/pantry/:op', async c => {
- const ctx=await open(c)
- ctx.extra=await pantryConnection(ctx,c.env,c.req.param('op'),await body(c))
+ const ctx=await open(c), op=c.req.param('op'), input=await body(c)
+ if (op === 'schedule') await pantrySchedule(ctx, c.env, input)
+ else if (op === 'refresh') {
+  await readFence(ctx.db, ctx.x.actor, ctx.revision)
+  await refreshPantry(ctx,c.env)
+ } else if (op === 'restatement') {
+  const connection=await pantryStatus(ctx,c.env)
+  requireThat(connection.connected&&connection.origin,'Connect Pantry before deciding a correction',409)
+  decidePantryRestatement(ctx,input,connection.origin)
+ } else ctx.extra=await pantryConnection(ctx,c.env,op,input)
  await commit(ctx)
- return read(c,current=>pantryStatus(current,c.env))
+ await deliverNotifications(newNotifications(ctx), c.env, () => open(c), commit)
+ return read(c,current=>pantryConnectionView(current,c.env))
 })
 api.post('/api/easel/pantry/cash',async c=>{
  const ctx=await open(c),value=await pantryCash(ctx,c.env,await body(c))
@@ -651,6 +675,7 @@ api.get('/api/easel/consolidation/:id/workbook', async c => { const ctx = await 
 api.get('/api/easel/access-report', c => read(c, accessReport))
 api.get('/api/easel/state', c => read(c, stateView))
 api.get('/api/easel/calculation-jobs/:id', c => read(c, ctx => readCalculationJob(ctx, c.req.param('id'))))
+api.get('/api/easel/scenario/:id/actual-rows', c => read(c, ctx => closedActualRows(ctx, c.req.param('id'), c.req.query('month'), c.req.query('line'), c.req.query('department'), c.req.query('revision'))))
 api.get('/api/easel/scenario/:id', async c => {
  const ctx = await open(c), id = c.req.param('id')
  requireMember(ctx.x)
@@ -658,7 +683,7 @@ api.get('/api/easel/scenario/:id', async c => {
  const job = await activeCalculationJob(ctx, id)
  if (job) { await readFence(ctx.db, ctx.x.actor, ctx.revision); return c.json({ calculationJob: job }, 202) }
  const value = await scenarioView(ctx, id); await readFence(ctx.db, ctx.x.actor, ctx.revision)
- return c.json(publicLedger(await erasedView(ctx.db, value)))
+ return c.json(publicLedger(await erasedView(ctx.db, c.req.query('includeModelRevision') === '1' ? { ...value, modelRevision: ctx.revision } : value)))
 })
 api.get('/api/easel/weekly-cash/:id/document.xlsx', async c => {
  const ctx = await open(c), view = await weeklyCash(ctx, c.req.param('id'), c.req.query('start'), c.req.query('basis'))
@@ -666,13 +691,25 @@ api.get('/api/easel/weekly-cash/:id/document.xlsx', async c => {
  return spreadsheet(weeklyCashWorkbook(view), 'easel-weekly-cash')
 })
 api.get('/api/easel/weekly-cash/:id', c => read(c, ctx => weeklyCash(ctx, c.req.param('id'), c.req.query('start'), c.req.query('basis'))))
+api.post('/api/easel/weekly-cash/:id/payroll-schedule', async c => {
+ const ctx = await open(c), input = await body(c, 4_100_000)
+ const view = await weeklyPayrollCash(ctx, c.req.param('id'), input)
+ await readFence(ctx.db, ctx.x.actor, ctx.revision)
+ return input.format === 'xlsx' ? spreadsheet(weeklyCashWorkbook(view), 'easel-payroll-weekly-cash') : c.json(view)
+})
 api.get('/api/easel/drivers/:id', c => read(c, ctx => driversView(ctx, c.req.param('id'))))
 api.get('/api/easel/translation/:scenario', c => read(c, ctx => translationView(ctx, c.req.param('scenario'))))
 api.get('/api/easel/translation-variance/:month', c => read(c, ctx => constantCurrencyVariance(ctx, c.req.param('month'))))
 api.get('/api/easel/compare', c => read(c, ctx => compareView(ctx, c.req.query('a') ?? '', c.req.query('b') ?? '')))
 api.get('/api/easel/snapshot/:id', c => read(c, ctx => snapshotView(ctx, c.req.param('id'))))
 api.get('/api/easel/actuals',c=>read(c,ctx=>actualsView(ctx,c.req.query('entity'))))
-api.get('/api/easel/variance/:month', c => read(c, ctx => variance(ctx,c.req.param('month'),c.req.query('scenario')??c.req.query('forecast'))))
+api.get('/api/easel/variance/:month', c => read(c, ctx => reviewVariance(ctx, c.env, c.req.param('month'), c.req.query('scenario') ?? c.req.query('forecast'))))
+
+async function reviewVariance(ctx: Context, env: Bindings, month: string, forecast?: string) {
+ const view = await variance(ctx, month, forecast)
+ const pantryFreshness = await pantryReviewFreshness(ctx, env, month, view.forecast.id)
+ return pantryFreshness ? { ...view, pantryFreshness } : view
+}
 api.get('/api/easel/activity', c => read(c, ctx => filteredActivity(ctx, c.req.query())))
 api.get('/api/easel/activity.csv', async c => {
  const ctx = await open(c)
@@ -716,7 +753,7 @@ api.get('/api/easel/compare.xlsx', async c => {
  return spreadsheet(bytes, 'easel-comparison')
 })
 api.get('/api/easel/variance/:month/document.xlsx', async c => {
- const ctx = await open(c), bytes = varianceWorkbook(await variance(ctx,c.req.param('month'),c.req.query('scenario')??c.req.query('forecast')))
+ const ctx = await open(c), bytes = varianceWorkbook(await reviewVariance(ctx, c.env, c.req.param('month'), c.req.query('scenario') ?? c.req.query('forecast')))
  await readFence(ctx.db, ctx.x.actor, ctx.revision)
  return spreadsheet(bytes, 'easel-variance')
 })

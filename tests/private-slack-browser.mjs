@@ -57,12 +57,22 @@ try {
   await action('/slack-private/consent', () => press('Consent to my private Slack messages'))
   mine = (await get('slack-private')).bindings.find(b => b.email === 'owner@example.test'); assert.equal(mine.enabled, true)
   const question = await ask(width, 'Yes, No or a new date.')
-  await open()
-  const item = questions().getByRole('article', { name: question.question, exact: true })
-  await item.waitFor(); assert.match(await item.innerText(), /Reviewed synthetic-easel-7/)
   assert.equal(runtime.provider.posts.length, width === 1440 ? 1 : 2)
   const sent = runtime.provider.posts.at(-1)
   assert.equal(sent.channel, 'DOWNER'); assert.ok(sent.text.includes(question.question)); assert.ok(sent.text.includes('2026-12-15')); assert.ok(sent.text.includes(`/app?tab=review&record=${question.id}`))
+  const link = new URL(sent.text.match(/https?:\/\/\S+$/)[0])
+  if (width === 1440) {
+   const signedOut = await browser.newPage()
+   try {
+    await signedOut.goto(link.href)
+    const signIn = await signedOut.getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')
+    assert.equal(new URL(signIn, runtime.origin).searchParams.get('returnTo'), link.pathname + link.search)
+   } finally { await signedOut.close() }
+  }
+  await page.goto(link.href)
+  const item = questions().getByRole('article', { name: question.question, exact: true })
+  await item.waitFor(); assert.match(await item.innerText(), /Reviewed synthetic-easel-7/)
+  await panel().getByRole('heading', { name: 'Private Slack delivery', exact: true }).waitFor()
   await screenshot(`private-slack-consented-${width}`)
   await noOverflow(page, `Private owner question ${width}`)
   await item.screenshot({ path: join(evidence, `private-owner-question-${width}.png`) })

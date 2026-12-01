@@ -1,5 +1,5 @@
 import './owner-questions.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Action, api, command, Field, Form, Person, useDate, type D } from './shared'
 
 const INPUT_LABELS: Record<string, string> = { startDate: 'Contract start', plannedStartDate: 'Hire start', paymentDate: 'Vendor payment' }
@@ -18,9 +18,16 @@ function AnswerForm({ question, override, run }: { question: D; override?: boole
 /** Native, attributed answers create draft proposals; finance retains ordinary promotion authority. */
 export function OwnerQuestions({ state, forecast, refresh }: { state: D; forecast: D; refresh: () => Promise<unknown> }) {
  const [view, setView] = useState<D | null>(null), [error, setError] = useState(''), [selected, setSelected] = useState(''), [created, setCreated] = useState<D | null>(null)
+ const opened = useRef('')
  const displayDate = useDate(), finance = state.me.role === 'finance'
  const load = async () => { const result = await api(`owner-questions?scenario=${encodeURIComponent(forecast.id)}`); setView(result); setError('') }
  useEffect(() => { let active = true; setView(null); setError(''); api(`owner-questions?scenario=${encodeURIComponent(forecast.id)}`).then(v => { if (active) setView(v) }, e => { if (active) setError(e.message) }); return () => { active = false } }, [forecast.id, forecast.revision, state])
+ useEffect(() => {
+  const record = new URLSearchParams(window.location.search).get('record')
+  if (!record || opened.current === record || !view?.questions.some((q: D) => q.id === record)) return
+  opened.current = record
+  document.getElementById(`owner-question-${record}`)?.scrollIntoView()
+ }, [view])
  const run = async (op: string, body: D) => { const result = await command(op, body); await load(); await refresh(); return result }
  const candidate = view?.inputs.find((i: D) => inputKey(i) === selected)
  return <section className="card owner-questions" aria-label="Owner questions">
@@ -53,11 +60,12 @@ export function OwnerQuestions({ state, forecast, refresh }: { state: D; forecas
     </Form> : <p className="muted">No eligible dated inputs in this forecast. Enter a future contract start, planned hire start or one-off vendor payment date first.</p>}
    </details>}
    {!view.questions.length && <p className="muted">No owner questions yet.</p>}
-   {view.questions.map((q: D) => <article key={q.id} className="pack" aria-label={q.question}>
+   {view.questions.map((q: D) => <article key={q.id} id={`owner-question-${q.id}`} className="pack" aria-label={q.question}>
     <h3>{q.question}</h3>
-    <p>{q.inputName} · {INPUT_LABELS[q.field] ?? q.field} · {q.status}</p>
+    <p>{q.inputName} · {q.crmObservation ? 'CRM close date' : INPUT_LABELS[q.field] ?? q.field} · {q.status}</p>
     <p>Owner: <Person state={state} email={q.owner} />. Expected date: <span className="date-token">{displayDate(q.expectedDate)}</span>. Answer due: <span className="date-token">{displayDate(q.dueAt)}</span>.</p>
     <p className="muted">Source: {q.source}</p>
+    {finance && q.crmObservation && q.answer && !q.answer.proposal && q.answer.choice !== 'no' && <p>Creating this proposal requires the observed close date to be accepted in Pipeline.</p>}
     {q.escalatedAt && <p>Escalated to finance at <span className="date-token">{displayDate(q.escalatedAt)}</span>; {q.answer ? 'the answer remains attributed below.' : 'no answer recorded; the assumption stays unchanged.'}</p>}
     {q.answer && <div>
      <p>Answer: <strong>{q.answer.choice === 'new-date' ? 'New date' : q.answer.choice === 'yes' ? 'Yes' : 'No — still uncertain'}</strong>{q.answer.date && <> · <span className="date-token">{displayDate(q.answer.date)}</span></>} by <Person state={state} email={q.answer.by} /> at <span className="date-token">{displayDate(q.answer.at)}</span>.</p>

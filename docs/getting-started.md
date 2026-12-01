@@ -14,7 +14,7 @@ Already have Node 22 or later? Use this alternative:
 
 ## Get Easel and start it
 
-The line clones Easel into `./run-easel`, installs everything and makes you the owner. To start Easel again later, run `cd ./run-easel && rer dev`. When Easel is ready, it prints two lines:
+The line clones Easel into `./run-easel`, installs everything and makes you the owner. From an existing checkout, run `rer dev`. For CLI installation and recovery when the pinned tool downloads fail, see [Run it locally](https://github.com/just-every/run-easel/blob/main/RUN-LOCALLY.md). When Easel is ready, look for:
 
 - `RER_READY` with the local address, and
 - `RER_OPEN`, a link that opens Easel signed in as the owner.

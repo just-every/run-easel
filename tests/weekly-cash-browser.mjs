@@ -129,6 +129,23 @@ try {
   await panel().getByLabel('Adjustment note', { exact: true }).fill('Reviewed timing')
   await action('/command/weekly-cash-override', () => panel().getByRole('button', { name: 'Save weekly adjustment', exact: true }).click())
   const unchanged = await get(`scenario/${scenario}`)
+  await panel().getByLabel('Weekly cash first day', { exact: true }).fill('2026-02-02'); await settle(page)
+  await panel().getByLabel('Weekly cash sources', { exact: true }).selectOption('payroll')
+  await panel().getByLabel('Payroll schedule CSV', { exact: true }).setInputFiles({
+   name: 'holiday-payroll.csv', mimeType: 'text/csv',
+   buffer: Buffer.from(`Planned Pay Date,Run Date,Amount,Currency\n2026-02-${firstDay},2026-02-17,32.34,USD\n2026-02-${firstDay},2026-02-${firstDay},20.00,USD\n`),
+  })
+  const payrollPreview = await action('/payroll-schedule', () => panel().getByRole('button', { name: 'Review payroll schedule', exact: true }).click())
+  assert.equal(payrollPreview.start, '2026-02-02')
+  assert.deepEqual(payrollPreview.weeks.slice(1, 3).map(w => w.payments), [4000, 4234])
+  const payrollRows = panel().getByRole('table', { name: 'Payroll estimate replacements', exact: true })
+  const payrollAmounts = (await payrollRows.getByRole('cell').allTextContents()).filter(text => text.includes('$'))
+  assert.deepEqual(payrollAmounts, ['$50.00', '$32.34', '$0.00', '$20.00'])
+  assert.match(await panel().getByRole('table', { name: 'Weekly to monthly cash reconciliation', exact: true }).innerText(), /-\$1.11/)
+  await noOverflow(page, `Payroll schedule review ${width}`); await panel().screenshot({ path: join(evidence, `payroll-schedule-${width}.png`) })
+  const payrollDownload = page.waitForEvent('download'); await panel().getByRole('button', { name: 'Download payroll weekly cash Excel', exact: true }).click()
+  const payrollBook = await readWorkbook(await readFile(await (await payrollDownload).path())); proveFormulas(payrollBook)
+  assert.equal(payrollBook.getWorksheet('Reconciliation').getCell('F3').result, -111)
   await panel().getByLabel('Weekly cash sources', { exact: true }).selectOption('pantry')
   const source = await review()
   assert.deepEqual(source.events.map(e => [e.kind, e.date, e.amount]), [['bill', '2026-02-15', 2000], ['invoice', '2026-02-22', 5000]])

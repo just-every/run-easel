@@ -6,12 +6,12 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 
 export async function agentDocumentation() {
- const bundle = await build({ stdin: { contents: "export { catalogue, agentLimits, agentErrors, specialist } from './src/agent-door/catalogue.ts'; export { planningPrompts, planningInstructions } from './src/agent-door/prompts.ts'", resolveDir: process.cwd(), sourcefile: 'agent-docs-entry.ts' }, bundle: true, write: false, format: 'cjs', platform: 'node', packages: 'external', target: 'es2023' })
+ const bundle = await build({ stdin: { contents: "export { publicCatalogue, agentLimits, agentErrors, specialist } from './src/agent-door/catalogue.ts'; export { planningPrompts, planningInstructions } from './src/agent-door/prompts.ts'", resolveDir: process.cwd(), sourcefile: 'agent-docs-entry.ts' }, bundle: true, write: false, format: 'cjs', platform: 'node', packages: 'external', target: 'es2023' })
  const loaded = { exports: {} }
  new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), loaded, loaded.exports)
  const registry = loaded.exports
  const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
- const tools = [...registry.catalogue].sort((a, b) => a.name.localeCompare(b.name))
+ const tools = registry.publicCatalogue
  assert.deepEqual(tools.map(tool => tool.name), surface.tools.map(tool => tool.name).sort(), 'Agent surface must match the live action registry')
  assert.equal(registry.specialist, surface.specialist)
  assert.ok(surface.capabilities.includes('prompts'), 'The surface must declare the registered prompts')
@@ -46,7 +46,9 @@ export async function agentDocumentation() {
  }
  lines.push('## Resources and events', '',
   surface.resources.length ? surface.resources.map(uri => `- \`${uri}\``).join('\n') : 'Resource template inventory: **none declared**. `resources / templates / list` returns an empty inventory. Resource reads are typed refusals; scenario content remains available through the classified read tools above.', '',
-  'Event type inventory: **none declared**. Events and subscriptions remain undeclared and typed-refused. No event delivery, resource refresh or subscription qualification is claimed.', '',
+  'To follow a proposal, open `subscriptions / listen` and send its resource URI in `params.notifications.resourceSubscriptions`. The response is an SSE stream. A `notifications/resources/updated` message carries the URI and the retained event ID in `params._meta["com.runeditrun/eventId"]`. Proposal updates require `events:read`, `planning:read` and current access to that proposal.', '',
+  'Call `easel.events.list` with `{ "after": "<cursor>", "limit": 100 }` to catch up. Omit `after` for the first page. Persist the returned cursor after processing the page, and deduplicate deliveries by event ID. After reconnecting, start listening and then replay from your saved cursor to cover the time offline. The MCP event log is installation-local and excluded from portable backups. If a saved cursor returns `invalid_cursor`, omit `after` to restart from the available log.', '',
+  'Proposal event types are `proposal.created`, `proposal.updated`, `proposal.submitted`, `proposal.promoted`, `proposal.declined` and `proposal.deleted`. Events carry a stable ID, proposal URI, actor and time. The proposal must still be readable at delivery, so a removed proposal disappears from the feed.', '',
   '## Capacity and policy limits', '',
   `The live door is configured for **${registry.agentLimits.requestsPerMinute.toLocaleString('en-US')} requests per minute per agent** and **${registry.agentLimits.maxBodyBytes.toLocaleString('en-US')} body bytes**. Capacity bounds rate and size, not daily business volume. A rate overrun returns 429 with Retry-After; an oversized request returns 413 without an effect.`, '',
   'Business decisions follow the company’s explicit policy. No provider-cost tool is registered and no provider spend enforcement is claimed. Mutations require `idempotency_key`; an optional `expected_revision` fences the current model revision. Inspect an uncertain outcome before any new key. Under modern MCP, an approval hold returns `input_required` and a local URL for the named signed-in person; a prompt or a confirmation argument cannot approve it.', '',
@@ -56,7 +58,7 @@ export async function agentDocumentation() {
   '## Verification and boundaries', '',
   '`SEED_VERIFY_SHARD=agent-door pnpm exec rer verify` runs the production build, native MCP and audit flows, the published hosted conformance journey, and this page’s browser journey. The class fixtures above run under all autonomous and held policies: standard review, with approval for sensitive payroll facts. The hosted journey checks actual schemas, classes, current authority, policy decisions, exact human approvals and idempotent replay.', '',
   '`./tests/mcp.test.mjs` — “API-003 a contributor uses MCP for filtered reads and proposals, never financial approvals” retrieves both prompts and follows the native planning lifecycle, checks documentation against discovery, and refuses human decision verbs. `./tests/agent-docs-browser.mjs` checks the built documentation against the live door at 1440 and captures it at 1440 and 390.', '',
-  'This catalogue does not qualify the broader administrative registry, full resource catalogue, resource refresh, events, subscriptions or a stranger’s complete finance week. Connector accounts, enterprise identity, provider boundaries, device qualification and existing contract holds remain unchanged. Finance alone approves budgets, promotes proposals, closes months and publishes packs; people confirm explanations. No prompt changes those gates.', '',
+  'The proposal event proof covers MCP streaming and replay. The broader administrative registry, full resource catalogue, resource refresh, signed proposal webhooks and the complete finance week remain open. Finance alone approves budgets, promotes proposals, closes months and publishes packs. People confirm explanations.', '',
  )
  return lines.join('\n')
 }

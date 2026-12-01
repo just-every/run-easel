@@ -12,10 +12,12 @@ import { addDays } from './calendar-time'
 import { workingCalculation } from './calculation'
 import type { Context } from './context'
 import type { Calculation, Model } from './engine'
+import { scopedReader } from './group-projections'
 import { headcountView } from './headcount'
 import { model, workspace } from './model'
 import { canRead, notify } from './notify'
 import { deliverNotifications } from './notify-dispatch'
+import { canSeeScenario } from './scenario-access'
 import { load, save } from './store'
 import { currentTime } from './time'
 import { all, find, get, optionalText, put, requireThat, text, uid, type Actor, type Data, type State } from './types'
@@ -23,7 +25,7 @@ import { mulDiv } from './units'
 
 /** Chases start this many company-zone calendar days before the due date. */
 export const CHASE_DAYS = 3
-const FLOWS = ['payroll', 'revenue', 'headcount', 'capacityHundredths'] as const
+const MEASURES = ['payroll', 'revenue', 'cash', 'headcount', 'capacityHundredths'] as const
 const OPS = ['action-revise', 'action-stop', 'decision-change', 'decision-change-decide']
 
 type Metrics = { payroll: number; revenue: number; cash: number | null; headcount: number; capacityHundredths: number | null }
@@ -43,11 +45,11 @@ export function monthMetrics(m: Model, calc: Calculation, month: string): Metric
  }
 }
 
-/** Captured inside promotion: every month whose payroll, revenue, headcount or capacity moved. */
+/** Captured inside promotion for every month whose follow-up measures changed. */
 export function promotionEffect(beforeModel: Model, before: Calculation, afterModel: Model, after: Calculation) {
  return { months: after.months.flatMap(month => {
   const b = monthMetrics(beforeModel, before, month), a = monthMetrics(afterModel, after, month)
-  return FLOWS.some(k => b[k] !== a[k]) ? [{ month, before: b, approved: a }] : []
+  return MEASURES.some(k => b[k] !== a[k]) ? [{ month, before: b, approved: a }] : []
  }) }
 }
 
@@ -187,10 +189,14 @@ async function outcome(c: Context, proposalId: string) {
 /** Every published decision with its follow-up and, when it cites a promotion, approved against realized results. */
 export async function decisionFollowups(c: Context) {
  requireMember(c.x)
+ requireThat(!scopedReader(c.x), 'Decision follow-up is unavailable for dimension-scoped access', 403)
  const decisions = []
- for (const pack of all(c.s, 'pack').filter(p => p.status === 'published').sort((a, b) => a.month.localeCompare(b.month))) for (const decision of pack.decisions as Data[]) {
-  const f = current(c.s, pack, decision)
-  decisions.push({ ...f, outcome: f.proposal ? await outcome(c, f.proposal) : null })
+ for (const pack of all(c.s, 'pack').filter(p => p.status === 'published').sort((a, b) => a.month.localeCompare(b.month))) {
+  if (!canSeeScenario(c.x, get(c.s, 'scenario', pack.forecast))) continue
+  for (const decision of pack.decisions as Data[]) {
+   const f = current(c.s, pack, decision)
+   decisions.push({ ...f, outcome: f.proposal ? await outcome(c, f.proposal) : null })
+  }
  }
  return { chaseDays: CHASE_DAYS, decisions }
 }

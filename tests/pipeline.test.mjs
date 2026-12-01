@@ -2,8 +2,445 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 import {harness} from './harness.mjs'
-import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
+import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
+import {restoreModelRecords} from './restore-flow.mjs'
+
+test('REV-001 quarterly stage totals count accepted deals once and follow reviewed probabilities and fiscal close dates',async t=>{
+ const edge=pipelineProvider(),h=await harness({outbound:edge.outbound,now:()=> '2026-01-15T12:00:00.000Z'});t.after(()=>h.close())
+ const f=await pipelineFixture(h),path=`/api/easel/pipeline/${f.scenario}`
+ const post=async(op,body)=>{const r=await h.send(`/api/easel/${op}`,body,h.owner);assert.equal(r.status,200,r.text);return r.value}
+ const summary=async()=> (await h.get(path)).quarterly
+ const stages=(view,id)=>view.quarters.find(q=>q.id===id).stages
+ const update=async(mode,slippageDays)=>{
+  const revision=(await h.get(path)).revision
+  const source=await post('pipeline/sources',{provider:'salesforce',scenario:f.scenario,revision})
+  const body=pipelineInput(f,source,revision,'salesforce')
+  body.stages[0]={...body.stages[0],mode,slippageDays}
+  const preview=await post('pipeline/preview',body)
+  await post('pipeline/stage',body)
+  const held=await summary()
+  assert.match(held.unavailable,/await finance (?:review|acceptance)/)
+  assert.ok(held.quarters.every(q=>q.stages.length===0))
+  await post('pipeline/accept',{...body,digest:preview.digest,reason:'Reviewed stage probability and close-date assumption'})
+  return summary()
+ }
+ const initial=await summary()
+ assert.match(initial.unavailable,/Accept a reviewed CRM source/)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const crm=await update('crm',0)
+ assert.equal(crm.unavailable,null)
+ assert.equal((await h.get(path)).deals.length,2,'both products remain visible in accepted deal detail')
+ const expected={provider:'salesforce',stageId:'Custom commit',stage:'Custom commit',openDealCount:1,faceValueCents:130000,weightedCents:78000,probabilityBps:6000,mode:'crm'}
+ assert.deepEqual(stages(crm,'FY2026 Q2'),[expected])
+ const finance=await h.person('quarterly-finance@example.test','finance',[],false)
+ assert.deepEqual((await h.get(path,finance)).quarterly,crm)
+ const viewer=await h.person('quarterly-viewer@example.test','viewer')
+ assert.equal((await h.get(path,viewer)).quarterly,undefined)
+
+ const overridden={...expected,weightedCents:52000,probabilityBps:4000,mode:'override'}
+ assert.deepEqual(stages(await update('override',0),'FY2026 Q2'),[overridden])
+ const slipped=await update('override',31)
+ assert.deepEqual(stages(slipped,'FY2026 Q2'),[])
+ assert.deepEqual(stages(slipped,'FY2026 Q3'),[overridden],'June 25 maps to the reviewed July Salesforce period')
+
+ await restoreModelRecords(h,['connection','pipeline-import','pipeline-observation','pipeline-review','revenue','scenario'])
+ // Portable backups keep the accepted records but omit sealed provider credentials.
+ await h.db.prepare("DELETE FROM e_connection_secrets WHERE id='pipeline-salesforce'").run()
+ const restored=await summary()
+ assert.match(restored.unavailable,/Reconnect and review/)
+ assert.ok(restored.quarters.every(q=>q.stages.length===0))
+ assert.equal((await h.get(path)).deals.length,2,'historical detail survives without credentials')
+ assert.equal((await h.get('/api/easel/connections/pipeline/salesforce')).connected,false)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const reconnected=await summary()
+ assert.match(reconnected.unavailable,/Review and accept the connected CRM source/)
+ assert.ok(reconnected.quarters.every(q=>q.stages.length===0))
+ assert.deepEqual(await update('override',31),slipped,'a fresh acceptance restores the same totals')
+})
+
+test('AGENT-001 a HubSpot deal observed six months late opens one cited first cash-floor warning without revising the forecast', async t => {
+ const edge = pipelineProvider(), h = await harness({ outbound: edge.outbound, now: () => '2026-01-15T12:00:00.000Z' })
+ t.after(() => h.close())
+ const f = await pipelineFixture(h)
+ const post = async (path, body, cookie = h.owner, status = 200) => {
+  const response = await h.send('/api/easel/' + path, body, cookie)
+  assert.equal(response.status, status, response.text)
+  return response.value
+ }
+ const view = () => h.get(`/api/easel/scenario/${f.scenario}`)
+ const items = async () => (await h.get('/api/easel/constraints')).items
+ const pipeline = () => h.get(`/api/easel/pipeline/${f.scenario}`)
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ const read = { provider: 'hubspot', scenario: f.scenario, revision: (await view()).scenario.revision }
+ const body = pipelineInput(f, await post('pipeline/sources', read), read.revision)
+ const preview = await post('pipeline/preview', body)
+ await post('pipeline/stage', body)
+ await post('pipeline/accept', { ...body, digest: preview.digest, reason: 'Reviewed HubSpot bookings' })
+ const approved = await h.command('approve-budget', { scenario: f.scenario, revision: (await view()).scenario.revision })
+ f.scenario = approved.forecast.id
+ await pipelineSlipCash(h, f)
+ const original = await view(), accepted = await pipeline()
+ const observe = { provider: 'hubspot', scenario: f.scenario, revision: original.scenario.revision }
+ await post('pipeline/observe', observe)
+ assert.deepEqual(await items(), [])
+ edge.slipped = true
+ await post('pipeline/sources', observe)
+ assert.deepEqual(await items(), [], 'reading mapping data alone opens no item')
+ const sales = await h.person('sales@example.test', 'contributor', [f.department.id])
+ await post('pipeline/observe', observe, sales, 403)
+ await h.get('/api/easel/constraints', sales, 403)
+ edge.duplicateDeal = true
+ assert.match((await post('pipeline/observe', observe, h.owner, 502)).error, /repeated a record/)
+ assert.deepEqual(await items(), [], 'an ambiguous provider read opens no item')
+ assert.equal((await pipeline()).revision, observe.revision)
+ edge.duplicateDeal = false
+ edge.fail = true
+ await post('pipeline/observe', observe, h.owner, 502)
+ assert.equal((await h.get('/api/easel/connections/pipeline/hubspot')).httpStatus, 429)
+ edge.fail = false
+ await post('pipeline/observe', observe)
+ await post('pipeline/observe', observe)
+ const [item, ...duplicates] = await items()
+ assert.deepEqual(duplicates, [])
+ assert.deepEqual([item.status, item.constraint, item.month, item.forecastRevision], ['open', 'cash-floor', '2026-04', observe.revision])
+ assert.deepEqual([item.breach.floorCents, item.breach.closingCents, item.breach.gapCents, item.projection.baselineClosingCents], [420000, 406000, 14000, 450500])
+ assert.equal(item.projection.provider, 'hubspot')
+ assert.match(item.projection.sourceDigest, /^[a-f0-9]{64}$/)
+ assert.deepEqual(item.projection.deals, [{
+  deal: 'deal-a', origin: 'crm:hubspot:deal-a:deal', name: 'Acme qualified',
+  before: { closeDate: '2026-04-01', stage: 'qualified', stageName: 'Qualified' },
+  after: { closeDate: '2026-10-01', stage: 'proposal', stageName: 'Proposal' },
+ }])
+ const activity = await h.get('/api/easel/activity')
+ assert.equal(activity.filter(row => row.action === 'decision-item-opened' && row.record === item.id).length, 1)
+ const connection = await h.get('/api/easel/connections/pipeline/hubspot')
+ assert.equal(connection.error, null, 'a successful observation clears the failed read')
+ assert.equal(connection.httpStatus, null)
+ assert.deepEqual((await pipeline()).deals, accepted.deals)
+ assert.equal((await pipeline()).revision, observe.revision)
+ await h.get(`/api/easel/scenario/${f.scenario}`, h.owner, 409)
+ await h.command('constraint-respond', { item: item.id, revision: observe.revision }, h.owner, 409)
+ edge.slipped = false
+ await post('pipeline/observe', observe)
+ assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
+ assert.deepEqual(await view(), original, 'reverting the observation exposes the same official forecast and inputs')
+ edge.slipped = true
+ const moved = pipelineInput(f, await post('pipeline/observe', observe), observe.revision)
+ const review = await post('pipeline/preview', moved)
+ await post('pipeline/stage', moved)
+ await post('pipeline/observe', observe)
+ assert.equal((await items()).filter(row => row.status === 'open').length, 1)
+ await post('pipeline/accept', { ...moved, digest: review.digest, reason: 'Finance accepted the slipped close date and stage' })
+ assert.equal((await items()).find(row => row.id === item.id).status, 'cleared')
+ assert.ok((await view()).scenario.revision > observe.revision, 'only finance acceptance applies the observed slip')
+})
+
+test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves its traced revenue and collections',async t=>{
+ const h=await harness({now:()=> '2026-01-15T12:00:00.000Z'});t.after(()=>h.close())
+ const f=await pipelineFixture(h)
+ const budget=(await h.get('/api/easel/state')).scenarios[0]
+ const {forecast}=await h.command('approve-budget',{scenario:budget.id,revision:budget.revision})
+ const view=()=>h.get(`/api/easel/scenario/${forecast.id}`)
+ const pipeline=()=>h.get(`/api/easel/pipeline/${forecast.id}`)
+ const post=async(op,body,status=200,cookie=h.owner)=>{
+  const response=await h.send('/api/easel/pipeline/'+op,body,cookie)
+  assert.equal(response.status,status,response.text)
+  return response.value
+ }
+ const header='Export key,Title,Phase,Net,Expected,SKU,Rep,ISO,Result,Internal note\r\n'
+ const deal=date=>`C-42,"Renewal, North",Review,"1,250.02",${date},Support,R-1,USD,open,Source-only note\r\n`
+ const before=await view()
+ const file={provider:'csv',scenario:forecast.id,revision:before.scenario.revision,csv:header+deal('2026-04-24'),
+  columns:{id:'Export key',name:'Title',stage:'Phase',amount:'Net',closeDate:'Expected',product:'SKU',owner:'Rep',currency:'ISO',status:'Result'}}
+ const sales=await h.person('csv-sales@example.test','contributor',[f.department.id])
+ await post('sources',file,403,sales)
+ await post('sources',{...file,csv:file.csv+deal('2026-07-25')},400)
+ await post('sources',{...file,csv:file.csv.replace('USD','EUR')},400)
+ await post('sources',{...file,csv:file.csv.replace('2026-04-24','2026-04-31')},400)
+ await post('sources',{...file,csv:header+',,,,,,,,,\r\n'},400)
+ const inventory=await post('sources',file)
+ assert.deepEqual(inventory.stages,[{id:'Review',name:'Review',probabilityBps:null}])
+ assert.equal(inventory.deals[0].name,'Renewal, North')
+ assert.deepEqual(inventory.unmappedColumns,['Internal note'])
+ assert.doesNotMatch(JSON.stringify(inventory),/Source-only note/)
+ const input={...file,coverageTarget:'1000',stages:[{stage:'Review',mode:'override',probability:'40',slippageDays:7}],
+  products:[{product:'Support',line:f.revenue.id,department:f.department.id,rule:'one-time',dsoDays:31}],owners:[{owner:'R-1'}],periods:[]}
+ const accept=(body,digest,status=200)=>post('accept',{...body,digest,reason:'Reviewed the complete CRM export'},status)
+ const preview=await post('preview',input)
+ assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['C-42','2026-05',50001]])
+ assert.deepEqual(preview.file.unmappedColumns,inventory.unmappedColumns)
+ assert.deepEqual(await view(),before,'column mapping and weighted preview leave the forecast unchanged')
+ await accept(input,preview.digest,409)
+ await post('stage',input)
+ assert.match((await pipeline()).blocked,/await mapping/)
+ const discard={provider:'csv',scenario:forecast.id,revision:input.revision,digest:preview.digest}
+ await post('discard',{...discard,digest:'stale-preview'},409)
+ assert.equal((await post('discard',discard)).discarded,true)
+ assert.equal((await pipeline()).blocked,null)
+ await accept(input,preview.digest,409)
+ await post('stage',input)
+ await accept({...input,csv:input.csv+'\r\n'},preview.digest,409)
+ const firstImport=await accept(input,preview.digest)
+ assert.equal(firstImport.import.status,'accepted')
+
+ const verifyPeriods=(plan,booking,receipt)=>{
+  const [driver]=plan.inputs.revenue
+  assert.equal(plan.inputs.revenue.length,1)
+  assert.equal(driver.pipeline.deal,'C-42')
+  const revenue=plan.calculation.cells.filter(c=>c.line===f.revenue.id&&c.amount)
+  assert.deepEqual(revenue.map(c=>[c.month,c.amount]),[[booking,50001]])
+  assert.match(revenue[0].sources[0].trace,/csv deal C-42.*40\.00%.*7 days/)
+  assert.deepEqual(plan.calculation.cash.filter(r=>r.collections).map(r=>[r.month,r.collections]),[[receipt,50001]])
+  const collection=plan.calculation.contracts.rows.find(r=>r.originId===driver.originId&&r.month===receipt)
+  assert.match(collection.trace,/csv deal C-42.*DSO 31 days.*collections \$500\.01/)
+  return driver.originId
+ }
+ const initial=await view(), origin=verifyPeriods(initial,'2026-05','2026-06')
+ assert.equal((await pipeline()).blocked,null)
+ const moved={...input,revision:initial.scenario.revision,csv:header+deal('2026-07-25')}
+ const correction=await post('preview',moved)
+ assert.deepEqual(correction.changes.map(c=>[c.origin,c.before.start,c.after.start]),[[origin,'2026-05','2026-08']])
+ await post('stage',moved)
+ const accepted=await accept(moved,correction.digest)
+ const refreshed=await view()
+ assert.equal(verifyPeriods(refreshed,'2026-08','2026-09'),origin)
+ assert.equal((await pipeline()).deals.length,1)
+ assert.equal((await h.get(`/api/easel/scenario/${budget.id}`)).inputs.revenue.length,0)
+
+ const alternate=await h.command('branch',{from:budget.id,name:'Separate deal source'})
+ const won={...moved,scenario:alternate.id,revision:alternate.revision,csv:moved.csv.replace(',open,',',won,')}
+ const wonPreview=await post('preview',won)
+ assert.deepEqual(wonPreview.bookings.map(b=>[b.month,b.amountCents]),[['2026-07',125002]])
+ await post('stage',won)
+ await accept(won,wonPreview.digest)
+ assert.equal((await h.db.prepare("SELECT COUNT(*) AS count FROM e_records WHERE kind='pipeline-outcome'").first()).count,0,
+  'a won deal cannot complete another scenario’s open-stage observation')
+ assert.equal(verifyPeriods(await view(),'2026-08','2026-09'),origin)
+
+ const replay={...moved,revision:refreshed.scenario.revision}
+ const unchanged=await post('preview',replay)
+ await post('stage',replay)
+ assert.equal((await accept(replay,unchanged.digest)).unchanged,true)
+ assert.equal((await view()).scenario.revision,refreshed.scenario.revision)
+ assert.equal((await pipeline()).imports.length,2)
+
+ const remapped={...replay,csv:replay.csv.replace('Title,','Deal caption,').replace('Source-only note','New source-only note'),columns:{...file.columns,name:'Deal caption'}}
+ const remappedPreview=await post('preview',remapped)
+ assert.deepEqual(remappedPreview.changes,[])
+ await post('stage',remapped)
+ const remappedImport=await accept(remapped,remappedPreview.digest)
+ const remappedView=await pipeline()
+ assert.deepEqual(remappedView.reviews.find(r=>r.provider==='csv').file,remappedPreview.file)
+ assert.equal(verifyPeriods(await view(),'2026-08','2026-09'),origin)
+ await post('undo',{id:remappedImport.import.id,revision:remappedView.revision})
+ const revertedMapping=await pipeline()
+ assert.deepEqual(revertedMapping.reviews.find(r=>r.provider==='csv').file,correction.file)
+
+ const outcome={...replay,revision:revertedMapping.revision,csv:won.csv}
+ const outcomePreview=await post('preview',outcome)
+ await post('stage',outcome)
+ const outcomeImport=await accept(outcome,outcomePreview.digest)
+ assert.equal((await h.db.prepare("SELECT json_extract(value,'$.scenario') AS scenario FROM e_records WHERE kind='pipeline-outcome'").first()).scenario,forecast.id)
+ await post('undo',{id:outcomeImport.import.id,revision:(await pipeline()).revision})
+ assert.equal(await h.db.prepare("SELECT id FROM e_records WHERE kind='pipeline-outcome'").first(),null)
+ await post('undo',{id:accepted.import.id,revision:(await pipeline()).revision})
+ const restored=await pipeline()
+ assert.deepEqual(restored.deals.map(d=>[d.id,d.month,d.weightedCents]),[[origin,'2026-05',50001]])
+ assert.equal(restored.blocked,null)
+ assert.equal(verifyPeriods(await view(),'2026-05','2026-06'),origin)
+ assert.deepEqual(restored.reviews.find(r=>r.provider==='csv').file.columns,file.columns)
+
+ await post('undo',{id:firstImport.import.id,revision:restored.revision})
+ const cleared=await pipeline()
+ assert.deepEqual(cleared.deals,[])
+ assert.equal(cleared.blocked,null)
+ assert.equal(cleared.reviews.find(r=>r.provider==='csv'),undefined)
+ const empty={...input,csv:header,revision:cleared.revision,stages:[],products:[],owners:[]}
+ const emptyPreview=await post('preview',empty)
+ assert.deepEqual(emptyPreview.bookings,[])
+ await post('stage',empty)
+ const emptyImport=await accept(empty,emptyPreview.digest)
+ assert.equal(emptyImport.import.status,'accepted','an empty first export adds an undoable source baseline')
+ const emptyView=await pipeline()
+ assert.equal(emptyView.blocked,null)
+ assert.deepEqual(emptyView.deals,[])
+ await post('undo',{id:emptyImport.import.id,revision:emptyView.revision})
+ const afterEmptyUndo=await pipeline()
+ assert.equal(afterEmptyUndo.blocked,null)
+ assert.equal(afterEmptyUndo.reviews.find(r=>r.provider==='csv'),undefined)
+ assert.deepEqual((await h.get(`/api/easel/pipeline/${alternate.id}`)).deals.map(d=>[d.deal,d.month,d.weightedCents]),[['C-42','2026-07',125002]])
+
+ const other=await harness();t.after(()=>other.close())
+ await pipelineFixture(other)
+ await other.get(`/api/easel/pipeline/${forecast.id}`,other.owner,404)
+ assert.equal((await other.send('/api/easel/pipeline/status',{id:firstImport.import.id,revision:afterEmptyUndo.revision},other.owner)).status,404)
+})
+
+import {privateSlackProvider} from './private-slack-runtime.mjs'
+
+test('AGENT-003 a changed CRM close date asks the mapped owner once in private Slack and a native answer becomes a dated draft', async t => {
+ let now = '2026-01-15T12:00:00.000Z'
+ const crm = pipelineProvider(), slack = privateSlackProvider()
+ let beforePrivatePost
+ const h = await harness({ now: () => now, outbound: async request => {
+  const url = new URL(request.url)
+  if (url.hostname === 'api.hubapi.com') return crm.outbound(request)
+  if (url.pathname === '/api/conversations.info' && beforePrivatePost) await beforePrivatePost()
+  return slack.fetch(request)
+ } })
+ t.after(() => h.close())
+ const f = await pipelineFixture(h)
+ const sales = await h.person('sales@example.test', 'contributor', [f.department.id], false)
+ const other = await h.person('other@example.test', 'contributor', [f.department.id], false)
+ const post = async (path, data, cookie = h.owner) => {
+  const response = await h.send(`/api/easel/${path}`, data, cookie)
+  assert.equal(response.status, 200, response.text)
+  return response.value
+ }
+ const pipeline = () => h.get(`/api/easel/pipeline/${f.scenario}`)
+ const view = (id = f.scenario) => h.get(`/api/easel/scenario/${id}`)
+ const questions = async (cookie = h.owner) => (await h.get('/api/easel/owner-questions', cookie)).questions
+ const read = async op => post(`pipeline/${op}`, { provider: 'hubspot', scenario: f.scenario, revision: (await pipeline()).revision })
+ const accept = async source => {
+  const input = pipelineInput(f, source, (await pipeline()).revision)
+  input.owners[0].member = 'sales@example.test'
+  const preview = await post('pipeline/preview', input)
+  await post('pipeline/stage', input)
+  await post('pipeline/accept', { ...input, digest: preview.digest, reason: 'Reviewed sales dates and owner mapping' })
+ }
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ await accept(await read('sources'))
+ f.scenario = (await h.command('approve-budget', { scenario: f.scenario, revision: (await view()).scenario.revision })).forecast.id
+ // Seed the record shape from before CRM connections and accepted dates had revisions.
+ await h.db.batch([
+  h.db.prepare("UPDATE e_records SET value=json_remove(value, '$.revision') WHERE kind='connection' AND id='pipeline-hubspot'"),
+  h.db.prepare("UPDATE e_records SET value=json_remove(value, '$.pipelineSources.hubspot.connectionRevision') WHERE kind='scenario' AND id=?").bind(f.scenario),
+  h.db.prepare("UPDATE e_records SET value=json_remove(value, '$.pipeline.closeDateReview') WHERE kind='revenue' AND json_extract(value, '$.scenario')=?").bind(f.scenario),
+ ])
+ const connected = await post('slack-private/connection/connect', { key: slack.key, consent: true, revision: '' })
+ const connectionRevision = connected.connection.revision
+ await post('slack-private/bind', { email: 'sales@example.test', user: 'USALES', revision: '', connectionRevision })
+
+ crm.moved = true
+ await read('observe')
+ assert.equal(slack.posts.length, 0, 'Owner questions are off by default')
+ await h.command('owner-question-settings', { enabled: true })
+ await read('observe')
+ assert.deepEqual(await questions(), [], 'An unconsented private mapping sends no question through another channel')
+ assert.equal(slack.posts.length, 0)
+
+ const privateStatus = await h.get('/api/easel/slack-private', sales)
+ const binding = privateStatus.bindings[0]
+ await post('slack-private/consent', { email: binding.email, user: binding.user, team: binding.team, revision: binding.revision, connectionRevision, consent: true }, sales)
+ await read('observe')
+ assert.equal(slack.posts.length, 0, 'An older grant needs a current review before sending mapped deal details')
+ crm.moved = false
+ await accept(await read('sources'))
+ crm.moved = true
+ await read('sources')
+ assert.deepEqual(await questions(), [], 'A read-only source listing does not ask the owner')
+ const observed = await read('observe')
+ await read('observe')
+ crm.changed = true
+ await read('observe')
+ crm.changed = false
+ const [question] = await questions(sales)
+ assert.equal((await questions()).length, 1)
+ assert.equal(question.expectedDate, '2026-07-01')
+ assert.equal(question.crmObservation.previousDate, '2026-04-01')
+ assert.equal(question.dueAt, '2026-01-18T12:00:00.000Z')
+ assert.match(question.source, /hubspot deal deal-a, CRM owner owner-1/)
+ assert.deepEqual(await questions(other), [])
+ assert.equal(slack.posts.length, 1)
+ assert.equal(slack.posts[0].channel, 'DSALES')
+ assert.match(slack.posts[0].text, /Can you confirm Acme qualified will close on 2026-07-01\?/)
+ assert.match(slack.posts[0].text, /Yes, No or a new date/)
+ const link = new URL(slack.posts[0].text.match(/https?:\/\/\S+$/)[0])
+ assert.equal(link.origin, h.origin)
+ assert.equal(link.searchParams.get('tab'), 'review')
+ assert.equal(link.searchParams.get('record'), question.id)
+ assert.equal(slack.posts[0].blocks[0].text.type, 'plain_text')
+ assert.deepEqual(slack.posts[0].blocks[1].text, { type: 'mrkdwn', text: `<${link.href.replaceAll('&', '&amp;')}|Open it in Easel>` })
+ await h.get('/api/easel/owner-questions', '', 401)
+
+ now = '2026-01-16T14:23:00.000Z'
+ const reply = { id: question.id, revision: question.revision, choice: 'new-date', date: '2026-08-15' }
+ await h.command('owner-question-answer', reply, other, 404)
+ await h.command('owner-question-answer', { ...reply, revision: reply.revision + 1 }, other, 404)
+ await h.command('owner-question-answer', reply, '', 401)
+ const answered = await h.command('owner-question-answer', reply, sales)
+ assert.deepEqual(answered.answer, { choice: 'new-date', date: '2026-08-15', by: 'sales@example.test', at: now, source: question.source, note: '', override: false })
+ await read('observe')
+ const draft = { id: question.id, revision: answered.revision }
+ await h.command('owner-question-propose', draft, h.owner, 409)
+ await accept(observed)
+ await read('observe')
+ assert.equal(slack.posts.length, 1, 'Replays after answer and source acceptance still send only one question')
+ const accepted = await view()
+ const proposal = await h.command('owner-question-propose', draft)
+ assert.equal(proposal.proposalStatus, 'draft')
+ assert.equal(proposal.branchedFrom.revision, accepted.scenario.revision)
+ assert.equal(proposal.ownerAssumption.answeredBy, 'sales@example.test')
+ assert.equal(proposal.ownerAssumption.answeredAt, now)
+ assert.equal(proposal.ownerAssumption.crmObservation.sourceDigest, question.crmObservation.sourceDigest)
+ const proposed = await view(proposal.id)
+ const deal = state => state.inputs.revenue.find(row => row.pipeline?.deal === 'deal-a')
+ assert.equal(deal(proposed).startDate, '2026-08-15')
+ assert.equal(deal(proposed).start, '2026-08')
+ assert.equal(proposed.calculation.cells.find(cell => cell.line === f.revenue.id && cell.department === f.department.id && cell.month === '2026-08').amount, 50000)
+ assert.equal(deal(await view()).startDate, '2026-07-01')
+ const exported = await h.mf.dispatchFetch(h.origin + '/api/easel/export', { headers: { cookie: h.owner } })
+ assert.equal(exported.status, 200)
+ const archive = await JSZip.loadAsync(await exported.arrayBuffer())
+ const { records } = JSON.parse(await archive.file('model.json').async('string'))
+ const exportedQuestion = records.find(r => r.kind === 'owner-question' && r.id === question.id).value
+ assert.deepEqual(exportedQuestion.crmObservation, question.crmObservation)
+ assert.deepEqual(exportedQuestion.answer, { ...answered.answer, proposal: proposal.id })
+ assert.deepEqual(records.find(r => r.kind === 'scenario' && r.id === proposal.id).value.ownerAssumption, proposal.ownerAssumption)
+ assert.equal(archive.file('tables/e_connection_secrets.csv'), null)
+
+ crm.moved = false
+ const back = await read('observe')
+ const returned = (await questions(sales)).find(q => q.crmObservation.previousDate === '2026-07-01')
+ const returnedAnswer = await h.command('owner-question-answer', { id: returned.id, revision: returned.revision, choice: 'yes' }, sales)
+ await accept(back)
+ crm.moved = true
+ const repeated = await read('observe')
+ await read('observe')
+ assert.equal(slack.posts.length, 3, 'A repeated date pair after a new review gets one fresh question')
+ await accept(repeated)
+ crm.moved = false
+ const returnedAgain = await read('observe')
+ await accept(returnedAgain)
+ assert.equal(slack.posts.length, 4)
+ await h.command('owner-question-propose', { id: returned.id, revision: returnedAnswer.revision }, h.owner, 409)
+
+ await post('connections/pipeline/hubspot/disconnect', {})
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ crm.moved = true
+ await read('observe')
+ assert.equal(slack.posts.length, 4, 'A reconnected CRM needs a new reviewed owner map')
+ await accept(await read('sources'))
+ crm.moved = false
+ beforePrivatePost = async () => {
+  beforePrivatePost = undefined
+  await h.command('owner-question-settings', { enabled: false })
+ }
+ await read('observe')
+ assert.equal(slack.posts.length, 4, 'Stopping questions during Slack verification blocks the outbound message')
+ assert.equal(h.messages.some(message => message.subject.includes('Confirm Acme qualified')), false)
+ assert.deepEqual(slack.shared, [])
+
+ await h.command('owner-question-settings', { enabled: true })
+ await accept(await read('sources'))
+ const currentBinding = (await h.get('/api/easel/slack-private', sales)).bindings[0]
+ await post('slack-private/revoke', { email: currentBinding.email, revision: currentBinding.revision }, sales)
+ crm.moved = true
+ await read('observe')
+ assert.equal((await questions()).length, 5, 'Revocation leaves the new date without an automatic question')
+ assert.equal(slack.posts.length, 4)
+})
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
  let now='2026-01-15T12:00:00.000Z'
@@ -71,6 +508,7 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.get(`/api/easel/dashboards/${privateReport.id}`,reviewingFinance,404)
  await h.command('revenue',{...current.inputs.revenue[0],scenario:f.scenario},h.owner,409)
  const approval=await h.command('approve-budget',{scenario:f.scenario,revision}),frozen=await view()
+ assert.equal((await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly,undefined,'the live quarter summary is for working pipeline scenarios')
  f.scenario=approval.forecast.id
  await h.command('forecast-window',{scenario:f.scenario,revision:approval.forecast.revision,months:24})
  const frozenSnapshots=await Promise.all((await h.get('/api/easel/state')).snapshots.map(s=>h.get(`/api/easel/snapshot/${s.id}`)))
@@ -118,8 +556,14 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  edge.moved=true;src=await source();body=pipelineInput(f,src,(await view()).scenario.revision)
  await post('pipeline/observe',{provider:'hubspot',scenario:f.scenario,revision:body.revision})
  await h.get(`/api/easel/scenario/${f.scenario}`,h.owner,409)
+ const heldQuarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.match(heldQuarterly.unavailable,/await mapping and finance acceptance/)
+ assert.ok(heldQuarterly.quarters.every(q=>q.stages.length===0))
  const moved=await post('pipeline/preview',body);assert.equal(moved.bookings.find(r=>r.deal==='deal-a').month,'2026-07')
  await accept(body)
+ const quarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q2').stages.map(r=>r.stage),['Proposal'],'closed and slipped deals are excluded from their old quarter')
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q3').stages.map(r=>r.stage),['Qualified'])
  await h.get(`/api/easel/scenario/${alternative.id}`,h.owner,409)
  const alternativeSource=await post('pipeline/sources',{provider:'hubspot',scenario:alternative.id,revision:alternative.revision})
  await accept({...pipelineInput(f,alternativeSource,alternative.revision),scenario:alternative.id})
@@ -222,7 +666,7 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.command('cash-constraints',{floor:'0',runwayMinimum:'0'})
  // Open-stage probabilities are retained before close and measured from
  // reviewed outcomes. Six kept forecasts gate a backtested finance proposal.
- edge.learning=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
+ edge.learning=true;edge.mixedLearning=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
  const lineAccounts=new Map((await h.get('/api/easel/state')).lines.map((l,i)=>[l.id,String(4100+i)]))
  for(const[line,account]of lineAccounts)await h.command('account-map',{account,target:line})
  await h.command('department-map',{source:'Sales',department:f.department.id})
@@ -241,21 +685,25 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  now='2026-01-15T12:00:00.000Z'
  edge.proposal=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
  edge.outcomes=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
- for(const month of['2026-02','2026-03','2026-04','2026-05','2026-06'])await close(month)
+ for(const month of['2026-02','2026-03','2026-04','2026-05','2026-06','2026-07'])await close(month)
  const learned=await h.get(`/api/easel/forecast-learning/${f.scenario}`),stage=learned.measures.find(m=>m.key.startsWith('stage-probability:hubspot:qualified'))
  const proposalStage=learned.measures.find(m=>m.key.startsWith('stage-probability:hubspot:proposal'))
  assert.equal(proposalStage.samples,3)
- assert.equal(stage.samples,3);assert.equal(stage.unit,'basis points');assert.equal(stage.meanDays,5000);assert.equal(stage.backtest.keptForecasts,6);assert.equal(stage.suggestion.eligible,true)
+ assert.equal(stage.samples,3);assert.equal(stage.unit,'basis points');assert.equal(stage.meanDays,5000);assert.equal(stage.backtest.keptForecasts,7);assert.equal(stage.suggestion.eligible,true)
  const beforeLearning=await view(),learning=await h.command('learning-propose',{scenario:f.scenario,measure:stage.key,evidence:stage.evidenceSha})
  assert.deepEqual(await view(),beforeLearning)
  const learnedInput=(await h.get(`/api/easel/scenario/${learning.id}`)).inputs.revenue.find(r=>r.pipeline?.deal==='deal-a');assert.equal(learnedInput.pipeline.probabilityBps,10000)
  const learningSubmitted=await h.command('proposal-submit',{id:learning.id});await h.command('proposal-promote',{id:learning.id,revision:learningSubmitted.revision})
  assert.equal((await view()).inputs.revenue.find(r=>r.pipeline?.deal==='deal-a').pipeline.probabilityBps,10000)
+ const mixed=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly.quarters.find(q=>q.id==='FY2026 Q3').stages.find(s=>s.stageId==='qualified')
+ assert.deepEqual(mixed,{provider:'hubspot',stageId:'qualified',stage:'Qualified',openDealCount:2,faceValueCents:101000,weightedCents:100500,
+  probabilityBps:null,mode:null,probabilities:[{probabilityBps:5000,mode:'override'},{probabilityBps:10000,mode:'override'}]},
+ 'the stage shows both probabilities when a promoted revision changes only its future booking')
  // Refreshing freshness alone is not a financial revision. A correction to a
  // closed booking needs explicit finance consent and never rewrites actuals.
  let stable=pipelineInput(f,await source(),(await view()).scenario.revision)
  stable.stages.find(s=>s.stage==='qualified').probability='100'
- await accept(stable)
+ await accept({...stable,reviewedClosedChanges:true})
  const beforeHealth=await view()
  stable={...stable,revision:beforeHealth.scenario.revision,nextExpectedAt:'2027-01-31T12:00:00.000Z'}
  const healthOnly=await accept(stable)
@@ -276,6 +724,9 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.stepUp();const token=await post('tokens/issue',{label:'CRM native fence proof',kind:'personal',scope:'write'})
  const refused=await h.mf.dispatchFetch(`${h.origin}/api/easel/connections/pipeline/hubspot/disconnect`,{method:'POST',headers:{authorization:`Bearer ${token.token}`,origin:h.origin,'content-type':'application/json'},body:'{}'})
  assert.equal(refused.status,403,'a write token never administers provider custody')
+ const tokenRead=await h.mf.dispatchFetch(`${h.origin}/api/easel/pipeline/${f.scenario}`,{headers:{authorization:`Bearer ${token.token}`}})
+ assert.equal(tokenRead.status,200)
+ assert.equal((await tokenRead.json()).quarterly,undefined,'a finance write token receives no company-wide stage totals')
  await post('connections/pipeline/orbit/connect',{key:'synthetic-orbit-key',currency:'USD',consent:true,readOnly:true})
  await post('pipeline/sources',{provider:'orbit',scenario:f.scenario,revision:(await view()).scenario.revision},h.owner,502)
  assert.match((await h.get('/api/easel/connections/pipeline/orbit')).error,/does not expose close date, owner and product/)

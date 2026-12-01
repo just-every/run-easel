@@ -4,7 +4,7 @@ import { planningTarget } from './targets.ts'
 import { outputSchema } from './schemas.ts'
 import { catalogue } from './catalogue.ts'
 import { nativeAction, nativeContext, nativeAdmission, type NativeAdmission, recordClasses } from './native.ts'
-import { scenarioLink } from './resources.ts'
+import { scenarioLink, varianceLinks } from './resources.ts'
 import { find, type Data } from '../easel/types'
 
 export function planningTools(): ToolDefinition[] {
@@ -52,6 +52,7 @@ export function planningTools(): ToolDefinition[] {
    // fence that current view instead of depending on an earlier request's map.
    const admission = tool.readOnly ? nativeAdmission(await nativeContext(ctx)) : admitted(ctx, tool.name)
    const { result } = await nativeAction(tool.nativeName, args, ctx, true, admission)
+   if (tool.nativeName === 'variance') return { result, resources: varianceLinks(result) }
    const record = tool.nativeName === 'scenario' ? result.scenario : ['proposal-create', 'proposal-submit'].includes(tool.nativeName) ? result : null
    return { result, ...(record?.id ? { resources: [scenarioLink(record)] } : {}) }
   } finally { admissions.delete(key(ctx, tool.name)) }

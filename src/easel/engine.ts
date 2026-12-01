@@ -1,7 +1,7 @@
 import type { DimensionStructure, DimensionTags } from './dimensions'
 import { firstBy, groupBy, lineDepartmentKey, lineMonthKey, originMonthKey } from './engine-indexes'
 import { nativeRuntime, type NativeBase, type FormulaValue, type NativeGraph } from './native-calculation'
-import { dailyCash, type DailyCash } from './daily-cash'
+import { dailyCash, type DailyCash, type ReadEstimatedPayroll } from './daily-cash'
 import { datePeriod, type CalendarWorkspace } from './fiscal-calendar'
 import { ledgerStatements } from './ledger-statements'
 import { openContracts, scheduleAllocations } from './ledger-schedules'
@@ -82,21 +82,21 @@ export type Calculation = {
 const active = (p: Data, m: string) => p.start <= m && (!p.end || m <= p.end)
 const monthCount = (count: number) => `${count} ${count === 1 ? 'month' : 'months'}`
 
-export function prepareCalculation(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext): NativeGraph {
- const steps = calculationSteps(model, actuals, ledger)
+export function prepareCalculation(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext, readPayroll?: ReadEstimatedPayroll): NativeGraph {
+ const steps = calculationSteps(model, actuals, ledger, readPayroll)
  const first = steps.next()
  if (first.done) throw new Fault(409, 'Calculation did not prepare its formula graph')
  return { base: first.value, finish(values) { const result=steps.next(values); if(!result.done)throw new Fault(409,'Calculation did not finish');return result.value } }
 }
 
-export function calculate(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext): Calculation {
- const prepared=prepareCalculation(model,actuals,ledger)
+export function calculate(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext, readPayroll?: ReadEstimatedPayroll): Calculation {
+ const prepared=prepareCalculation(model,actuals,ledger,readPayroll)
  const actualByCell = firstBy(actuals, a => JSON.stringify([a.line, a.department, a.month]))
  const runtime=nativeRuntime(id=>{if(id!==model.scenario.id)throw new Fault(409,'Version references require prepared source context');return prepared},(line,department,month)=>{const cell=actualByCell.get(JSON.stringify([line, department, month]));if(!cell)throw new Fault(409,`Missing accepted actuals for ${month}`);return cell})
  return prepared.finish(runtime.resolve(model.scenario.id))
 }
 
-function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext): Generator<NativeBase, Calculation, FormulaValue[]> {
+function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: LedgerContext, readPayroll?: ReadEstimatedPayroll): Generator<NativeBase, Calculation, FormulaValue[]> {
  const { workspace, lines, departments, scenario, inputs } = model
  const currency = workspace.currency
  const money = (n: number) => formatMoney(n, currency)
@@ -155,7 +155,8 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   const input = source.id ? timedInputs.get(source.id) : undefined
  if (source.kind === 'position' && input?.payDay) { source.trace += `; ${input.bonusBps ? 'regular payroll, excluding position bonus and its incremental taxes,' : 'payroll'} accrues when earned and settles on ${input.secondPayDay ? `days ${input.payDay} and ${input.secondPayDay} in two equal installments (first receives any cent remainder)` : `day ${input.payDay}`} of the earned period + ${input.payMonthOffset} periods (clamped to period end)${input.bonusBps ? '; the position bonus and its incremental employer taxes settle on the first pay day in the bonus period itself, with no month offset' : ''}; see working-capital pay-date reconciliation`; return }
   const timing = timedCash(input ?? {}, month, source.amount, type === 'revenue', type === 'revenue' ? lag ?? collectionLag : definition?.payroll ? 0 : lag ?? paymentLag, source.label, workspace)
-  const tagged = timing.events.map(e => ({ ...e, line, department, source: source.id }))
+  const estimatedPayroll = type !== 'revenue' && source.kind !== 'financing' && (source.kind === 'position' || definition?.payroll === true)
+  const tagged = timing.events.map(e => ({ ...e, line, department, source: source.id, estimatedPayroll }))
   cash.push(...tagged)
   if(type==='revenue')taxableCollections.push(...tagged)
   if (timing.trace) source.trace += `; ${timing.trace}`
@@ -196,7 +197,8 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
      continue
     }
     const prior = customers
-    const churned = mulDiv(prior, r.churnBps, 10000)
+    const churnBps = r.churnHistory?.find((row: Data) => m <= row.through)?.rateBps ?? r.churnBps
+    const churned = mulDiv(prior, churnBps, 10000)
     const reps = r.repDepartment ? (positionsByDepartment.get(r.repDepartment) ?? []).filter(p => active(p, m)) : []
     const rampFactors = reps.map(p => rampFactorBps(monthsBetween(p.start, m), r.rampMonths))
     const capacity = rampFactors.reduce((sum, factor) => sum + factor, 0)
@@ -204,7 +206,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
     customers = prior - churned + r.newPerMonth + fromReps
     const amount = mulDiv(customers, arpa, 100)
     const repText = reps.length ? ` + ${formatHundredths(fromReps)} from ${reps.length} hire${reps.length > 1 ? 's' : ''} in ${deptName.get(r.repDepartment)} at ${rampFactors.map(formatBps).join(', ')} of ${formatHundredths(r.newPerRep)} each` : ''
-    add(r.line, r.department, m, { kind: 'revenue', id: r.originId, label: r.name, amount, trace: `${monthLabel(m)}: customers ${formatHundredths(prior)} − churn ${formatHundredths(churned)} (${formatBps(r.churnBps)}) + new ${formatHundredths(r.newPerMonth)}${repText} = ${formatHundredths(customers)} × ${money(arpa)} per customer = ${money(amount)}` }, lag)
+    add(r.line, r.department, m, { kind: 'revenue', id: r.originId, label: r.name, amount, trace: `${monthLabel(m)}: customers ${formatHundredths(prior)} − churn ${formatHundredths(churned)} (${formatBps(churnBps)}) + new ${formatHundredths(r.newPerMonth)}${repText} = ${formatHundredths(customers)} × ${money(arpa)} per customer = ${money(amount)}` }, lag)
    }
   }
  }
@@ -278,7 +280,10 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   }
   for (const [m, amount] of Object.entries((workbookValues.get(s.originId) ?? s.values) as Record<string, number>)) {
    if (!inHorizon.has(m)) { warnings.push(`${s.name}: ${monthLabel(m)} is outside the plan months and is not counted`); continue }
-   add(s.line, s.department, m, { kind: s.workbookCells?.[m] && s.provenance?.formulas?.[m] ? 'workbook-formula' : 'schedule', id: s.originId, label: s.name, amount, trace: `${s.name}: ${money(amount)} ${s.workbookCells?.[m] && s.provenance?.formulas?.[m] ? 'from translated workbook arithmetic or an explicitly reported cached unsupported cell' : 'entered'} for ${monthLabel(m)}${s.provenance ? ` (${s.provenance.file} ${s.provenance.sheet}!${s.provenance.cells?.[m] ?? ''})` : ''}${s.subrows?.[m]?.length ? `; split: ${s.subrows[m].map((row: Data) => `${row.name} ${money(row.amount)}`).join(' + ')}` : ''}${s.notes?.[m] ? `; note: ${s.notes[m]}` : ''}${s.gridRevisions?.[m] ? `; cell revision ${s.gridRevisions[m].revision}` : ''}` })
+   const workbookFormula = s.workbookCells?.[m] && s.provenance?.formulas?.[m]
+   const importedLocation = s.provenance?.periodLocations?.[m]
+   const location = importedLocation ?? (s.provenance?.file ? `${s.provenance.file} ${s.provenance.sheet}!${s.provenance.cells?.[m] ?? ''}` : '')
+   add(s.line, s.department, m, { kind: workbookFormula ? 'workbook-formula' : 'schedule', id: s.originId, label: s.name, amount, trace: `${s.name}: ${money(amount)} ${workbookFormula ? 'from translated workbook arithmetic or an explicitly reported cached unsupported cell' : importedLocation ? 'imported' : 'entered'} for ${monthLabel(m)}${location ? ` (${location})` : ''}${s.subrows?.[m]?.length ? `; split: ${s.subrows[m].map((row: Data) => `${row.name} ${money(row.amount)}`).join(' + ')}` : ''}${s.notes?.[m] ? `; note: ${s.notes[m]}` : ''}${s.gridRevisions?.[m] ? `; cell revision ${s.gridRevisions[m].revision}` : ''}` })
   }
  }
 
@@ -454,7 +459,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   ...(formulaValues.length?{formulaValues}:{}),...(taxes?{taxes}:{}),engine: ENGINE, rampRule: RAMP_RULE, currency, months, actualsThrough,
   ...(inventoryLines.size ? { inventory: commercial.inventory } : {}),
   cells: [...cells.values()].sort((a, b) => a.line.localeCompare(b.line) || a.department.localeCompare(b.department) || a.month.localeCompare(b.month)),
-  dailyCash: dailyCash(model, months, cash, financing),
+  dailyCash: dailyCash(model, months, cash, financing, readPayroll),
   lineTotals, profit, cash: cashMonths, headcount, warnings, assets, financing, cashDrivers: [...cashDrivers(cash, lines, interestLines, months), ...fundingDrivers], ...(workingCapitalCalculation.rows.length ? { workingCapital: workingCapitalCalculation } : {}), ...(contracts.rows.length ? { contracts } : {}),
  }
  const calculated = { ...result, ...statements(model, result) }

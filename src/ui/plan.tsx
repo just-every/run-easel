@@ -120,9 +120,9 @@ export function Plan({ state, refresh }: Shared) {
 
   {(inputs.schedule ?? []).length > 0 && <section className="card">
    <h2>Monthly schedules</h2>
-   <p className="muted">Entered month by month, usually moved in from a workbook; each keeps the sheet and cell it came from.</p>
+   <p className="muted">Enter values month by month, or import them from a workbook or planning export. Imported values keep their source locations.</p>
    <Table caption="Schedules" heads={['Name', 'Line', 'Department', 'Months', 'Total', 'Source', '']}>
-    {inputs.schedule.map((s: D) => <tr key={s.id}><td>{s.name}</td><td>{lineName(s.line)}</td><td>{deptName(s.department)}</td><td>{s.history ? 'Actual reference' : Object.keys(s.values).length}</td><td className="num">{s.history ? 'Calculated' : money(Object.values(s.values as Record<string, number>).reduce((a, v) => a + v, 0), currency)}</td><td>{s.provenance ? `${s.provenance.file} ${s.provenance.sheet}${s.provenance.row == null ? '' : ` row ${s.provenance.row}`}` : 'entered'}</td><td><Action label="Remove" kind="danger" run={() => remove('schedule', s.id)} /></td></tr>)}
+    {inputs.schedule.map((s: D) => <tr key={s.id}><td>{s.name}</td><td>{lineName(s.line)}</td><td>{deptName(s.department)}</td><td>{s.history ? 'Actual reference' : Object.keys(s.values).length}</td><td className="num">{s.history ? 'Calculated' : money(Object.values(s.values as Record<string, number>).reduce((a, v) => a + v, 0), currency)}</td><td style={{overflowWrap:'anywhere'}}>{s.provenance?.file ? `${s.provenance.file} ${s.provenance.sheet}${s.provenance.row == null ? '' : ` row ${s.provenance.row}`}` : s.provenance?.locations?.[0] ?? 'entered'}</td><td><Action label="Remove" kind="danger" run={() => remove('schedule', s.id)} /></td></tr>)}
    </Table>
   </section>}
 

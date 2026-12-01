@@ -7,7 +7,8 @@ import type { Context } from '../context'
 import { datePeriod, periodForKey } from '../fiscal-calendar'
 import { scenarioInputs, workspace } from '../model'
 import { addMonths } from '../months'
-import { all, get, requireThat, type Data } from '../types'
+import { pipelineId } from '../pipeline-connection'
+import { all, find, get, requireThat, type Data } from '../types'
 
 export const QUESTION_KINDS = ['revenue', 'position', 'expense'] as const
 export function questionDate(value: unknown, label: string) {
@@ -27,12 +28,23 @@ export function linkedInput(c: Context, q: Data) {
  requireThat(input, 'The dated input is no longer available to you', 409)
  return input
 }
+export function crmDealInputs(c: Context, scenario: string, provider: string, deal: string) {
+ return scenarioInputs(c.s, scenario, 'revenue').filter(r => r.pipeline?.provider === provider && r.pipeline.deal === deal)
+}
+export function crmOwnershipCurrent(c: Context, forecast: Data | undefined, provider: string, connectionRevision: string | undefined) {
+ const connection = find(c.s, 'connection', pipelineId(provider))
+ const reviewedSource = forecast?.pipelineSources?.[provider]
+ return !!connectionRevision && connection?.connected && reviewedSource?.connectionRevision === connectionRevision && connection.revision === connectionRevision
+}
 export async function questionOwner(c: Context, email: string, q: Data) {
  const person = await c.db.prepare("SELECT id,email,display_name,role,version FROM oa_operators WHERE email=? AND status='active'").bind(email).first<any>()
  if (!person) return false
  const x = access(c.s, { id: person.id, email: person.email, name: person.display_name, baseRole: person.role, version: person.version, session: '' })
- const input = scenarioInputs(c.s, q.scenario, q.inputKind).find(r => r.originId === q.originId)
- return x.role !== 'viewer' && !!input && visibleInput(x, q.inputKind, input)
+ const crm = q.crmObservation
+ if (crm && email === q.owner && !crmOwnershipCurrent(c, find(c.s, 'scenario', q.scenario), crm.provider, crm.connectionRevision)) return false
+ const inputs = crm ? crmDealInputs(c, q.scenario, crm.provider, crm.deal) : scenarioInputs(c.s, q.scenario, q.inputKind).filter(r => r.originId === q.originId)
+ return x.role !== 'viewer' && inputs.length > 0 && inputs.every(r => visibleInput(x, q.inputKind, r) &&
+  (!crm || email !== q.owner || r.pipeline.owner === crm.owner && r.pipeline.member === q.owner))
 }
 export function changedDate(c: Context, q: Data, input: Data, value: string) {
  const date = questionDate(value, 'Assumption date'), w = workspace(c.s), forecast = get(c.s, 'scenario', q.scenario)

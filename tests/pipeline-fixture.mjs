@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 export const hubspotGrant={clientId:'synthetic-hubspot-client',clientSecret:'synthetic-hubspot-secret',refreshToken:'synthetic-hubspot-refresh',consent:true,readOnly:true,currency:'USD'}
 export const salesforceGrant={clientId:'synthetic-salesforce-client',clientSecret:'synthetic-salesforce-secret',refreshToken:'synthetic-salesforce-refresh',instance:'https://synthetic.my.salesforce.com',termField:'Subscription_Term__c',consent:true,readOnly:true,currency:'USD'}
 export function pipelineProvider(){
- const state={moved:false,fail:false,changed:false,restated:false,malformed:false,revocation:200,calls:[],learning:false,outcomes:false,proposal:false,missingName:false,malformedProduct:false,revocationFailure:false}
+ const state={moved:false,slipped:false,fail:false,changed:false,restated:false,malformed:false,duplicateDeal:false,revocation:200,calls:[],learning:false,outcomes:false,proposal:false,mixedLearning:false,missingName:false,malformedProduct:false,revocationFailure:false}
  const stages=[{id:'qualified',label:'Qualified',metadata:{probability:'0.2',isClosed:'false'}},{id:'proposal',label:'Proposal',metadata:{probability:'0.6',isClosed:'false'}},{id:'won',label:'Won',metadata:{probability:'1',isClosed:'true'}}]
  const hubspotDeals=()=>[
-  {id:'deal-a',properties:{dealname:state.missingName?undefined:'Acme qualified',dealstage:'qualified',amount:state.changed?'1001':'1000',closedate:state.moved?'2026-07-01':'2026-04-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}},
+  {id:'deal-a',properties:{dealname:state.missingName?undefined:'Acme qualified',dealstage:state.slipped?'proposal':'qualified',amount:state.changed?'1001':'1000',closedate:state.slipped?'2026-10-01':state.mixedLearning?'2026-08-01':state.moved?'2026-07-01':'2026-04-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}},
   {id:'deal-b',properties:{dealname:'Beta proposal',dealstage:'proposal',amount:state.restated?'2500':'2400',closedate:'2026-04-15',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}},
   {id:'deal-c',properties:{dealname:'Gamma signed',dealstage:'won',amount:'1000',closedate:'2026-05-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}},
+  ...(state.mixedLearning?[{id:'deal-d',properties:{dealname:'Delta past due',dealstage:'qualified',amount:'10',closedate:'2026-07-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}}]:[]),
   ...(state.learning?Array.from({length:3},(_,i)=>({id:`learning-${i}`,properties:{dealname:`Reviewed learning deal ${i}`,dealstage:state.outcomes?'won':state.proposal?'proposal':'qualified',amount:'1000',closedate:'2026-03-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}})):[]),
  ]
  const periods=Array.from({length:24},(_,i)=>{
@@ -30,7 +31,8 @@ export function pipelineProvider(){
    if(u.pathname==='/crm/v3/pipelines/deals')return Response.json({results:[{id:'default',stages}]})
    if(u.pathname==='/crm/v3/objects/deals'){
     if(state.malformed)return Response.json({results:[{id:'bad'}]})
-    return Response.json(u.searchParams.has('after')?{results:hubspotDeals().slice(1)}:{results:hubspotDeals().slice(0,1),paging:{next:{after:'page-2'}}})
+    const deals = hubspotDeals()
+    return Response.json(u.searchParams.has('after')?{results:deals.slice(state.duplicateDeal ? 0 : 1)}:{results:deals.slice(0,1),paging:{next:{after:'page-2'}}})
    }
   }
   if(u.hostname==='synthetic.my.salesforce.com'){
@@ -65,4 +67,11 @@ export function pipelineInput(f,source,revision,provider='hubspot'){
   products:[...new Set(source.deals.flatMap(d=>d.products.length?d.products.map(p=>p.product):['*']))].sort().map(product=>({product,line:product==='subscription'?f.subscription.id:f.revenue.id,department:f.department.id,rule:product==='subscription'?'ratable':'one-time',termMonths:12,termSource:provider==='salesforce'?'crm':'finance',dsoDays:0})),
   owners:[...new Set(source.deals.map(d=>d.owner))].map(owner=>({owner,position:f.position.originId,member:''})),
   periods:source.periods.map((p,i)=>({period:p.id,month:`${2026+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`}))}
+}
+
+export async function pipelineSlipCash(h, f) {
+ await h.command('scenario-cash',{scenario:f.scenario,basis:'estimate',opening:'5000',collectionLag:0,paymentLag:0})
+ const vendors = await h.command('line',{name:'Vendor spend',type:'operating-expense'})
+ await h.command('expense',{scenario:f.scenario,department:f.department.id,line:vendors.id,name:'April vendor payment',kind:'one-off',start:'2026-04',amount:'500'})
+ await h.command('cash-constraints',{floor:'4200',runwayMinimum:'0'})
 }

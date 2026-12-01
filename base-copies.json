@@ -3070,7 +3070,26 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/agent-door/events.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
+        "src/modules/agent-door/subscriptions.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
+        "src/modules/agent-door/types.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
+      },
+      "acknowledged": {
+        "src/modules/agent-door/events.ts": {
+          "sha256": "5407a34f1abb2619de210a4454deead77e90ee1a9d706f2a68e81081a16d072d",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/subscriptions.ts": {
+          "sha256": "ce473db4bf05b51a0d6c1cca8617856c30637b12200ed636d794ea53a2377681",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/types.ts": {
+          "sha256": "cedd05bdafdfdc9f8f8d4498091ade821e4727c8160e15e0d4101c64d32be08c",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/business-settings",

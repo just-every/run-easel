@@ -3,6 +3,116 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 import { readWorkbook, proveFormulas } from './spreadsheet-proof.mjs'
 
+test('FIN-007 reviewed New Year payroll replaces one estimate across weeks and leaves the month-end difference visible', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Holiday payroll', currency: 'USD', fiscalYearStart: 10, planStart: '2026-10' })
+ const department = (await h.command('department', { name: 'Operations' })).id
+ const payroll = (await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })).id
+ const spend = (await h.command('line', { name: 'Software', type: 'operating-expense' })).id
+ const scenario = (await h.get('/api/easel/state')).scenarios[0].id
+ await h.command('scenario-cash', { scenario, basis: 'estimate', opening: '10000', collectionLag: 0, paymentLag: 0 })
+ await h.command('position', { scenario, department, line: payroll, start: '2027-01', title: 'Private payroll sentinel', annualSalary: '1200', onCostPercent: 0, payDay: 1, secondPayDay: 15 })
+ await h.command('expense', { scenario, department, line: spend, start: '2027-01', kind: 'one-off', name: 'Software renewal', amount: '23', paymentMethod: 'date', paymentDate: '2027-01-01' })
+ await h.command('weekly-cash-override', { scenario, start: '2027-01-01', adjustment: '0.19', note: 'Customer timing' })
+ const planPath = `/api/easel/scenario/${scenario}`
+ const start = '2026-12-25', cashPath = `/api/easel/weekly-cash/${scenario}`
+ const planned = await h.get(planPath), baseline = await h.get(`${cashPath}?start=${start}`)
+ const headers = 'Planned Pay Date,Run Date,Amount,Currency\n'
+ const run = '2027-01-01,2026-12-31,51.23,USD'
+ const request = { csv: headers + run, revision: planned.scenario.revision, start }
+ const post = (body = request, actor = h.owner) => h.send(`${cashPath}/payroll-schedule`, body, actor)
+ const reviewed = await post()
+ assert.equal(reviewed.status, 200, reviewed.text)
+ const view = reviewed.value
+ assert.equal(view.weeks.length, 13)
+ assert.deepEqual(view.payrollSchedule, [{ plannedDate: '2027-01-01', runDate: '2026-12-31', estimatedPayments: 5000, payments: 5123 }])
+ assert.deepEqual(baseline.weeks.slice(0, 4).map(w => w.payments), [0, 7300, 0, 5000])
+ assert.deepEqual(view.weeks.slice(0, 4).map(w => w.payments), [5123, 2300, 0, 5000], 'the run moves once; same-day software and the second paycheck stay put')
+ assert.equal(view.weeks[1].note, 'Customer timing')
+ assert.equal(view.reconciliation[0].monthly, baseline.reconciliation[0].monthly)
+ assert.equal(view.reconciliation[0].difference, -5123, 'December weekly cash reflects the early run')
+ assert.equal(view.reconciliation[1].difference, -104, 'January retains the difference in amount and the existing override')
+ assert.doesNotMatch(reviewed.text, /Private payroll sentinel|Software renewal/)
+ assert.deepEqual((await post()).value, view, 'repeating the review cannot double the run')
+
+ const workbookRequest = { ...request, fingerprint: view.fingerprint, format: 'xlsx' }
+ const exportWorkbook = body => h.mf.dispatchFetch(h.origin + cashPath + '/payroll-schedule', { method: 'POST', headers: { cookie: h.owner, origin: h.origin, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+ const xlsx = await exportWorkbook(workbookRequest)
+ assert.equal(xlsx.status, 200)
+ const book = await readWorkbook(await xlsx.arrayBuffer()); proveFormulas(book)
+ assert.equal(book.getWorksheet('Weekly cash').getCell('E4').value, 5123)
+ assert.equal(book.getWorksheet('Reconciliation').getCell('F3').result, -5123)
+ assert.deepEqual(book.getWorksheet('Payroll replacements').getRow(3).values.slice(1), ['2027-01-01', 5000, '2026-12-31', 5123])
+
+ const split = { ...request, csv: headers + '2027-01-01,2026-12-31,30.11,USD\n2027-01-01,2027-01-01,21.12,USD' }
+ const splitReview = await post(split)
+ assert.equal(splitReview.status, 200, splitReview.text)
+ assert.deepEqual(splitReview.value.payrollSchedule, [
+  { plannedDate: '2027-01-01', runDate: '2026-12-31', estimatedPayments: 5000, payments: 3011 },
+  { plannedDate: '2027-01-01', runDate: '2027-01-01', estimatedPayments: 0, payments: 2112 },
+ ])
+ assert.deepEqual(splitReview.value.weeks.slice(0, 4).map(w => w.payments), [3011, 4412, 0, 5000], 'each split run is counted once and the estimate is removed once')
+ assert.deepEqual(splitReview.value.reconciliation.slice(0, 2).map(r => r.difference), [-3011, -104])
+ const splitExport = await exportWorkbook({ ...split, fingerprint: splitReview.value.fingerprint, format: 'xlsx' })
+ assert.equal(splitExport.status, 200)
+ const splitBook = await readWorkbook(await splitExport.arrayBuffer())
+ proveFormulas(splitBook)
+ assert.equal(splitBook.getWorksheet('Reconciliation').getCell('F3').result, -3011)
+ assert.deepEqual(splitBook.getWorksheet('Payroll replacements').getRows(3, 2).map(row => row.values.slice(1)), [
+  ['2027-01-01', 5000, '2026-12-31', 3011],
+  ['2027-01-01', 0, '2027-01-01', 2112],
+ ])
+ const duplicateRun = await post({ ...split, csv: split.csv + '\n2027-01-01,2026-12-31,10.00,USD' })
+ assert.equal(duplicateRun.status, 400)
+ assert.match(duplicateRun.text, /pair only once/)
+ for (const [body, status, error] of [
+  [{ csv: headers + run + '\n' + run }, 400, /only once/],
+  [{ csv: headers + run.replace('2026-12-31', '2026-02-30') }, 400, /real calendar date/],
+  [{ csv: headers + run.replace('2026-12-31', '2026-09-30') }, 409, /plan horizon/],
+  [{ csv: headers + run.replace('51.23', '51.234') }, 400, /two decimal places|at most 2 decimal places/],
+  [{ csv: headers + run.replace('51.23', '"51,23"') }, 400, /use a decimal point/i],
+  [{ csv: headers.trimEnd() + ',Provider Run ID\n' + run + ',holiday-1' }, 400, /unexpected column.*Provider Run ID/i],
+  [{ csv: headers + run.replace('USD', 'EUR') }, 409, /currencies differ/],
+  [{ csv: headers + run.replace('2027-01-01', '2027-01-02') }, 409, /no positive payroll estimate/],
+  [{ ...workbookRequest, csv: headers + run.replace('51.23', '51.24') }, 409, /changed/],
+  [{ revision: planned.scenario.revision - 1 }, 409, /scenario changed/],
+ ]) {
+  const refused = await post({ ...request, ...body })
+  assert.equal(refused.status, status, refused.text)
+  assert.match(refused.text, error)
+ }
+ const viewer = await h.person('payroll-viewer@example.test', 'viewer')
+ assert.equal((await post(request, viewer)).status, 403)
+ assert.deepEqual(await h.get(planPath), planned, 'the file does not change monthly forecasts or scenario revision')
+ assert.deepEqual(await h.get(`${cashPath}?start=${start}`, viewer), baseline)
+ await h.command('approve-budget', { scenario, revision: planned.scenario.revision })
+ const frozen = await h.get(planPath)
+ assert.equal((await post({ ...request, revision: frozen.scenario.revision })).status, 409)
+ assert.deepEqual(await h.get(`${cashPath}?start=${start}`), baseline)
+})
+
+test('FIN-007 payroll review replaces a quarterly bonus settlement but preserves other assumed spend', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Quarterly payroll', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const { id: department } = await h.command('department', { name: 'Operations' })
+ const { id: payroll } = await h.command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ const { id: spend } = await h.command('line', { name: 'Software', type: 'operating-expense' })
+ const { id: scenario } = (await h.get('/api/easel/state')).scenarios[0]
+ await h.command('scenario-cash', { scenario, basis: 'estimate', opening: '10000', collectionLag: 0, paymentLag: 0 })
+ await h.command('position', { scenario, department, line: payroll, start: '2026-03', title: 'Payroll estimate', annualSalary: '1200', onCostPercent: 0, payDay: 31 })
+ await h.command('expense', { scenario, department, line: payroll, start: '2026-01', kind: 'bonus', name: 'Quarterly bonus', amount: '25', payMonth: '2026-03' })
+ await h.command('expense', { scenario, department, line: spend, start: '2026-03', kind: 'one-off', name: 'Software renewal', amount: '23' })
+ const { scenario: { revision } } = await h.get(`/api/easel/scenario/${scenario}`)
+ const start = '2026-03-24', cash = `/api/easel/weekly-cash/${scenario}`
+ const baseline = await h.get(`${cash}?start=${start}`)
+ assert.deepEqual(baseline.weeks.slice(0, 2).map(w => w.payments), [0, 14800])
+ const review = await h.send(`${cash}/payroll-schedule`, { revision, start, csv: 'Planned Pay Date,Run Date,Amount,Currency\n2026-03-31,2026-03-30,125.00,USD' }, h.owner)
+ assert.equal(review.status, 200, review.text)
+ assert.equal(review.value.payrollSchedule[0].estimatedPayments, 12500)
+ assert.deepEqual(review.value.weeks.slice(0, 2).map(w => [w.payments, w.assumedDates]), [[12500, false], [2300, true]])
+ assert.equal(review.value.reconciliation[0].difference, 0)
+})
+
 test('FIN-007 dated plan collections, payroll, spend and funding reconcile to monthly cash; noted overrides carry forward without changing frozen versions', async t => {
  const h = await harness(); t.after(() => h.close())
  await h.command('workspace', { name: 'Harbor services', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
@@ -199,6 +309,16 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  assert.deepEqual(bankCombined.value.weeks,bankPlan.weeks,'Ledger source is counted once with two bank accounts, semimonthly payroll, debt and planned spend')
  assert.equal(bankCombined.value.bank.accountCount,2)
  assert.equal(bankCombined.value.bank.balanceCents,1000000)
+ const payrollSchedule = { csv: 'Planned Pay Date,Run Date,Amount,Currency\n2026-02-15,2026-02-16,52.22,USD', revision: request.revision, basis: 'bank' }
+ const payrollPath = `/api/easel/weekly-cash/${scenario}/payroll-schedule`
+ const bankPayroll = await h.send(payrollPath, payrollSchedule, h.owner)
+ assert.equal(bankPayroll.status, 200, bankPayroll.text)
+ assert.equal(bankPayroll.value.weeks[0].opening, bankPlan.weeks[0].opening)
+ assert.deepEqual(bankPayroll.value.weeks.slice(1, 3).map(w => w.payments), [2000, 6222])
+ assert.equal(bankPayroll.value.reconciliation[0].difference, bankPlan.reconciliation[0].difference - 222)
+ const historicalPayroll = await h.send(payrollPath, { ...payrollSchedule, csv: payrollSchedule.csv.replace('2026-02-16', '2026-02-01') }, h.owner)
+ assert.equal(historicalPayroll.status, 409)
+ assert.match(historicalPayroll.text, /after the bank observation/)
  const xlsx=await h.mf.dispatchFetch(h.origin+'/api/easel/pantry/cash-forecast',{method:'POST',headers:{cookie:h.owner,origin:h.origin,'content-type':['application','json'].join('/')},body:JSON.stringify({...request,format:'xlsx'})})
  assert.equal(xlsx.status,200)
  const book=await readWorkbook(await xlsx.arrayBuffer());proveFormulas(book)
@@ -216,4 +336,20 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  const frozen=await h.get(`/api/easel/scenario/${scenario}`)
  assert.equal((await h.send('/api/easel/pantry/cash-forecast',{...request,revision:frozen.scenario.revision},h.owner)).status,409)
  assert.deepEqual(await h.get(`/api/easel/scenario/${scenario}`),frozen)
+
+ const subsidiary = await h.command('branch', { from: scenario, name: 'Subsidiary cash plan' })
+ await h.command('entity-save', { name: 'USD subsidiary', scenario: subsidiary.id, currency: 'USD' })
+ const entityPlan = await h.get(`/api/easel/scenario/${subsidiary.id}`)
+ const entityPath = `/api/easel/weekly-cash/${subsidiary.id}/payroll-schedule`
+ const entityInput = { ...payrollSchedule, revision: entityPlan.scenario.revision }
+ const entityBank = await h.send(entityPath, entityInput, h.owner)
+ assert.equal(entityBank.status, 409, 'A matching currency does not make the installation bank balance local to an entity')
+ assert.match(entityBank.text, /bank balance is not assigned to this entity/)
+ for (const path of [`/api/easel/weekly-cash/${subsidiary.id}`, `/api/easel/weekly-cash/${subsidiary.id}/document.xlsx`]) {
+  const bankRead = await h.get(`${path}?basis=bank`, h.owner, 409)
+  assert.match(bankRead.error, /bank balance is not assigned to this entity/)
+ }
+ const entityPayroll = await h.send(entityPath, { ...entityInput, basis: 'plan' }, h.owner)
+ assert.equal(entityPayroll.status, 200, entityPayroll.text)
+ assert.equal(entityPayroll.value.payrollSchedule[0].estimatedPayments, 5000)
 })

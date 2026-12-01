@@ -48,10 +48,13 @@ export function BillingImport({ scenario, revision, drivers, currency, onChange 
 }
 
 function BillingTables({ value, currency }: { value:D; currency:string }) {
- const amount = (n:number|null) => money(n, currency)
+ const amount = (n:number|null) => money(n, value.currency ?? currency)
  return <>
   <Table caption="ARR bridge" heads={['Month','Opening MRR','New','Expansion','Contraction','Churn','Reactivation','Ending MRR','ARR','Customers','Gross retention','Net retention']}>
    {value.bridge.map((r:D) => <tr key={`${r.month}:${r.currency}`}><td>{r.month}</td>{['openingMrrCents','newMrrCents','expansionMrrCents','contractionMrrCents','churnMrrCents','reactivationMrrCents','endingMrrCents','arrCents'].map(k => <td key={k} className="num">{amount(r[k])}</td>)}<td>{r.activeCustomers}</td><td>{r.grossRevenueRetentionBps === null ? '—' : `${r.grossRevenueRetentionBps / 100}%`}</td><td>{r.netRevenueRetentionBps === null ? '—' : `${r.netRevenueRetentionBps / 100}%`}</td></tr>)}
+  </Table>
+  <Table caption="Monthly customer churn" heads={['Month','Opening customers','Customers lost']}>
+   {value.bridge.map((r:D) => <tr key={`${r.month}:${r.currency}`}><td>{r.month}</td><td className="num">{r.openingCustomers ?? '—'}</td><td className="num">{r.churnedCustomers ?? '—'}</td></tr>)}
   </Table>
   <Table caption="Monthly subscription cohorts" heads={['Cohort','Month','Original customers','Active customers','MRR']}>
    {value.cohorts.map((r:D) => <tr key={`${r.cohortMonth}:${r.month}:${r.currency}`}><td>{r.cohortMonth}</td><td>{r.month}</td><td>{r.customers}</td><td>{r.activeCustomers}</td><td className="num">{amount(r.mrrCents)}</td></tr>)}

@@ -6,7 +6,7 @@ import { scopedReader } from './group-projections'
 import { ownerDestination } from './egress'
 import { authority, readFence, sha256 } from './store'
 import { pipelineExchange, pipelineProvider, salesforceOrigin, type PipelineKey, type PipelineProvider } from './pipeline-provider'
-import { find, put, requireThat, text, type Data } from './types'
+import { find, put, requireThat, text, uid, type Data } from './types'
 
 export const pipelineId = (p: string) => `pipeline-${p}`
 const purpose = (p: string) => `easel:pipeline:${p}:read:v1`
@@ -15,9 +15,12 @@ export function pipelineAuthority(c: Context) {
  requireThat(!c.x.actor.token && !c.x.actor.agent && !c.x.actor.scheduler && !scopedReader(c.x), 'Use a company-wide native finance session for CRM administration and pulls', 403)
 }
 const ownerAction = (p: string) => p === 'hubspot' ? 'Uninstall Easel in HubSpot Settings → Integrations → Connected apps.' : p === 'salesforce' ? 'Revoke Easel in Salesforce Settings → Connected Apps OAuth Usage.' : 'Revoke this scoped token in Orbit API credentials.'
+export async function hasPipelineCredential(c: Context, provider: string) {
+ return !!await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind(pipelineId(provider)).first()
+}
 export async function pipelineStatus(c: Context, name: unknown) {
  pipelineAuthority(c); const p = pipelineProvider(name), id = pipelineId(p), row = find(c.s,'connection',id)
- const secret = await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind(id).first()
+ const secret = await hasPipelineCredential(c,p)
  return { ...row, provider:p, connected:!!(row?.connected && secret), scope:p === 'orbit' ? 'deal.read; explicitly scoped deal records' : 'Read-only deals, stages and products; Salesforce fiscal periods', schedule:'Manual reviewed pulls', ownerAction:ownerAction(p),
   error: row?.connected && !secret ? 'Reconnect after restore; CRM credentials are excluded from archives' : row?.error ?? null }
 }
@@ -66,7 +69,7 @@ export async function pipelineConnection(c: Context, env: Bindings, name: unknow
   c.activity.push({action:'pipeline-disconnected',record:id,detail:{providerRevocation,localCredentialDeleted:true}})
   return {extra:[c.db.prepare('DELETE FROM e_connection_secrets WHERE id IN (?,?)').bind(id,id+'-pending')]}
  }
- requireThat(!prior?.connected,'Disconnect before replacing a CRM grant',409)
+ requireThat(!prior?.connected || !await hasPipelineCredential(c,p),'Disconnect before replacing a CRM grant',409)
  let key: PipelineKey
  if (op === 'complete') {
   const pending = await stored(c,env,p,true), k = pending.key
@@ -101,7 +104,7 @@ export async function pipelineConnection(c: Context, env: Bindings, name: unknow
  }
  requireThat(!/\s/.test(key.accessToken!),'CRM credential contains whitespace')
  const sealed = await sealConnection(env.SESSION_SECRET,JSON.stringify(key),purpose(p))
- put(c.s,'connection',id,{provider:p,origin:key.origin,connected:true,suffix:(key.refreshToken ?? key.accessToken!).slice(-4),owner:c.x.actor.email,connectedAt:c.now,lastRefresh:null,rowCount:0,error:null,rateLimit:null})
+ put(c.s,'connection',id,{provider:p,origin:key.origin,connected:true,revision:uid(),suffix:(key.refreshToken ?? key.accessToken!).slice(-4),owner:c.x.actor.email,connectedAt:c.now,lastRefresh:null,rowCount:0,error:null,rateLimit:null})
  c.activity.push({action:'pipeline-connected',record:id,detail:{provider:p,origin:key.origin,consent:true,readOnly:true}})
  return {extra:[c.db.prepare('INSERT INTO e_connection_secrets(id,sealed) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET sealed=excluded.sealed').bind(id,sealed)]}
 }

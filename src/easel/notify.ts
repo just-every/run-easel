@@ -1,5 +1,6 @@
 import { agentEnabled } from './agents/governance'
 import { canReadQuestion } from './agents/owner-questions'
+import type { privateSlackCapture } from './agents/private-slack'
 import { canReceiveChainNotice } from './approval-chains'
 // Notifications from discussions and events (CYCLE-003). Commands record one
 // notification per event and recipient inside their own fenced save; delivery
@@ -10,12 +11,14 @@ import type { Bindings } from '../auth.server'
 import { access, requireMember } from './access'
 import { canSeeScenario } from './scenario-access'
 import { CHAT_CHANNELS, chatReady } from './calendar-channels'
-import { financeEmails } from './calendar'
+import { financeEmails, seesPlanningTask } from './calendar'
 import type { Context } from './context'
-import { all, choice, find, put, requireThat, uid, type Data } from './types'
+import { scopedReader } from './group-projections'
+import { seesMetricTask } from './metric-rules'
+import { all, choice, find, put, requireThat, uid, type Actor, type Data } from './types'
 
 export const MODES = ['email', 'digest', 'chat'] as const
-export const EVENT_LABEL: Record<string, string> = { 'refresh-failed': 'Source refresh failed', 'approval-step-pending': 'Department review pending', mention: 'You were mentioned', returned: 'Submission returned', 'approval-pending': 'Budget ready for approval', 'metric-task': 'New task assigned to you', 'calendar-task': 'New task assigned to you', 'action-chase': 'Update due on your action', 'cash-alert': 'Cash alert', 'decision-item': 'Decision needed', 'owner-question': 'Owner assumption question', 'owner-question-escalation': 'Unanswered owner assumption' }
+export const EVENT_LABEL: Record<string, string> = { 'pantry-restatement': 'Closed ledger correction', 'refresh-failed': 'Source refresh failed', 'approval-step-pending': 'Department review pending', mention: 'You were mentioned', returned: 'Submission returned', 'approval-pending': 'Budget ready for approval', 'metric-task': 'New task assigned to you', 'calendar-task': 'New task assigned to you', 'action-chase': 'Update due on your action', 'cash-alert': 'Cash alert', 'decision-item': 'Decision needed', 'owner-question': 'Owner assumption question', 'owner-question-escalation': 'Unanswered owner assumption' }
 export const preference = (c: Context, email: string): Data => find(c.s, 'notification-preference', email) ?? { mode: 'email', channel: null }
 
 /** Whether `email` may currently read a department's detail (finance always). */
@@ -27,13 +30,13 @@ export async function canRead(c: Context, email: string, department: string) {
  return !!m?.active && (!department ? m.role !== null : m.role === 'contributor' && m.departments?.includes(department))
 }
 
-export function notify(c: Context, event: keyof typeof EVENT_LABEL, recipients: string[], detail: { title: string; tab: string; record: string; department: string; body?: string }, options: { includeActor?: boolean; nativeOnly?: boolean } = {}) {
+export function notify(c: Context, event: keyof typeof EVENT_LABEL, recipients: string[], detail: { title: string; tab: string; record: string; department: string; body?: string }, options: { includeActor?: boolean; nativeOnly?: boolean; privateSlack?: ReturnType<typeof privateSlackCapture> } = {}) {
  const ids: string[] = []
  // A person is not told about their own action, except for alerts about the plan itself.
  for (const recipient of [...new Set(recipients)].filter(r => options.includeActor || r !== c.x.actor.email)) {
   const id = uid()
   ids.push(id)
-  put(c.s, 'notification', id, { event, recipient, ...detail, ...(options.nativeOnly ? { nativeOnly: true } : {}), createdAt: c.now, status: 'new', attempts: 0, key: crypto.randomUUID(), history: [] })
+  put(c.s, 'notification', id, { event, recipient, ...detail, ...(options.nativeOnly ? { nativeOnly: true } : {}), ...(options.privateSlack ? { privateSlack: options.privateSlack } : {}), createdAt: c.now, status: 'new', attempts: 0, key: crypto.randomUUID(), history: [] })
   c.activity.push({ action: 'notification-recorded', record: id, detail: { event, recipient, tab: detail.tab, target: detail.record } })
  }
  return ids
@@ -53,8 +56,31 @@ export async function notificationView(c: Context, env: Bindings) {
  const channels = []
  for (const ch of CHAT_CHANNELS) if (await chatReady(c, env, ch)) channels.push(ch)
  const permitted: Data[] = []
- for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'calendar-task'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
- return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
+ for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) {
+  if (isCycleRecordNotice(n)) {
+   permitted.push(visibleCycleNotice(c, n) ?? { id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
+  } else if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'pantry-restatement'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
+ }
+ return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined, privateSlack: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
+}
+
+const isCycleRecordNotice = (n: Data) => n.tab === 'cycle' && ['mention', 'returned', 'metric-task', 'calendar-task'].includes(n.event)
+
+function visibleCycleNotice(c: Context, n: Data): Data | undefined {
+ if (!c.x.role || scopedReader(c.x)) return
+ if (n.event === 'calendar-task') {
+  const task = find(c.s, 'calendar-task', n.record)
+  if (task && seesPlanningTask(c, task.department, [task.owner])) return { ...n, title: task.name, department: task.department }
+  return
+ }
+ if (n.event === 'metric-task') {
+  const task = find(c.s, 'metric-task', n.record)
+  if (task && seesMetricTask(c, task)) return n
+  return
+ }
+ const record = find(c.s, n.event === 'mention' ? 'comment' : 'submission', n.record)
+ const scenario = record && find(c.s, 'scenario', record.scenario)
+ if (scenario && canSeeScenario(c.x, scenario) && (c.x.role === 'finance' || c.x.departments.includes(record.department))) return n
 }
 
 export async function savePreference(c: Context, env: Bindings, b: Data) {
@@ -72,7 +98,11 @@ const get = (c: Context) => preference(c, c.x.actor.email)
 export async function canReadNotification(c: Context, n: Data) {
  if (n.event === 'calendar-task') {
   const task = find(c.s, 'calendar-task', n.record)
-  return !!task && task.status === 'open' && task.owner === n.recipient && task.revision === n.taskRevision && await canRead(c, n.recipient, task.department)
+  if (!task || task.status !== 'open' || task.owner !== n.recipient || task.revision !== n.taskRevision) return false
+ }
+ if (isCycleRecordNotice(n)) {
+  const native = await c.db.prepare("SELECT id,email,display_name AS name,role AS baseRole,version FROM oa_operators WHERE email=? AND status='active'").bind(n.recipient).first<Omit<Actor, 'session'>>()
+  return !!native && !!visibleCycleNotice({ ...c, x: access(c.s, { ...native, session: '' }) }, n)
  }
  if (n.event === 'approval-pending' && n.tab === 'scenarios') {
   const proposal = find(c.s, 'scenario', n.record)
@@ -80,7 +110,7 @@ export async function canReadNotification(c: Context, n: Data) {
   return !!proposal && proposal.kind === 'proposal' && proposal.status === 'working' && proposal.proposalStatus === 'submitted' && !!native && canSeeScenario(access(c.s, { ...native, baseRole: native.role, session: '' }), proposal)
  }
  if (n.event === 'action-chase' && !agentEnabled(c.s, 'chases') || ['owner-question', 'owner-question-escalation'].includes(n.event) && !agentEnabled(c.s, 'questions')) return false
- if (['cash-alert', 'refresh-failed'].includes(n.event)) {
+ if (['cash-alert', 'refresh-failed', 'pantry-restatement'].includes(n.event)) {
   const current = await c.db.prepare("SELECT role FROM oa_operators WHERE email=? AND status='active'").bind(n.recipient).first<{role:string}>()
   return !!current && ['owner', 'admin'].includes(current.role)
  }

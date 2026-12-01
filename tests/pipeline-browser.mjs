@@ -1,11 +1,12 @@
 // One native sanity journey. Assertions run at 1440; the same changed screens
 // are captured at 1440 and 390. Only the CRM and mail HTTP edges are faked.
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {mkdir} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {builtBrowserRuntime} from './built-browser-runtime.mjs'
-import {settle,noOverflow,track} from './browser-journey.mjs'
-import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
+import {noOverflow} from './browser-journey.mjs'
+import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 const {chromium}=await import(process.env.EASEL_PLAYWRIGHT_MODULE??'@playwright/test')
 const evidence=resolve(process.env.EASEL_EVIDENCE??'.cache/easel-pipeline');await mkdir(evidence,{recursive:true})
 const edge=pipelineProvider(),messages=[],browser=await chromium.launch({headless:true,...(process.env.EASEL_CHROMIUM_PATH?{executablePath:process.env.EASEL_CHROMIUM_PATH}:{}),args:['--no-sandbox']})
@@ -15,12 +16,12 @@ try{
  context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}})
  const send=async(path,body,status=200)=>{const response=await context.request[body===undefined?'get':'post'](runtime.origin+path,{headers:{origin:runtime.origin},...(body===undefined?{}:{data:body}),maxRedirects:0});assert.equal(response.status(),status,await response.text());return status===200?response.json():null}
  await send('/auth/bootstrap',{token:runtime.bootstrap,displayName:'Fran Finance'},303)
- const page=await context.newPage();track(page);page.on('dialog',d=>d.accept())
+ const page=await context.newPage();page.on('dialog',d=>d.accept())
  await page.goto(runtime.origin+'/setup');await page.getByLabel('I confirm this owner account is ready to use.',{exact:true}).check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.waitForURL('**/app')
  const h={command:(op,b)=>send('/api/easel/command/'+op,b),get:path=>send(path),kit:(kit,op,b)=>send(`/api/easel/import/${kit}/${op}`,b)}
  const f=await pipelineFixture(h)
- const capture=async name=>{for(const width of[1440,390]){await page.setViewportSize({width,height:1000});await settle(page);await noOverflow(page,name+' '+width);await page.locator('main.shell').screenshot({path:join(evidence,`${name}-${width}.png`)})}await page.setViewportSize({width:1440,height:1000})}
- const action=async(suffix,run)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),200,await r.text());await settle(page);return r.json()}
+ const capture=async name=>{for(const width of[1440,390]){await page.setViewportSize({width,height:1000});await noOverflow(page,name+' '+width);await page.locator('main.shell').screenshot({path:join(evidence,`${name}-${width}.png`)})}await page.setViewportSize({width:1440,height:1000})}
+ const action=async(suffix,run,status=200)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),status,await r.text());return r.json()}
  await page.goto(runtime.origin+'/app?tab=pipeline');await page.getByRole('heading',{name:'Pipeline connections',exact:true}).waitFor()
  await page.getByLabel('CRM client ID',{exact:true}).fill(hubspotGrant.clientId)
  await page.getByLabel('CRM client secret',{exact:true}).fill(hubspotGrant.clientSecret)
@@ -42,9 +43,24 @@ try{
  await page.getByLabel('Finance source-review reason',{exact:true}).fill('Reviewed weighted deals, finance probabilities and CRM owner commission map')
  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
  await page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/Acme qualified/}).waitFor()
+ const quarter=page.getByLabel('Fiscal quarter',{exact:true})
+ const stageTable=page.getByRole('table',{name:'Open pipeline by stage · FY2026 Q2',exact:true})
+ await stageTable.waitFor()
+ assert.equal(await quarter.inputValue(),'FY2026 Q2','the first quarter with open deals is selected')
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:1000})
+  assert.deepEqual(await stageTable.getByRole('row',{name:/^Qualified/}).getByRole('cell').allTextContents(),['HubSpot','1','$1,000.00','$500.00','50.00% · Finance override'])
+  assert.equal(await stageTable.getByRole('row',{name:/^Won/}).count(),0)
+  await quarter.selectOption('FY2026 Q3')
+  await page.getByText('No open deals in the selected fiscal quarter.',{exact:true}).waitFor()
+  await quarter.selectOption('FY2026 Q2')
+  await stageTable.waitFor()
+ }
  await capture('pipeline-accepted')
  await page.getByRole('heading',{name:'Pipeline import journal',exact:true}).waitFor()
  await action('/pipeline/undo',()=>page.getByRole('button',{name:'Undo pipeline import',exact:true}).click())
+ await page.getByText(/Quarterly pipeline unavailable/).waitFor()
+ assert.equal(await stageTable.count(),0)
  await page.getByText(/Import undone|await finance review|await mapping/).first().waitFor()
  await capture('pipeline-import-undone')
  await action('/pipeline/observe',()=>page.getByRole('button',{name:'Read HubSpot deals',exact:true}).click())
@@ -101,6 +117,36 @@ try{
  await page.getByLabel('Rule name',{exact:true}).fill('Sales coverage review');await page.getByLabel('Department',{exact:true}).last().selectOption(f.department.id)
  await page.getByLabel('Pipeline coverage threshold percent',{exact:true}).fill('300');await page.getByLabel('Task owner',{exact:true}).selectOption('sales@example.test');await page.getByLabel('Due days after trigger',{exact:true}).fill('3')
  await action('/command/metric-rule-save',()=>page.getByRole('button',{name:'Add metric rule',exact:true}).click());await capture('pipeline-coverage-tasks')
+ await pipelineSlipCash(h, f)
+ const slipRevision = (await h.get(`/api/easel/pipeline/${f.scenario}`)).revision
+ const readHubSpot = async () => {
+  await page.goto(runtime.origin + '/app?tab=pipeline')
+  await page.getByLabel('Pipeline scenario', { exact: true }).selectOption(f.scenario)
+  await action('/pipeline/observe', () => page.getByRole('button', { name: 'Read HubSpot deals', exact: true }).click())
+ }
+ edge.slipped = true
+ await readHubSpot()
+ await page.goto(runtime.origin + '/app?tab=review')
+ const projected = page.getByLabel('Decision item projected cash floor', { exact: true })
+ for (const width of [1440, 390]) {
+  await page.setViewportSize({ width, height: 1000 })
+  await projected.getByText(/first cash-floor crossing in Apr 2026.*\$140\.00 below/).waitFor()
+  await projected.getByText(/HubSpot deal deal-a/).waitFor()
+  await projected.getByText(/Close date 2026-04-01 → 2026-10-01/).waitFor()
+  await projected.getByText(/Stage Qualified → Proposal/).waitFor()
+  await projected.getByText(new RegExp(`at revision ${slipRevision}\\.`)).waitFor()
+  await page.getByLabel('Constraint watch', { exact: true }).getByRole('alert')
+   .filter({ hasText: 'Observed CRM source changes await mapping and finance acceptance' }).waitFor()
+ }
+ await capture('pipeline-cash-floor-warning')
+ await projected.getByRole('link', { name: 'Review the observed changes in Pipeline' }).click()
+ await page.waitForURL(url => url.searchParams.get('tab') === 'pipeline' &&
+  url.searchParams.get('crm') === 'hubspot' && url.searchParams.get('pipelineScenario') === f.scenario)
+ assert.equal(await page.getByLabel('CRM provider', { exact: true }).inputValue(), 'hubspot')
+ assert.equal(await page.getByLabel('Pipeline scenario', { exact: true }).inputValue(), f.scenario)
+ edge.slipped = false
+ await readHubSpot()
+ assert.equal((await h.get(`/api/easel/scenario/${f.scenario}`)).scenario.revision, slipRevision)
  await h.command('cash-constraints',{floor:'0',runwayMinimum:'0'})
  await page.goto(runtime.origin+'/app?tab=review');await page.getByLabel('Lever kind',{exact:true}).selectOption('pipeline-price')
  const native=await h.get(`/api/easel/scenario/${f.scenario}`),deal=native.inputs.revenue.find(r=>r.pipeline.deal==='deal-a')
@@ -129,7 +175,72 @@ try{
  await page.getByLabel('I reviewed the closed-period changes and approve their future planning effects',{exact:true}).check()
  await capture('pipeline-closed-correction')
  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
- await page.goto(runtime.origin+'/app?tab=pipeline');await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
+
+ await page.goto(runtime.origin + '/app?tab=pipeline&crm=csv&pipelineScenario=' + encodeURIComponent(f.scenario))
+ const importCsv=async(date,month,first)=>{
+  const buffer=Buffer.from(`\ufeffExternal key,Title,Phase,Value,Expected,Internal note\nCSV-41,CSV renewal,Renewal review,1250.02,${date},Finance only\n`)
+  await page.getByLabel('CRM deal export',{exact:true}).setInputFiles({name:'deals.csv',mimeType:'text/csv',buffer})
+  for(const[label,header]of[['Deal ID','External key'],['Deal name','Title'],['Stage','Phase'],['Close date','Expected']]){
+   const field=page.getByLabel(label+' column',{exact:true})
+   if(first)await field.selectOption(header)
+   else assert.equal(await field.inputValue(),header)
+  }
+  if(first)await capture('pipeline-csv-columns')
+  await action('/pipeline/sources',()=>page.getByRole('button',{name:'Review mapped CSV deals',exact:true}).click())
+  await page.getByText('These CSV columns will be left out of the forecast and their values will be discarded.',{exact:true}).waitFor()
+  await page.getByRole('listitem').filter({hasText:/^Internal note$/}).waitFor()
+  if(first){
+   await page.getByLabel('Renewal review probability percent',{exact:true}).fill('40')
+   await page.getByLabel('Product * revenue line',{exact:true}).selectOption(f.revenue.id)
+   await page.getByLabel('Product * department',{exact:true}).selectOption(f.department.id)
+   await page.getByLabel('Product * collection days',{exact:true}).fill('20')
+  }else assert.equal(await page.getByLabel('Renewal review probability percent',{exact:true}).inputValue(),'40.00')
+  const previewPipeline=()=>action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click())
+  const preview=await previewPipeline()
+  assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['CSV-41',month,50001]])
+  assert.equal(preview.file.digest,createHash('sha256').update(buffer).digest('hex'))
+  if(first){
+   await capture('pipeline-csv-preview')
+   const collectionDays=page.getByLabel('Product * collection days',{exact:true})
+   await collectionDays.fill('21')
+   await page.getByRole('button',{name:'Stage source changes',exact:true}).waitFor({state:'detached'})
+   await collectionDays.fill('20')
+   assert.equal((await previewPipeline()).digest,preview.digest)
+  }
+  await action('/pipeline/stage',()=>page.getByRole('button',{name:'Stage source changes',exact:true}).click())
+  await page.getByLabel('Finance source-review reason',{exact:true}).fill('Reviewed the complete deal export')
+  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
+  const deal=page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/CSV renewal/})
+  await deal.getByRole('cell',{name:month,exact:true}).waitFor()
+  assert.equal(await deal.count(),1)
+ }
+ await importCsv('2026-08-25','2026-08',true)
+ await page.setViewportSize({width:390,height:1000})
+ await importCsv('2026-10-25','2026-10',false)
+ await capture('pipeline-csv-reimported')
+ const csvForecast=await h.get(`/api/easel/scenario/${f.scenario}`)
+ const csvRows=csvForecast.calculation.contracts.rows.filter(r=>r.originId.includes('CSV-41'))
+ assert.deepEqual(csvRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-10',50001]])
+ assert.deepEqual(csvRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-11',50001]])
+ assert.match(csvRows.find(r=>r.collections).trace,/csv deal CSV-41.*DSO 20 days/)
+ await action('/pipeline/undo',()=>page.getByRole('button',{name:'Undo pipeline import',exact:true}).click())
+ const restoredDeal=page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/CSV renewal/})
+ await restoredDeal.getByRole('cell',{name:'2026-08',exact:true}).waitFor()
+ const restoredForecast=await h.get(`/api/easel/scenario/${f.scenario}`)
+ const restoredRows=restoredForecast.calculation.contracts.rows.filter(r=>r.originId.includes('CSV-41'))
+ assert.deepEqual(restoredRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-08',50001]])
+ assert.deepEqual(restoredRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-09',50001]])
+
+ await page.goto(runtime.origin+'/app?tab=pipeline')
+ await action('/pipeline/observe',()=>page.getByRole('button',{name:'Read HubSpot deals',exact:true}).click())
+ const acceptedStages=page.getByRole('table',{name:/^Open pipeline by stage/})
+ await acceptedStages.waitFor()
+ edge.fail=true
+ await action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click(),502)
+ await page.getByText(/Quarterly pipeline unavailable.*last read failed/).waitFor()
+ assert.equal(await acceptedStages.count(),0)
+ edge.fail=false
+ await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
  await page.getByText('HubSpot disconnected',{exact:true}).waitFor();await page.getByText(/Provider revocation: confirmed \(HTTP 200\)/).waitFor();await capture('pipeline-disconnected')
- console.log('REV-001 native connection, mapped assumptions, weighted review, accepted plan, dashboard, coverage tasks, bounded price lever, learned stage proposal and truthful disconnect passed; changed screens captured at 1440 and 390')
+ console.log('REV-001 native connections, mapped CSV import and reimport, weighted review, accepted plan, dashboard, coverage tasks, bounded price lever, learned stage proposal and truthful disconnect passed at 1440 and 390')
 }finally{await context?.close();await browser.close();await runtime?.close()}

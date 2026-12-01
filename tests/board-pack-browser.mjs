@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fresh, freePort, command, start } from './browser-runtime.mjs'
-import { api, noOverflow, session, settle } from './browser-journey.mjs'
+import { api, noOverflow, session } from './browser-journey.mjs'
 
 const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const existing = process.argv.includes('--existing'), root = existing ? process.cwd() : await fresh()
@@ -40,7 +40,7 @@ try {
   if (width === 390) { await finance.context.close(); finance = await session(browser, root, server.origin, 'owner', 390) }
   const page = finance.page
   await page.reload(); await page.locator('h1').first().waitFor()
-  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click(); await settle(page)
+  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
   const packs = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Review packs', exact: true }) })
   await packs.getByText('Quarter packs and templates', { exact: true }).click()
   await packs.getByLabel('Month in the quarter', { exact: true }).selectOption('2026-02')
@@ -55,7 +55,7 @@ try {
   // A late adjustment lands in a closed month; the pack says so and refreshes with commentary kept.
   await load([['2026-03-30', '461', `${lateAmount}.00`]]); lateAmount += 100
   await page.reload(); await page.locator('h1').first().waitFor()
-  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click(); await settle(page)
+  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
   await draft.getByRole('alert').getByText('The numbers moved since this pack was generated', { exact: false }).waitFor()
   await noOverflow(page, `REPORT-003 stale quarter pack ${width}`)
   await packs.screenshot({ path: join(evidence, `quarter-pack-stale-${width}.png`) })

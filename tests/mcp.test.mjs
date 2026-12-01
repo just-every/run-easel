@@ -74,7 +74,10 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const contributor = await h.person(address('planner'), 'contributor', [sales.id])
  const other = await h.person(address('other'), 'contributor', [engineering.id])
  const viewer = await h.person(address('viewer'), 'viewer')
+ const scopedViewer = await h.person(address('scoped-viewer'), 'viewer')
+ await cmd('member', { email: address('scoped-viewer'), name: 'Scoped viewer', role: 'viewer', groupOnly: true })
  const budget = (await h.get('/api/easel/state')).scenarios.find(s => s.kind === 'budget')
+ await cmd('revenue', { scenario: budget.id, department: sales.id, line: revenue.id, name: 'Sales plan', kind: 'volume', startVolume: '1', rate: '800', start: '2026-01' })
  await cmd('expense', { scenario: budget.id, department: sales.id, line: salary.id, name: 'Sales cost', kind: 'recurring', amount: '100', start: '2026-01' })
  await cmd('position', { scenario: budget.id, department: engineering.id, line: salary.id, title: 'Engineer', holder: 'Private Employee', annualSalary: '120000', start: '2026-01' })
  const approved = await cmd('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
@@ -115,9 +118,9 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const init = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'public-door-client', version: '1' } })
  assert.equal(init.status, 200)
  assert.equal(init.body.result.protocolVersion, '2025-11-25')
- assert.deepEqual(init.body.result.capabilities.resources, { subscribe: false, listChanged: false })
+ assert.deepEqual(init.body.result.capabilities.resources, { subscribe: true, listChanged: false })
  const templates = (await rpc('resources/templates/list')).body.result.resourceTemplates
- assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}'])
+ assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}', 'easel://variance/{forecast}/{month}/{key}'])
  const workbook = new ExcelJS.Workbook()
  const sheet = workbook.addWorksheet('Synthetic plan')
  sheet.addRow(['Line', 'Department', '2026-02'])
@@ -183,9 +186,51 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  assert.equal((await rpc('prompts/get', { name: 'synthetic-easel-unknown' })).body.error.code, -32602)
  assert.equal((await rpc('prompts/get', { name: 'easel.proposal.prepare', arguments: { scenario: 123 } })).body.error.code, -32602)
  assert.deepEqual(await h.db.prepare('SELECT revision FROM e_meta WHERE id=1').first(), beforePrompts, 'Prompt reads never change the model')
- const variance = ok(await call('variance', { month: '2026-01' }))
- assert.equal(variance.month, '2026-01')
- assert.ok(variance.rows.some(row => row.line === revenue.id && row.actual === 100000))
+ const beforeVariance = await modelState()
+ const month = '2026-01'
+ const varianceCall = await call('variance', { month })
+ const variance = ok(varianceCall)
+ const varianceLinks = result => result.content.filter(item => item.type === 'resource_link').map(item => item.uri)
+ const varianceUri = key => `easel://variance/${forecast.id}/${month}/${encodeURIComponent(key)}`
+ const rowKey = `${revenue.id}|${sales.id}`
+ const uri = varianceUri(rowKey)
+ const reviewPath = `/api/easel/variance/${month}?scenario=${forecast.id}`
+ assert.equal(variance.month, month)
+ assert.deepEqual(varianceLinks(varianceCall), variance.rows.map(row => varianceUri(row.key)))
+ const extraArgument = await call('variance', { month, rowKey })
+ assert.deepEqual(ok(extraArgument), variance, 'Only a resource read selects an individual row')
+ assert.deepEqual(varianceLinks(extraArgument), varianceLinks(varianceCall))
+ for (const cookie of [contributor, viewer]) {
+  const native = await h.get(reviewPath, cookie)
+  const explicit = await call('variance', { month, scenario: forecast.id }, cookie)
+  assert.deepEqual(ok(explicit), native)
+  assert.ok(varianceLinks(explicit).includes(uri), 'Both roles get the same URI for the same row')
+  const resource = contents(await read(uri, cookie))
+  assert.deepEqual(resource, { month, currency: native.currency, row: native.rows.find(row => row.key === rowKey) })
+  assert.deepEqual([resource.row.actual, resource.row.budget, resource.row.variance], [100000, 80000, 20000])
+  if (cookie === contributor) {
+   assert.equal(resource.row.citations[0].file, source.filename)
+   assert.ok(resource.row.planSources.some(trace => trace.includes('starting volume')))
+  } else {
+   assert.deepEqual(resource.row.citations, [])
+   assert.deepEqual(resource.row.planSources, [])
+  }
+ }
+ const payroll = await read(varianceUri(`${salary.id}|${engineering.id}`), h.owner)
+ assert.equal(contents(payroll).row.payroll, true)
+ assert.ok(payroll.body.result._meta['com.runeditrun/decision'].classes.some(item => item.class === 'sensitive'))
+ await h.get(reviewPath, scopedViewer, 403)
+ const missing = await read(varianceUri(`${revenue.id}|missing`), scopedViewer)
+ const hidden = await read(uri, scopedViewer)
+ const absent = await read(varianceUri(`${revenue.id}|missing`), contributor)
+ const open = await read(uri.replace(`/${month}/`, '/2026-02/'))
+ for (const response of [missing, hidden, absent, open]) {
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.error, { code: -32602, message: 'Resource unavailable', data: { code: 'resource_unavailable' } })
+  assert.equal(response.body.result, undefined)
+ }
+ assert.deepEqual(await modelState(), beforeVariance)
+ console.log('PROBE BASE-AGENT-003 variance: /mcp stable row links match native Review for contributor and viewer; missing, open-month and out-of-scope rows return the same error')
  const scenarioRead = await call('scenario', { scenario: forecast.id })
  const scenarioLink = scenarioRead.content.find(item => item.type === 'resource_link')
  assert.equal(scenarioLink.uri, `easel://scenarios/${forecast.id}`)
@@ -419,10 +464,61 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  await pairedSignIn(t)
 })
 
+test('BASE-AGENT-010 a long disconnect replays a full page of proposal changes in order', async t => {
+ const h = await harness()
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'Synthetic replay fixture', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Sales' })
+ const line = await h.command('line', { name: 'Software', type: 'operating-expense' })
+ const email = 'replay-viewer@example.test'
+ const viewer = await h.person(email, 'viewer')
+ await h.agentPolicy()
+ const { scenarios } = await h.get('/api/easel/state')
+ const from = scenarios.find(scenario => scenario.kind === 'budget').id
+ const watched = await h.command('proposal-create', { from, name: 'Shared work', request: 'Review expenses', privateSandbox: true })
+ await h.command('scenario-share', { scenario: watched.id, revision: watched.revision, email, mode: 'read' })
+
+ let id = 0
+ const eventCall = async (after, limit) => {
+  const response = await h.mf.dispatchFetch(`${h.origin}/mcp`, { method: 'POST',
+   headers: { origin: h.origin, cookie: viewer, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25' },
+   body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: 'easel.events.list', arguments: { after, limit } } }),
+  })
+  const { result, error } = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(error))
+  return result
+ }
+ const replay = async (after, limit) => {
+  const result = await eventCall(after, limit)
+  assert.ok(result?.structuredContent && !result.isError)
+  return result.structuredContent
+ }
+ const { cursor: baseline } = await replay()
+ assert.ok(baseline)
+ const input = { scenario: watched.id, department: department.id, line: line.id, name: 'Software expense', kind: 'recurring', start: '2026-01' }
+ const expense = await h.command('expense', { ...input, amount: '1' })
+ await h.command('proposal-create', { from, name: 'Private work', request: 'Review other expenses' })
+ for (let amount = 2; amount <= 103; amount++) {
+  await h.command('expense', { ...input, id: expense.id, amount: String(amount) })
+ }
+ const first = await replay(baseline)
+ const tail = await replay(first.cursor)
+ assert.equal(first.events.length, 100)
+ assert.equal(tail.events.length, 3)
+ const all = [...first.events, ...tail.events]
+ assert.ok(all.every(event => event.uri === `easel://proposals/${watched.id}` && event.type === 'proposal.updated'))
+ assert.equal(new Set(all.map(event => event.id)).size, 103)
+ assert.deepEqual(await replay(baseline, 200), { events: all, cursor: tail.cursor })
+ assert.deepEqual(await replay(tail.cursor), { events: [], cursor: tail.cursor })
+ const unknown = await eventCall(randomUUID())
+ assert.equal(unknown.isError, true)
+ assert.equal(unknown._meta['com.runeditrun/error'].code, 'invalid_cursor')
+})
+
 test('BASE-AGENT-003 person erasure transforms MCP attribution without changing captures', async t => {
  const h = await harness()
  t.after(() => h.close())
- const email = ['planner', 'example.test'].join('@')
+ const email = ['agent', 'example.test'].join('@')
  await h.command('workspace', { name: 'Synthetic erasure fixture', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const sales = await h.command('department', { name: 'Sales' })
  const contributor = await h.person(email, 'contributor', [sales.id])
@@ -445,14 +541,28 @@ test('BASE-AGENT-003 person erasure transforms MCP attribution without changing 
   return JSON.parse(response.body.result.contents[0].text)
  }
  assert.equal(contents(await read()).scenario.createdBy, email)
+ const proposalEvents = async () => {
+  const { status, body } = await rpc('tools/call', { name: 'easel.events.list', arguments: {} }, h.owner)
+  assert.equal(status, 200)
+  return body.result.structuredContent.events.filter(event => event.uri === uri)
+ }
+ const [originalEvent] = await proposalEvents()
+ assert.equal(originalEvent.type, 'proposal.created')
+ assert.equal(originalEvent.actor.kind, 'agent')
+ assert.equal(originalEvent.actor.label, 'MCP client for agent')
  assert.equal((await rpc('tools/list')).status, 200)
  const capturesBeforeErasure = (await h.db.prepare('SELECT * FROM e_snapshots ORDER BY id').all()).results
  assert.ok(capturesBeforeErasure.length > 0)
- await h.command('member', { email, name: 'planner', role: 'contributor', departments: [sales.id], active: false })
- await h.command('person-erase', { email })
+ await h.command('member', { email, name: 'agent', role: 'contributor', departments: [sales.id], active: false })
+ const { pseudonym } = await h.command('person-erase', { email })
  const erasedProposal = contents(await read(h.owner))
  assert.ok(!JSON.stringify(erasedProposal).includes(email))
  assert.match(erasedProposal.scenario.createdBy, /Erased person/)
+ const [erasedEvent] = await proposalEvents()
+ assert.equal(erasedEvent.id, originalEvent.id)
+ assert.equal(erasedEvent.actor.kind, 'agent')
+ assert.deepEqual(erasedEvent.actor.for, { id: pseudonym, name: pseudonym })
+ assert.equal(erasedEvent.actor.label, `MCP client for ${pseudonym}`)
  assert.deepEqual((await h.db.prepare('SELECT * FROM e_snapshots ORDER BY id').all()).results, capturesBeforeErasure)
  assert.equal((await rpc('tools/list')).status, 401)
  assert.equal((await read()).status, 401)
