@@ -73,10 +73,8 @@ try {
   ['January site maintenance', contract, '12500'],
   ['January storm cleanup', storm, '4700'],
  ]) {
-  const card = section('Monthly budget inputs')
-  const open = card.getByText('Add an entered monthly schedule', { exact: true })
-  const form = card.locator('details').filter({ has: open })
-  if (await form.getAttribute('open') === null) await open.click()
+  const form = section('Monthly budget inputs').locator(':scope > details')
+  if (await form.getAttribute('open') === null) await form.locator('summary').click()
   await form.getByLabel('Monthly schedule name').fill(name)
   await form.getByLabel('Monthly schedule line').selectOption(line.id)
   await form.getByLabel('Monthly schedule department').selectOption(commercial.id)
