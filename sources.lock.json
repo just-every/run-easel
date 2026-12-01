@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "45992baf100db867fdc18590ec64c8d33310cbdb6879cd0480a65a090237e19c",
+      "sha256": "0f71cc7bf3f5182be9aff7c20da66bfb5d9783bc375b4a029dbf4aefa6e9daab",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "13ee1603cd2933122aba41ba40d547044a662ff2cb497abfb5b9e9c21339033d",
+      "sha256": "535a37d719cad684470b59b52201687bfd6a09da34315d98aa9d0733cb5f5175",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d96a8967019d62f0d997c487b0f2e5f44b6dfe360d5cb011382b737a3db48b0e",
+      "sha256": "d6f46454c2226ddafc699d0255418addb9a5b84c1051758754d2395c0f5f86b9",
       "executable": false
     },
     "DEMO.md": {
@@ -5615,7 +5615,7 @@
       "executable": false
     },
     "src/site/landing/sections/Hero.tsx": {
-      "sha256": "2fba762a89a396891a3af8c2be4bd178146804378e6e7ab760634c78d5c22dd2",
+      "sha256": "cdb3da396890a4810656c5450436433b0cf7304a0cc6c5dfc6e130ad2856a93c",
       "executable": false
     },
     "src/site/landing/sections/Interlude.tsx": {
@@ -5995,7 +5995,7 @@
       "executable": false
     },
     "src/ui/pipeline.tsx": {
-      "sha256": "f9dc2bf44e8ceaff4758ec989fc5f61bde01a7ebb331526cb4cd15dbc4a3f344",
+      "sha256": "aee83db0b48b7445f5c5585bea97a3ec3567f530c107b0195f6517a83a87ee38",
       "executable": false
     },
     "src/ui/plaid-connection.tsx": {
@@ -6911,7 +6911,7 @@
       "executable": false
     },
     "tests/pipeline-browser.mjs": {
-      "sha256": "a8511ae91f15c64519e70fcc25f2f9bf1438b2f0205d9334f8a3e9ac30365f35",
+      "sha256": "d6b8abf1064ff285035956f5765efdd35767859319de366cd20283b9c40007f1",
       "executable": false
     },
     "tests/pipeline-fixture.mjs": {
@@ -6919,7 +6919,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "6f53e6a424affc3b28c38ab72d012795ed2a8634663a60814f4e849ef99ce501",
+      "sha256": "b4ffb1f4deb9962ca77433d3d09f5c545b77d647c72ecee74358a170a20107c4",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

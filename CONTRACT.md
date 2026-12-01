@@ -528,7 +528,7 @@ The native Pipeline tab also imports a complete CRM deal CSV for a working compa
 
 Also assert inherited CYCLE-002 next-quarter coverage rules: a below-threshold refresh creates a cited owned/due task, a second unchanged refresh does not duplicate it while open, and live task visibility, owner authority and blocked-source handling hold.
 
-The HTTP and browser journeys map a synthetic export, review its weighted cents, then accept it into a working forecast. A reimport with the same ID and a later close date moves the traced revenue and collections to their new periods, with one deal. The HTTP journey also proves no-write preview, exact-file refusal, replay, working scenario scope and journal undo.
+The HTTP and browser journeys map a synthetic export, review its weighted cents, then accept it into a working forecast. Undo restores the prior accepted forecast inputs and mapping. The HTTP journey also accepts and reverses an empty first export. A reimport with the same ID and a later close date moves the traced revenue and collections to their new periods, with one deal. The HTTP journey also proves no-write preview, exact-file refusal, replay, working scenario scope and journal undo.
 
 *Status:* partial. The CRM CSV workflow ships. Live HubSpot and Salesforce qualification and Orbit's required read-only deal fields remain open.
 
@@ -1334,7 +1334,8 @@ Every capability the run site's homepage (run-easel.com, `src/site/landing/`) sh
 | Hero | Forecasts P&L, balance sheet and cash | `FIN-001` (`src/easel/statements.ts`) | code |
 | Hero | Keeps Excel live | `SHEET-001` (one-way workbook move-in ships, `src/easel/workbook.ts`) | partly |
 | Hero | Flags any month below your cash floor; runway and lowest cash | `FIN-005` (`src/easel/cash-health.ts`), `AGENT-001` | code (floor and runway); partly (the agent's exception item) |
-| Hero | HubSpot pipeline weighted by stage; FY2027 headcount from Gusto; 13-week cash | `REV-001`, `PEOPLE-001`, `FIN-007` | contract, not yet in code |
+| Hero | HubSpot CSV pipeline weighted by stage | `REV-001` | code |
+| Hero | FY2027 headcount from Gusto; 13-week cash | `PEOPLE-001`, `FIN-007` | partly |
 | Hero, 13 | 100% free, open source, MIT; one-line start | `EASEL-017`, `LICENSE` | code |
 | 02 Actuals | QuickBooks Online, Gusto, HubSpot and Stripe refreshed nightly with visible freshness | `CONNECT-001`, `CONNECT-005`, `PEOPLE-001`, `REV-001`, `REV-002` | contract, not yet in code |
 | 02 Actuals | Ties to the trial balance | `CONNECT-007` (`src/easel/balance-actuals.ts`) | code |

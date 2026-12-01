@@ -39,7 +39,8 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
  await accept(input,preview.digest,409)
  await post('stage',input)
  await accept({...input,csv:input.csv+'\r\n'},preview.digest,409)
- assert.equal((await accept(input,preview.digest)).import.status,'accepted')
+ const firstImport=await accept(input,preview.digest)
+ assert.equal(firstImport.import.status,'accepted')
 
  const verifyPeriods=(plan,booking,receipt)=>{
   const [driver]=plan.inputs.revenue
@@ -74,6 +75,28 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
  await post('undo',{id:accepted.import.id,revision:refreshed.scenario.revision})
  const restored=await pipeline()
  assert.deepEqual(restored.deals.map(d=>[d.id,d.month,d.weightedCents]),[[origin,'2026-05',50001]])
+ assert.equal(restored.blocked,null)
+ assert.equal(verifyPeriods(await view(),'2026-05','2026-06'),origin)
+ assert.deepEqual(restored.reviews.find(r=>r.provider==='csv').file.columns,file.columns)
+
+ await post('undo',{id:firstImport.import.id,revision:restored.revision})
+ const cleared=await pipeline()
+ assert.deepEqual(cleared.deals,[])
+ assert.equal(cleared.blocked,null)
+ assert.equal(cleared.reviews.find(r=>r.provider==='csv'),undefined)
+ const empty={...input,csv:header,revision:cleared.revision,stages:[],products:[],owners:[]}
+ const emptyPreview=await post('preview',empty)
+ assert.deepEqual(emptyPreview.bookings,[])
+ await post('stage',empty)
+ const emptyImport=await accept(empty,emptyPreview.digest)
+ assert.equal(emptyImport.import.status,'accepted','an empty first export adds an undoable source baseline')
+ const emptyView=await pipeline()
+ assert.equal(emptyView.blocked,null)
+ assert.deepEqual(emptyView.deals,[])
+ await post('undo',{id:emptyImport.import.id,revision:emptyView.revision})
+ const afterEmptyUndo=await pipeline()
+ assert.equal(afterEmptyUndo.blocked,null)
+ assert.equal(afterEmptyUndo.reviews.find(r=>r.provider==='csv'),undefined)
 })
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{

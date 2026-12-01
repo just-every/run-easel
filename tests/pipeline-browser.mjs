@@ -163,6 +163,13 @@ try{
  assert.deepEqual(csvRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-10',50001]])
  assert.deepEqual(csvRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-11',50001]])
  assert.match(csvRows.find(r=>r.collections).trace,/csv deal CSV-41.*DSO 20 days/)
+ await action('/pipeline/undo',()=>page.getByRole('button',{name:'Undo pipeline import',exact:true}).click())
+ const restoredDeal=page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/CSV renewal/})
+ await restoredDeal.getByRole('cell',{name:'2026-08',exact:true}).waitFor()
+ const restoredForecast=await h.get(`/api/easel/scenario/${f.scenario}`)
+ const restoredRows=restoredForecast.calculation.contracts.rows.filter(r=>r.originId.includes('CSV-41'))
+ assert.deepEqual(restoredRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-08',50001]])
+ assert.deepEqual(restoredRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-09',50001]])
 
  await page.goto(runtime.origin+'/app?tab=pipeline');await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
  await page.getByText('HubSpot disconnected',{exact:true}).waitFor();await page.getByText(/Provider revocation: confirmed \(HTTP 200\)/).waitFor();await capture('pipeline-disconnected')

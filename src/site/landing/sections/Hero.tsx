@@ -77,7 +77,7 @@ export function Hero() {
     </article>
     <article className="card h-mini h-pipe">
      <Spark className="spark-pipe" />
-     <p className="mini-title"><Dots><strong>HubSpot</strong> · Q1 2027</Dots></p>
+     <p className="mini-title"><Dots><strong>HubSpot CSV</strong> · Q1 2027</Dots></p>
      <p className="mini-line"><Dots>$2.4M open · weighted $860,000 · probability by stage</Dots></p>
      <ol className="stage-bars" aria-label="Weighted pipeline by stage">
       {PIPELINE.map(s => <li key={s.stage} style={{ ['--h' as string]: `${(s.open * s.probability / maxWeighted) * 100}%` }}><i /><span>{s.probability}%</span></li>)}
