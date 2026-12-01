@@ -121,7 +121,7 @@ try {
     await page.goto(server.origin + href)
     const unavailable = page.getByRole('alert').filter({ hasText: 'This notification’s record is unavailable' })
     await unavailable.and(page.locator(':focus')).waitFor()
-    await notifications(page).getByText('Record unavailable', { exact: true }).first().waitFor()
+    await notifications(page).getByRole('link', { name: 'Open notification record', exact: true }).and(page.locator(`a[href="${href}"]`)).first().waitFor()
     assert.equal(await page.getByText(commentText, { exact: false }).count(), 0)
     assert.equal(await page.getByText(reason, { exact: false }).count(), 0)
     assert.equal(await page.getByText(metricName, { exact: false }).count(), 0)
