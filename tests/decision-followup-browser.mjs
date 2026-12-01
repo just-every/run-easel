@@ -65,7 +65,8 @@ try {
  const submitted = await asManager('command/proposal-submit', { id: proposal.id })
  await cmd('proposal-promote', { id: proposal.id, revision: submitted.revision })
  await seeder.context.close()
- const collection = await cmd('proposal-create', { from: forecast, name: 'Collect in February', request: COLLECT })
+ const collectionName = 'Collect in February'
+ const collection = await cmd('proposal-create', { from: forecast, name: collectionName, request: COLLECT })
  const [input] = (await call(`scenario/${collection.id}`)).inputs.revenue
  await cmd('revenue', { ...project, scenario: collection.id, id: input.id, collectionLag: 0 })
  const collectionSubmitted = await cmd('proposal-submit', { id: collection.id })
@@ -75,8 +76,15 @@ try {
  await decide(DELAY, '2026-04-30', { proposal: proposal.id })
  await decide('Renegotiate the contractor rate', '2026-03-10')
  await decide('Review the office lease', '2026-03-20')
- await cmd('pack-decision', { pack: pack.id, text: COLLECT, proposal: collection.id })
- const published = await cmd('pack-publish', { pack: pack.id })
+ const pendingFollowup = await followup(finance.page)
+ const reviewPacks = finance.page.locator('section.card').filter({ has: finance.page.getByRole('heading', { name: 'Review packs', exact: true }) })
+ await fill(reviewPacks, 'Decision or action', COLLECT)
+ await reviewPacks.getByLabel('Cite promotion', { exact: true }).selectOption({ label: collectionName })
+ await press(reviewPacks, 'Record decision')
+ await reviewPacks.getByText(COLLECT, { exact: true }).waitFor()
+ await press(reviewPacks, 'Publish pack')
+ await action(pendingFollowup, COLLECT).getByRole('row', { name: /Feb 2026 Closing cash.*Not closed/ }).waitFor()
+ const published = (await call('state')).packs.find(p => p.id === pack.id)
 
  // At each width the owner revises, stops and proposes; finance approves at 1440 and rejects at 390.
  for (const [width, title, due, stop, proposed, approve] of [[1440, DELAY, '2026-05-15', 'Renegotiate the contractor rate', AUGUST, true], [390, AUGUST, '2026-05-20', 'Review the office lease', SEPTEMBER, false]]) {
@@ -115,6 +123,7 @@ try {
  }
  const snapshot = await call(`snapshot/${published.snapshot}`)
  assert.equal(snapshot.body.decisions[0].text, DELAY, 'The published pack keeps the decision as published')
+ assert.equal(snapshot.body.decisions.find(d => d.text === COLLECT).proposal, collection.id)
 
  // After July closes every member reads $36,000 approved against $34,000 realized, without salaries.
  for (const month of ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']) await cmd('close-month', { scenario: forecast, month })
@@ -130,7 +139,7 @@ try {
    const cashDecision = action(card, COLLECT)
    const cashEffect = cashDecision.getByRole('region', { name: `Forecast effect: ${COLLECT}`, exact: true })
    assert.match(await cashEffect.innerText(), /Feb 2026\s+Closing cash\s+\$4,000\.00\s+\$5,000\.00\s+\$4,800\.00/)
-   assert.equal(await cashEffect.getByRole('row').count(), 2, 'The cash-only comparison contains one result row')
+   assert.match(await cashEffect.innerText(), /Feb 2026\s+Revenue\s+\$1,000\.00\s+\$1,000\.00\s+\$800\.00/)
    assert.doesNotMatch(await cashDecision.innerText(), /Payroll saving/)
    assert.doesNotMatch(await reader.page.locator('main').innerText(), /Platform engineer|Data engineer/)
    if (as === 'board') assert.equal(await card.getByRole('button', { name: 'Propose change', exact: true }).count(), 0, 'Viewers only read follow-up')
@@ -144,7 +153,7 @@ try {
   assert.equal(view.decisions.find(d => d.text === AUGUST).outcome.payrollSaving.realized, 3400000)
   assert.doesNotMatch(JSON.stringify(view), /Platform engineer|Data engineer|annualSalary/)
  } finally { await board.context.close() }
- console.log('AGENT-006: owner revisions, stops and proposed changes, finance decisions and realized payroll saving at 1440/390 without overflow')
+ console.log('AGENT-006: published promotion links, owner follow-up, finance decisions and realized cash and payroll at 1440/390 without overflow')
 } finally {
  await finance?.context.close()
  await browser?.close()

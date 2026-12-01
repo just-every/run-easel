@@ -12,7 +12,7 @@ import { ReforecastComparison } from './reforecast-comparison'
 import { ParallelMonth } from './parallel-month'
 import { DepartmentStatements } from './department-statements'
 import { PackActionDepartment } from './pack-action-departments'
-import { DecisionFollowup } from './decision-followup'
+import { DecisionFollowup, promotionOptions } from './decision-followup'
 import { ConstraintWatch } from './constraints'
 import { ForecastLearning } from './forecast-learning'
 import { PackDraftStatus, PackSave, PackStart, PackStores } from './pack-tools'
@@ -42,6 +42,7 @@ export function Review({ state, refresh }: Shared) {
  const next = forecast ? (forecast.actualsThrough ? addMonths(forecast.actualsThrough, 1) : state.workspace.planStart) : ''
  const reviewState = { ...state, actorNames: { ...state.actorNames, ...v?.actorNames } }
  const packs = state.packs.filter((p:D)=>p.forecast===forecast?.id&&(!month||p.month===month||p.months?.includes(month)))
+ const promotions = promotionOptions(state.scenarios, forecast?.id)
  const [fingerprints, setFingerprints] = useState<Record<string, string>>({}), [stores, setStores] = useState<D[]>([])
  useEffect(() => { if (me.role === 'finance') api('connections/pack-stores').then(setStores, () => setStores([])) }, [me.role, state])
  return <>
@@ -106,6 +107,7 @@ export function Review({ state, refresh }: Shared) {
       <Field label="Owner" name="owner" required={false} />
       <Field label="Due" name="due" type="date" required={false} />
       <Field label="Department" name="department" required={false} defaultValue="" options={state.departments.map((d: D) => ({ value: d.id, label: d.name }))} />
+      {promotions.length > 0 && <Field label="Cite promotion" name="proposal" required={false} options={promotions} />}
      </Form>
      <Action label="Publish pack" confirm="Publish this pack? Its numbers, explanations and decisions are fixed once published." run={async () => { await command('pack-publish', { pack: p.id, fingerprint: fingerprints[p.id] }); await refresh() }} />
     </>}

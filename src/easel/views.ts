@@ -67,6 +67,12 @@ const paySafeInput = (x: Access, input: Data, positions: Data[]) => {
 const filterInputs = (x: Access, inputs: Record<string, Data[]>, payrollLines: string[] = [], state?: State) =>
  Object.fromEntries(Object.entries(inputs).map(([k, list]) => [k, list.filter(i => (!state || dimensionAllowed(state, x, i.dimensions, false, i.department ?? i.sourceDepartment)) && (k !== 'formula' || !state || visibleNativeInput(state,x,i,new Set(),inputs.formula??[])) && (k === 'asset-category' || visibleInput(x, k, i) && (!payrollLines.includes(i.line) || seesPayDetail(x, i.department)))).map(i => paySafeInput(x, i, inputs.position ?? []))]))
 
+const visibleScenario = (x: Access, sc: Data): Data => ({
+ ...sc,
+ ledgerAllocations: undefined,
+ promotedEffect: scopedReader(x) ? undefined : sc.promotedEffect,
+})
+
 export async function stateView(c: Context) {
  const { s, x } = c
  const finance = x.role === 'finance'
@@ -104,7 +110,7 @@ export async function stateView(c: Context) {
   ...view.packs.flatMap(pack => [pack.createdBy, pack.publishedBy, ...Object.values(pack.progress ?? {}).map((entry: any) => entry.by)]),
   ...view.snapshots.map(sn => sn.actor),
  ]
- view.scenarios = view.scenarios.map(sc => ({ ...sc, ledgerAllocations: undefined, effectiveAccess: sc.sandbox ? (sc.createdBy === x.actor.email || sc.sandbox.grants?.[x.actor.email] === 'edit' || x.scenarioGrants?.[sc.id] === 'edit' ? 'edit' : 'read') : x.role === 'viewer' ? 'read' : 'edit' }))
+ view.scenarios = view.scenarios.map(sc => ({ ...visibleScenario(x, sc), effectiveAccess: sc.sandbox ? (sc.createdBy === x.actor.email || sc.sandbox.grants?.[x.actor.email] === 'edit' || x.scenarioGrants?.[sc.id] === 'edit' ? 'edit' : 'read') : x.role === 'viewer' ? 'read' : 'edit' }))
  return { ...view, actorNames: await actorNames(c.db, emails) }
 }
 
@@ -116,7 +122,7 @@ export async function scenarioView(c: Context, id: string) {
  const m = frozen ?? model(c.s, id)
  const calc = frozen ? frozen.calculation : await workingCalculation(c, id)
  const actualsHistory = frozen ? (frozen.actualsHistory ?? { status: 'not-captured', cells: [], months: [], blockedMonths: [], missingMonths: [] }) : await historyOverlay(c, [...new Set(calc.months.flatMap(m => [m, addMonths(m, -12)]))],id)
- return { entity:ledgerEntity(c.s,id)??null,gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue ?? [], { months: calc.months.filter(month => !calc.actualsThrough || month > calc.actualsThrough) }), dimensionStructure: (m as Data).dimensionStructure ?? dimensionStructure(c.s), fiscal: fiscalSummary(m.workspace, scopedCalculation(c.s, c.x, calc, m.lines), m.lines), actualsHistory: filterHistory(c.x, actualsHistory), cashHealth: scopedReader(c.x) ? null : cashHealth(calc.cash, calc.actualsThrough, calc.currency, workspace(c.s).cashAgreement), scenario: { ...m.scenario, ledgerAllocations: undefined, ...(find(c.s, 'scenario-designation', sc.id) ? { official: find(c.s, 'scenario-designation', sc.id)!.official } : {}) } as Data, workspace: m.workspace, lines: m.lines, departments: m.departments, inputs: filterInputs(c.x, m.inputs, m.lines.filter(l => l.payroll).map(l => l.id), c.s), calculation: filterCalculation(c.x, calc, m.lines.filter(l => l.payroll).map(l => l.id), c.s) }
+ return { entity:ledgerEntity(c.s,id)??null,gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue ?? [], { months: calc.months.filter(month => !calc.actualsThrough || month > calc.actualsThrough) }), dimensionStructure: (m as Data).dimensionStructure ?? dimensionStructure(c.s), fiscal: fiscalSummary(m.workspace, scopedCalculation(c.s, c.x, calc, m.lines), m.lines), actualsHistory: filterHistory(c.x, actualsHistory), cashHealth: scopedReader(c.x) ? null : cashHealth(calc.cash, calc.actualsThrough, calc.currency, workspace(c.s).cashAgreement), scenario: { ...visibleScenario(c.x, m.scenario), ...(find(c.s, 'scenario-designation', sc.id) ? { official: find(c.s, 'scenario-designation', sc.id)!.official } : {}) } as Data, workspace: m.workspace, lines: m.lines, departments: m.departments, inputs: filterInputs(c.x, m.inputs, m.lines.filter(l => l.payroll).map(l => l.id), c.s), calculation: filterCalculation(c.x, calc, m.lines.filter(l => l.payroll).map(l => l.id), c.s) }
 }
 
 const comparable = (input: Data) => { const { id: _i, scenario: _s, ...rest } = input; return rest }

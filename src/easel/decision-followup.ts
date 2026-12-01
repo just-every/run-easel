@@ -12,10 +12,12 @@ import { addDays } from './calendar-time'
 import { workingCalculation } from './calculation'
 import type { Context } from './context'
 import type { Calculation, Model } from './engine'
+import { scopedReader } from './group-projections'
 import { headcountView } from './headcount'
 import { model, workspace } from './model'
 import { canRead, notify } from './notify'
 import { deliverNotifications } from './notify-dispatch'
+import { canSeeScenario } from './scenario-access'
 import { load, save } from './store'
 import { currentTime } from './time'
 import { all, find, get, optionalText, put, requireThat, text, uid, type Actor, type Data, type State } from './types'
@@ -187,10 +189,14 @@ async function outcome(c: Context, proposalId: string) {
 /** Every published decision with its follow-up and, when it cites a promotion, approved against realized results. */
 export async function decisionFollowups(c: Context) {
  requireMember(c.x)
+ requireThat(!scopedReader(c.x), 'Decision follow-up is unavailable for dimension-scoped access', 403)
  const decisions = []
- for (const pack of all(c.s, 'pack').filter(p => p.status === 'published').sort((a, b) => a.month.localeCompare(b.month))) for (const decision of pack.decisions as Data[]) {
-  const f = current(c.s, pack, decision)
-  decisions.push({ ...f, outcome: f.proposal ? await outcome(c, f.proposal) : null })
+ for (const pack of all(c.s, 'pack').filter(p => p.status === 'published').sort((a, b) => a.month.localeCompare(b.month))) {
+  if (!canSeeScenario(c.x, get(c.s, 'scenario', pack.forecast))) continue
+  for (const decision of pack.decisions as Data[]) {
+   const f = current(c.s, pack, decision)
+   decisions.push({ ...f, outcome: f.proposal ? await outcome(c, f.proposal) : null })
+  }
  }
  return { chaseDays: CHASE_DAYS, decisions }
 }

@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createPortability } from '@runeditrun/rer/modules/portability'
+import { exportArchive, importArchive } from '@runeditrun/rer/modules/portability/files'
 import { harness } from './harness.mjs'
+import { easelPolicy } from '../scripts/installer/easel-policy.mjs'
+import { createEaselExportService } from '../scripts/installer/erasure-export.mjs'
 
 test('AGENT-006 follows a published hiring delay: promoted forecast effect, chase before the due date, owner revision and stop, finance-approved change and the realized payroll saving after July closes', async t => {
  let now = '2026-02-02T15:00:00.000Z'
@@ -121,6 +128,14 @@ test('AGENT-006 follows a published hiring delay: promoted forecast effect, chas
  assert.equal(boardView.decisions.find(d => d.decision === delay).outcome.payrollSaving.realized, 3400000)
  assert.doesNotMatch(JSON.stringify(boardView), /Platform engineer|Data engineer|annualSalary|12000000/)
  await h.get('/api/easel/decisions', '', 401)
+
+ // The author's live access changes, so the linked promotion must no longer expose company totals.
+ await h.command('member', { email: 'manager@example.test', name: 'Hiring manager', role: 'contributor', departments: [], groupOnly: true })
+ const scoped = await h.get('/api/easel/state', manager)
+ assert.deepEqual(scoped.packs, [])
+ assert.ok(scoped.scenarios.some(s => s.id === proposal.id && !('promotedEffect' in s)))
+ assert.ok(!('promotedEffect' in (await h.get(`/api/easel/scenario/${proposal.id}`, manager)).scenario))
+ await h.get('/api/easel/decisions', manager, 403)
 })
 
 test('AGENT-006 compares closing cash for a published collection-timing decision before and after close', async t => {
@@ -152,15 +167,24 @@ test('AGENT-006 compares closing cash for a published collection-timing decision
  await h.command('pack-decision', { pack: pack.id, text: 'Collect the project fee at delivery', proposal: proposal.id })
  const published = await h.command('pack-publish', { pack: pack.id })
 
- const result = async () => (await h.get('/api/easel/decisions', board)).decisions.find(d => d.decision === published.decisions[0].id).outcome
+ const decision = async (installation, cookie) => (await installation.get('/api/easel/decisions', cookie)).decisions.find(d => d.decision === published.decisions[0].id)
  const before = { payroll: 0, revenue: 100000, cash: 480000, headcount: 0, capacityHundredths: null }
  const approved = { ...before, cash: 580000 }
- const pending = await result()
+ const { outcome: pending } = await decision(h, board)
  assert.equal(pending.proposal.id, proposal.id)
  assert.deepEqual(pending.months, [{ month: '2026-02', before, approved, closed: false, realized: null }])
 
  await h.command('close-month', { scenario: forecast.id, month: '2026-02' })
- const closed = await result()
+ const original = await decision(h, board)
+ const closed = original.outcome
  assert.equal(closed.actualsThrough, '2026-02')
  assert.deepEqual(closed.months, [{ month: '2026-02', before, approved, closed: true, realized: { payroll: 0, revenue: 80000, cash: 560000, headcount: null, capacityHundredths: null } }])
+
+ const destination = await harness(); t.after(() => destination.close())
+ const directory = await mkdtemp(join(tmpdir(), 'easel-decision-restore-'))
+ t.after(() => rm(directory, { recursive: true, force: true }))
+ const archive = join(directory, 'easel.rer')
+ await exportArchive(await createEaselExportService({ db: h.db }), archive, [])
+ await importArchive(await createPortability({ db: destination.db, policy: easelPolicy }), archive, [])
+ assert.deepEqual(await decision(destination), original, 'The archive retains the promotion link and every decision result')
 })
