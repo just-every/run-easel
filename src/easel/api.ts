@@ -255,9 +255,10 @@ api.post('/api/easel/pipeline/:op',async c=>{
  try{result=await pipelinePull(ctx,c.env,c.req.param('op'),input)}
  catch(error){if(pipelineFailed(ctx,error,input.provider)){await evaluateMetricTasks(ctx);await commit(ctx)}throw error}
  if(result.pipelineStep)return executeImport(c,ctx,result.pipelineStep)
- if(c.req.param('op')!=='sources'&&c.req.param('op')!=='preview'){await evaluateMetricTasks(ctx);if(needsConstraintCheck(ctx))await watchConstraints(ctx);await commit(ctx);await deliverNotifications(newNotifications(ctx),c.env,()=>open(c),commit)}
+ const {ownerQuestionNotifications=[],...response}=result
+ if(c.req.param('op')!=='sources'&&c.req.param('op')!=='preview'){await evaluateMetricTasks(ctx);if(needsConstraintCheck(ctx))await watchConstraints(ctx);await commit(ctx);await deliverNotifications([...new Set([...newNotifications(ctx),...ownerQuestionNotifications])],c.env,()=>open(c),commit)}
  else await readFence(ctx.db,ctx.x.actor,ctx.revision)
- return c.json(result)
+ return c.json(response)
 })
 api.get('/api/easel/connections/intacct',c=>read(c,intacctStatus))
 api.post('/api/easel/connections/intacct/:op',async c=>{

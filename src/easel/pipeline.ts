@@ -15,6 +15,7 @@ import { scenarioAccess } from './scenario-access'
 import { readFence, sha256 } from './store'
 import { all, choice, find, get, integer, put, remove, requireThat, text, type Data } from './types'
 import { cents, formatBps, formatMoney, mulDiv, percentBps } from './units'
+import { observeDealQuestions } from './agents/owner-questions'
 
 const sum = (values: number[]) => { const n=Number(values.reduce((a,b)=>a+BigInt(b),0n)); requireThat(Number.isSafeInteger(n),'Pipeline exceeds exact money limits',409); return n }
 const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,canonical(v[k])])) : v
@@ -165,7 +166,9 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest})
   put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,observedAt:c.now,observedBy:c.x.actor.email,status:prior?.sourceDigest===sourceDigest&&prior.status==='accepted'?'accepted':'pending',stages:source.stages,products:[...new Set(source.deals.flatMap(d=>d.products.map((p:Data)=>p.product)))],rows:source.deals.length})
   c.activity.push({action:'pipeline-observed',record:id,scenario:sc.id,detail:{provider,sourceDigest,rows:source.deals.length}})
-  return {...source,mappingSuggestions:mappingSuggestions(c,source,sc.id,provider)}
+  const ownerQuestionNotifications=source.currency===w.currency && source.deals.every(d=>d.currency===w.currency)
+   ? await observeDealQuestions(c,env,sc,provider,source.deals,sourceDigest) : []
+  return {...source,mappingSuggestions:mappingSuggestions(c,source,sc.id,provider),ownerQuestionNotifications}
  }
  // Removing a mapping also changes compensation. Recheck the previous links,
  // so omitting a position cannot bypass live Pay detail authority.

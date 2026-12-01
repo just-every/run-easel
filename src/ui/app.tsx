@@ -78,7 +78,7 @@ export function App() {
   const reveal = () => { const selected = strip.ref.current?.querySelector<HTMLElement>('[aria-current]'); if (selected) revealHorizontally(selected); strip.update() }
   reveal(); window.addEventListener('resize', reveal); return () => window.removeEventListener('resize', reveal)
  }, [tab, state, strip.update])
- if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href="/signin?returnTo=%2Fapp">Sign in</a></section></main>
+ if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href={`/signin?returnTo=${encodeURIComponent(`/app${window.location.search}`)}`}>Sign in</a></section></main>
  if (!state) return <main className="shell"><p className="status" role={error ? 'alert' : 'status'}>{error || 'Loading the plan…'}</p></main>
  const role = state.me.role
  const header = (nav?: ReactNode) => <TopBar state={state} nav={nav} />

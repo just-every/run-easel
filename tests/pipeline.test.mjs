@@ -4,6 +4,97 @@ import JSZip from 'jszip'
 import {harness} from './harness.mjs'
 import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
+import {privateSlackProvider} from './private-slack-runtime.mjs'
+
+test('AGENT-003 a changed CRM close date asks the mapped owner once in private Slack and a native answer becomes a dated draft', async t => {
+ let now = '2026-01-15T12:00:00.000Z'
+ const crm = pipelineProvider(), slack = privateSlackProvider()
+ const h = await harness({ now: () => now, outbound: request => new URL(request.url).hostname === 'api.hubapi.com' ? crm.outbound(request) : slack.fetch(request) })
+ t.after(() => h.close())
+ const f = await pipelineFixture(h)
+ const sales = await h.person('sales@example.test', 'contributor', [f.department.id], false)
+ const other = await h.person('other@example.test', 'contributor', [f.department.id], false)
+ const post = async (path, data, cookie = h.owner) => {
+  const response = await h.send(`/api/easel/${path}`, data, cookie)
+  assert.equal(response.status, 200, response.text)
+  return response.value
+ }
+ const pipeline = () => h.get(`/api/easel/pipeline/${f.scenario}`)
+ const view = (id = f.scenario) => h.get(`/api/easel/scenario/${id}`)
+ const questions = async (cookie = h.owner) => (await h.get('/api/easel/owner-questions', cookie)).questions
+ const read = async op => post(`pipeline/${op}`, { provider: 'hubspot', scenario: f.scenario, revision: (await pipeline()).revision })
+ const accept = async source => {
+  const input = pipelineInput(f, source, (await pipeline()).revision)
+  input.owners[0].member = 'sales@example.test'
+  const preview = await post('pipeline/preview', input)
+  await post('pipeline/stage', input)
+  await post('pipeline/accept', { ...input, digest: preview.digest, reason: 'Reviewed sales dates and owner mapping' })
+ }
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ await accept(await read('sources'))
+ f.scenario = (await h.command('approve-budget', { scenario: f.scenario, revision: (await view()).scenario.revision })).forecast.id
+ const connected = await post('slack-private/connection/connect', { key: slack.key, consent: true, revision: '' })
+ const connectionRevision = connected.connection.revision
+ await post('slack-private/bind', { email: 'sales@example.test', user: 'USALES', revision: '', connectionRevision })
+
+ crm.moved = true
+ await read('observe')
+ assert.equal(slack.posts.length, 0, 'Owner questions are off by default')
+ await h.command('owner-question-settings', { enabled: true })
+ await read('observe')
+ assert.deepEqual(await questions(), [], 'An unconsented private mapping sends no question through another channel')
+ assert.equal(slack.posts.length, 0)
+
+ const privateStatus = await h.get('/api/easel/slack-private', sales)
+ const binding = privateStatus.bindings[0]
+ await post('slack-private/consent', { email: binding.email, user: binding.user, team: binding.team, revision: binding.revision, connectionRevision, consent: true }, sales)
+ await read('sources')
+ assert.deepEqual(await questions(), [], 'A read-only source listing does not ask the owner')
+ const observed = await read('observe')
+ await read('observe')
+ const [question] = await questions(sales)
+ assert.equal((await questions()).length, 1)
+ assert.equal(question.expectedDate, '2026-07-01')
+ assert.equal(question.crmObservation.previousDate, '2026-04-01')
+ assert.equal(question.dueAt, '2026-01-18T12:00:00.000Z')
+ assert.match(question.source, /hubspot deal deal-a, CRM owner owner-1/)
+ assert.deepEqual(await questions(other), [])
+ assert.equal(slack.posts.length, 1)
+ assert.equal(slack.posts[0].channel, 'DSALES')
+ assert.match(slack.posts[0].text, /Can you confirm Acme qualified will close on 2026-07-01\?/)
+ assert.match(slack.posts[0].text, /Yes, No or a new date/)
+ const link = new URL(slack.posts[0].text.match(/https?:\/\/\S+$/)[0])
+ assert.equal(link.origin, h.origin)
+ assert.equal(link.searchParams.get('tab'), 'review')
+ assert.equal(link.searchParams.get('record'), question.id)
+ await h.get('/api/easel/owner-questions', '', 401)
+
+ now = '2026-01-16T14:23:00.000Z'
+ const reply = { id: question.id, revision: question.revision, choice: 'new-date', date: '2026-08-15' }
+ await h.command('owner-question-answer', reply, other, 404)
+ await h.command('owner-question-answer', reply, '', 401)
+ const answered = await h.command('owner-question-answer', reply, sales)
+ assert.deepEqual(answered.answer, { choice: 'new-date', date: '2026-08-15', by: 'sales@example.test', at: now, source: question.source, note: '', override: false })
+ await read('observe')
+ const draft = { id: question.id, revision: answered.revision }
+ await h.command('owner-question-propose', draft, h.owner, 409)
+ await accept(observed)
+ await read('observe')
+ assert.equal(slack.posts.length, 1, 'Replays after answer and source acceptance still send only one question')
+ const accepted = await view()
+ const proposal = await h.command('owner-question-propose', draft)
+ assert.equal(proposal.proposalStatus, 'draft')
+ assert.equal(proposal.branchedFrom.revision, accepted.scenario.revision)
+ assert.equal(proposal.ownerAssumption.answeredBy, 'sales@example.test')
+ assert.equal(proposal.ownerAssumption.answeredAt, now)
+ assert.equal(proposal.ownerAssumption.crmObservation.sourceDigest, question.crmObservation.sourceDigest)
+ const proposed = await view(proposal.id)
+ const deal = state => state.inputs.revenue.find(row => row.pipeline?.deal === 'deal-a')
+ assert.equal(deal(proposed).startDate, '2026-08-15')
+ assert.equal(deal(proposed).start, '2026-08')
+ assert.equal(proposed.calculation.cells.find(cell => cell.line === f.revenue.id && cell.department === f.department.id && cell.month === '2026-08').amount, 50000)
+ assert.equal(deal(await view()).startDate, '2026-07-01')
+})
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
  let now='2026-01-15T12:00:00.000Z'

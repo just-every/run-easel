@@ -41,6 +41,7 @@ export function Pipeline({state,refresh}:Shared){
   </section>
   <section className="card">
    <h2>Review pipeline</h2>
+   {sc?.kind==='forecast'&&!sc.entity&&<p className="muted">When owner questions are enabled in Review, reading deals can ask the mapped owner to confirm a changed close date in their consented private Slack conversation.</p>}
    <label>Pipeline scenario<select aria-label="Pipeline scenario" value={scenario} onChange={e=>setScenario(e.target.value)}>{scenarios.map((s:D)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    {view?.blocked&&<p role="status">{view.blocked}</p>}
    <Action label={`Read ${name} deals`} run={async()=>{setSource(await post('pipeline/observe',{provider,scenario,revision:sc.revision}));setReview(null);setStaged(false);await load()}}/>
