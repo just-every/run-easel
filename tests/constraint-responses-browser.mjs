@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fresh, freePort, command, start } from './browser-runtime.mjs'
-import { api, noOverflow, session, settle } from './browser-journey.mjs'
+import { api, noOverflow, session } from './browser-journey.mjs'
 
 const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const existing = process.argv.includes('--existing'), root = existing ? process.cwd() : await fresh()
@@ -14,7 +14,7 @@ await mkdir(evidence, { recursive: true })
 let server, browser, finance
 const open = async page => {
  await page.reload(); await page.locator('h1').first().waitFor()
- await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click(); await settle(page)
+ await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
  const card = page.getByRole('region', { name: 'Constraint watch', exact: true }); await card.waitFor(); return card
 }
 try {
