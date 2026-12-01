@@ -111,7 +111,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "60438c6c9453a15b22a1799da31f4caa4353f2e6fab386925b394118eac2e1b5",
+      "sha256": "e3c151c2124a6df391b958495fbad65acd330482b68be878d1296f2bb3a3df68",
       "executable": false
     },
     ".gitignore": {
@@ -6243,7 +6243,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "cad2cb383c32cf5f731ce09a8de6b6093ff6021a044f34e51db1a954fe07eb25",
+      "sha256": "458e53b510dc50aa0038379400d0993c1a39d24ff6f5c4560cc453b09d77d69a",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
