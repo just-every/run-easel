@@ -44,8 +44,8 @@ list of members.
    save the input. Existing records can be assigned in **Dimension planning and
    reports → Save input dimensions**. Untagged amounts appear as **Unassigned**.
 3. In **Dimension planning and reports**, choose **Report dimension** to list
-   its rollups. Type part of a label in **Search report members**, then select
-   the matching **Report member**. **Download dimension report Excel** uses
+  its rollups. Type part of a label in **Search report members** to narrow the
+  selector, then choose the matching **Report member**. **Download dimension report Excel** uses
    the same scenario, dimension and member. The member sheet has the rollups
    and the `Cells` sheet contains the source amounts in minor currency units.
 

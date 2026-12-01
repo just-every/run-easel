@@ -45,7 +45,10 @@ workspace settings above. Use 2027-01 as the first plan month for this example.
 Before finance freezes the budget, Fernleaf wants its operations manager to
 review crew staffing and equipment assumptions. Add each crew lead as a
 contributor to their department. Give the operations manager department read
-access through a group and configure **Operations review** as the first step
+access through a group. In **Settings → People**, add the manager as a
+contributor with **Group-managed access only**. Have them sign in, then add
+them to the group with read access to all three departments. Configure
+**Operations review** as the first step
 in each of the three crew approval chains under **Budget cycle**. The manager
 reviews submitted inputs and approves as a signed-in person. Finance then
 freezes the budget. If the submitted plan includes individual pay, the owner
@@ -60,7 +63,9 @@ checkout, so a standard seed launch retains its own configuration.
 Run the proof from the seed checkout once dependencies and Chromium are
 available. It clones the checkout's committed HEAD into an isolated directory,
 applies this brand, and exercises first-run setup, category entry, list,
-search, Excel export and the review gate with native local sessions.
+search and an Excel download. It uses separate native sessions for the
+Commercial Grounds crew lead, the operations manager and the finance owner
+to verify the review gate.
 
 ```sh
 mkdir -p .cache

@@ -135,7 +135,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "4a707d36d70f715800f7e16ec7e34aa365f9ab1c69cb6a2ac0518250b9aad151",
+      "sha256": "7064a14f04d69d18422b86c49ad2e53e3eb389cce1bcd0964fbe660e4c89574a",
       "executable": false
     },
     "agent-surface.json": {
@@ -291,11 +291,11 @@
       "executable": false
     },
     "examples/fernleaf-field-services/prove.mjs": {
-      "sha256": "d7b01a8c93063a357630bf58a9a2fa580c5496405efc7a8e4989769b1c4de592",
+      "sha256": "e368896c9a0c76a3243d4a2164d8f2501c414731fe101c8b1cd19b86b7bd7d3f",
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "530bdb2eb5db3495aa3456f77e3c67db83b8de8f79b75af8507b6a3919922668",
+      "sha256": "63d197151b1294537bcef3544fa3852095b130f18be913dc366372bcef2b89f3",
       "executable": false
     },
     "examples/fernleaf-field-services/theme.patch": {
@@ -5859,7 +5859,7 @@
       "executable": false
     },
     "src/ui/dimensions.tsx": {
-      "sha256": "2827a1fa0bc97c79154dfcaa91a5358c737a4c23b41ecf6144b620232177163e",
+      "sha256": "1604942e84d12acbaea6349347ed00928450e2d2de1d8d9a8d396faa9a981e60",
       "executable": false
     },
     "src/ui/dots.tsx": {
@@ -6115,7 +6115,7 @@
       "executable": false
     },
     "src/ui/starter-models.tsx": {
-      "sha256": "131c697c39e0cf0c488b6653ac308f9df316624ee5bfbb440a8c97838ff1e8be",
+      "sha256": "75125e1166e12b00f8fe2ee2f9dbd1160a49be179f6e6d33b701d9bfd2b0b50b",
       "executable": false
     },
     "src/ui/statements.tsx": {
@@ -6131,7 +6131,7 @@
       "executable": false
     },
     "src/ui/tokens.ts": {
-      "sha256": "13f487d422d20e4870ff77c7f697c564d67ad8aef9ee691ba52821937dd2e777",
+      "sha256": "6e25f166c3431e14e35aaa906834d50c197c866267aa2004fdc9e774e5d119fb",
       "executable": false
     },
     "src/ui/tooltip.tsx": {
@@ -6459,7 +6459,7 @@
       "executable": false
     },
     "tests/dimensions-browser.mjs": {
-      "sha256": "b1ad6894b034da5dbef78a8c74a3165ba8d45f35f209057cc7e7e52448bc69a1",
+      "sha256": "1ad289c92f5437359572921ee77c4e577d806b9eb1de4ac97a2b8efb0d2e0772",
       "executable": false
     },
     "tests/dimensions.test.mjs": {

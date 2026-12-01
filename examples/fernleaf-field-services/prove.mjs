@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { readDevKey, signInAs } from '../../src/modules/operator-auth/dev/sign-in-as.mjs'
-import { api, noOverflow, settle, track } from '../../tests/browser-journey.mjs'
+import { api, noOverflow, session, settle, track } from '../../tests/browser-journey.mjs'
 import { command, freePort, fresh, start } from '../../tests/browser-runtime.mjs'
 import { proveFormulas, readWorkbook } from '../../tests/spreadsheet-proof.mjs'
 
@@ -22,7 +22,7 @@ try {
  server = await start(root, port)
  const { origin } = server
  browser = await chromium.launch({ headless: true, executablePath: process.env.EASEL_CHROMIUM_PATH })
- const context = await browser.newContext({ viewport: { width: 390, height: 1000 } })
+ const context = await browser.newContext({ viewport: { width: 390, height: 1000 }, acceptDownloads: true })
  const page = await context.newPage()
  track(page)
  await page.goto(server.openUrl).catch(() => { throw new Error('The local owner link did not open') })
@@ -65,7 +65,10 @@ try {
  await category('Enhancement projects')
  const storm = await category('Storm response')
  const state = await read('state')
- assert.equal(state.workspace.timeZone, 'America/Los_Angeles')
+ assert.deepEqual(
+  [state.workspace.name, state.workspace.currency, state.workspace.fiscalYearStart, state.workspace.planStart, state.workspace.timeZone],
+  [profile.name, 'USD', 1, '2027-01', 'America/Los_Angeles'],
+ )
  const budget = state.scenarios.find(s => s.kind === 'budget')
  await tab('Plan').click()
  await page.getByLabel('Scenario', { exact: true }).selectOption(budget.id)
@@ -90,23 +93,48 @@ try {
  await reports.getByLabel('Report dimension').selectOption(dimension.id)
  await expect(reports.getByRole('row', { name: /Service category: Contract maintenance/ })).toContainText('$12,500.00')
  await expect(reports.getByRole('row', { name: /Service category: Storm response/ })).toContainText('$4,700.00')
- await reports.getByRole('searchbox', { name: 'Search report members' }).fill('STORM')
+ const search = reports.getByRole('searchbox', { name: 'Search report members' })
  const memberSelect = reports.getByLabel('Report member', { exact: true })
+ await search.fill('no matching service')
+ await expect(reports.getByRole('status')).toHaveText('No report members match this search.')
+ await expect(memberSelect.locator('option')).toHaveText(['All members'])
+ await search.fill('  STORM  ')
  await expect(memberSelect.locator('option')).toHaveText(['All members', 'Storm response'])
  await memberSelect.selectOption(storm.id)
+ await expect(reports.getByRole('row', { name: /Service category: Contract maintenance/ })).not.toContainText('$12,500.00')
+ await expect(reports.getByRole('row', { name: /Service category: Storm response/ })).toContainText('$4,700.00')
  const download = reports.getByRole('link', { name: 'Download dimension report Excel' })
  const query = new URLSearchParams({ dimension: dimension.id, member: storm.id })
  const path = `/api/easel/dimension-report/${budget.id}/document.xlsx?${query}`
  await expect(download).toHaveAttribute('href', path)
- const response = await context.request.get(origin + path)
- assert.equal(response.status(), 200)
- const book = await readWorkbook(await response.body())
+ const file = page.waitForEvent('download')
+ await download.click()
+ const saved = await file
+ assert.equal(await saved.failure(), null)
+ const book = await readWorkbook(await readFile(await saved.path()))
  proveFormulas(book)
- const facts = book.getWorksheet('Cells').getColumn(3).values.slice(2)
- assert.ok(facts.length)
- for (const tags of facts) assert.equal(JSON.parse(tags)[dimension.id], storm.id)
- assert.equal(book.getWorksheet('Service category').getColumn(2).values.filter(v => v?.result === 470000).length, 1)
+ const cells = book.getWorksheet('Cells')
+ assert.equal(cells.getCell('E1').value, 'Amount (USD minor units)')
+ assert.ok(cells.rowCount > 1)
+ const amounts = []
+ cells.eachRow((row, rowNumber) => {
+  if (rowNumber === 1) return
+  assert.equal(row.getCell(1).value, line.id)
+  assert.equal(row.getCell(2).value, commercial.id)
+  assert.deepEqual(JSON.parse(row.getCell(3).value), { [dimension.id]: storm.id })
+  if (row.getCell(5).value !== 0) amounts.push([row.getCell(4).value, row.getCell(5).value])
+ })
+ assert.deepEqual(amounts, [['2027-01', 470000]])
+ const categoryRows = book.getWorksheet('Service category')
+ const january = new Map()
+ categoryRows.eachRow((row, rowNumber) => {
+  if (rowNumber > 1) january.set(row.getCell(1).value, row.getCell(2).value.result)
+ })
+ assert.equal(january.get('Storm response'), 470000)
+ assert.equal(january.get('Contract maintenance'), 0)
  await noOverflow(page, 'Fernleaf dimension reporting at 390px')
+ await page.setViewportSize({ width: 1440, height: 1000 })
+ await noOverflow(page, 'Fernleaf dimension reporting at 1440px')
 
  await owner('member', { name: 'Commercial crew lead', email: 'sales@dev.localhost', role: 'contributor', departments: [commercial.id] })
  await owner('member', { name: 'Operations manager', email: 'engineering@dev.localhost', role: 'contributor', groupOnly: true })
@@ -117,7 +145,7 @@ try {
   await person.addCookies(login.cookies.map(cookie => ({ ...cookie, url: origin })))
   return person
  }
- const reviewer = await signInAsPerson('engineering')
+ const reviewer = await session(browser, root, origin, 'engineering', 390)
  const crewLead = await signInAsPerson('sales')
  const group = await owner('group-save', { name: 'Operations review', members: ['engineering@dev.localhost'], departments: { read: departments.map(d => d.id) } })
  for (const department of departments) {
@@ -131,9 +159,17 @@ try {
  const blocked = await context.request.post(origin + '/api/easel/command/approve-budget', { headers: { origin }, data: approval })
  assert.equal(blocked.status(), 409)
  assert.match((await blocked.json()).error, /Commercial Grounds.*Operations review/)
- const { pass, content } = row.submission.review
- await call(reviewer, 'approval-step', { scenario: budget.id, department: commercial.id, step: row.steps[0].id, pass, digest: content.digest })
- assert.ok((await owner('approve-budget', approval)).snapshot)
+ await reviewer.page.getByRole('navigation', { name: profile.name }).getByRole('button', { name: 'Budget cycle', exact: true }).click()
+ const chain = reviewer.page.getByRole('article', { name: 'Commercial Grounds approval chain' })
+ await chain.getByRole('button', { name: 'Approve Commercial Grounds: Operations review' }).click()
+ await expect(chain.getByText('submitted.', { exact: false })).toBeVisible()
+ await noOverflow(reviewer.page, 'Fernleaf operations review at 390px')
+ const approved = await owner('approve-budget', approval)
+ assert.equal(approved.budget.status, 'frozen')
+ const snapshot = await read(`snapshot/${approved.snapshot}`)
+ const submission = snapshot.body.submissions.find(s => s.department === commercial.id)
+ assert.equal(submission.review.decisions[0].by, 'engineering@dev.localhost')
+ assert.deepEqual(submission.review.decisions[0].content, row.submission.review.content)
  console.log('Fernleaf passed: branded setup, category entry and rollups, member search, filtered Excel, and operations review before finance approval.')
 } finally {
  await browser?.close()

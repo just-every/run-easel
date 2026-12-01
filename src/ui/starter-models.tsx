@@ -7,7 +7,7 @@ import { Dots } from './dots'
 
 const planIntro = 'planIntro' in branding && typeof branding.planIntro === 'string'
  ? branding.planIntro
- : 'Easel plans one company in one reporting currency. Start with editable assumptions for your business, or create a blank plan.'
+ : `${branding.name} plans one company in one reporting currency. Start with editable assumptions for your business, or create a blank plan.`
 
 export function SetupPlan({ refresh }: { refresh: () => Promise<void> }) {
  const [selected, setSelected] = useState<StarterId | 'blank'>('blank')
