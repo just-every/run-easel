@@ -460,10 +460,23 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
   { schedule: software.id, month: '2026-01', value: '125.25', note: 'Renewal reviewed' },
   { schedule: trips.id, month: '2026-02', subrows: [{ name: 'Train', amount: '120.25' }, { name: 'Hotel', amount: '40' }] },
  ] }
+ const expiredJob = randomUUID()
+ const startedAt = Date.now() - 180_000
+ await h.db.prepare(`INSERT INTO e_calculation_jobs
+   (id, actor_id, authority_digest, scenarios, source_revision, status, started_at, deadline_at)
+   SELECT ?, id, 'synthetic-expired-job', ?, (SELECT revision FROM e_meta WHERE id=1), 'running', ?, ?
+   FROM oa_operators WHERE email=?`)
+  .bind(expiredJob, JSON.stringify([proposal.id]), new Date(startedAt).toISOString(), startedAt + 120_000, email).run()
+ const job = () => h.db.prepare('SELECT * FROM e_calculation_jobs WHERE id=?').bind(expiredJob).first()
+ const jobBefore = await job()
+ assert.equal(jobBefore.status, 'running')
  const previewCall = await call('easel.grid.preview', request)
  const preview = ok(previewCall)
- assert.deepEqual(previewCall._meta['com.runeditrun/decision'].classes.map(item => item.class), ['standard', 'sensitive'])
+ assert.deepEqual(await job(), jobBefore, 'MCP preview does not retire expired jobs')
  assert.deepEqual(preview, await command('grid-preview', request, sponsor))
+ assert.deepEqual(await job(), jobBefore, 'Native preview does not retire expired jobs')
+ assert.deepEqual(previewCall._meta['com.runeditrun/decision'].classes.map(({ class: cls, facts }) => [cls, facts]),
+  [['standard', { measure: 2 }], ['sensitive', { measure: 1, kind: 'payroll' }]])
  assert.deepEqual(preview.refused, [])
  assert.deepEqual(preview.changes.map(cell => cell.value), [12525, 16025])
  assert.deepEqual(await view(proposal.id), before, 'Preview leaves proposal records and revision alone')
@@ -476,12 +489,26 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
  assert.deepEqual(refused.refused.map(cell => cell.address), ['B4'])
  await command('grid-save', { ...mixed, fingerprint: refused.fingerprint }, sponsor, 400)
  refusal(await call('easel.grid.apply', { ...mixed, fingerprint: refused.fingerprint }), 'invalid_arguments')
+ const privateProposal = ok(await call('proposal-create', { from: budget.id, name: 'Private finance draft', request: 'Review finance costs' }, h.owner))
+ const privateSchedule = (await view(privateProposal.id)).inputs.schedule.find(row => row.line === travel.id)
+ const unknown = async schedule => ok(await call('easel.grid.preview', { ...request, changes: [{ schedule, month: '2026-01', value: '1', address: 'B4' }] }))
+ assert.deepEqual(await unknown(privateSchedule.id), await unknown(randomUUID()), 'Cell refusals hide schedules in another draft')
+ refusal(await call('easel.grid.preview', { ...request, scenario: privateProposal.id }), 'resource_unavailable')
  const apply = { ...request, fingerprint: preview.fingerprint, idempotency_key: randomUUID() }
  refusal(await call('easel.grid.apply', { ...apply, changes: [{ ...request.changes[0], value: '999' }, request.changes[1]] }), 'revision_conflict')
  refusal(await call('easel.grid.apply', apply, h.owner), 'forbidden')
  refusal(await call('easel.grid.preview', { ...request, scenario: budget.id, revision: baseline.scenario.revision }, h.owner), 'forbidden')
  assert.deepEqual(await view(proposal.id), before)
  assert.deepEqual(await audit(), auditBefore)
+
+ const cap = { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', spend: { none: true }, rules: [
+  { id: 'one-cell', class: 'standard', max: 1, do: 'autonomous' },
+  { id: 'batch', class: 'standard', do: 'blocked' },
+  { id: 'all', class: '*', do: 'autonomous' },
+ ] }
+ assert.equal((await h.send('/agents/api/policy', { document: cap }, h.owner, 'PUT')).status, 200)
+ refusal(await call('easel.grid.apply', apply), 'policy_blocked')
+ assert.deepEqual(await view(proposal.id), before)
 
  const policy = { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', spend: { none: true }, rules: [
   { id: 'payroll', class: 'sensitive', do: 'approval', approver: ['sponsor'], wait: 'PT1H' },
@@ -494,6 +521,7 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
  assert.deepEqual(await audit(), auditBefore)
  const approvalPath = `/agents/api/approvals/${held._meta['com.runeditrun/error'].approval.id}`
  const { approval } = await get(approvalPath, sponsor)
+ assert.deepEqual(approval.summary.target, { id: proposal.id, name: 'Draft proposal' })
  assert.deepEqual(approval.summary.items, [`Proposal revision ${request.revision}`, 'Budget cells to update: 2', `Preview fingerprint ${preview.fingerprint}`])
  assert.equal((await h.send(`${approvalPath}/approve`, { revision: approval.revision, summary_sha256: approval.summary_sha256 }, sponsor)).status, 200)
 
@@ -514,8 +542,14 @@ test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their o
  assert.equal(saves[0].detail.fingerprint, preview.fingerprint)
  const replay = await call('easel.grid.apply', apply)
  assert.deepEqual(ok(replay), applied)
- refusal(await call('easel.grid.apply', { ...apply, idempotency_key: randomUUID() }), 'revision_conflict')
- refusal(await call('easel.grid.preview', request), 'revision_conflict')
+ const receipt = replay._meta['com.runeditrun/receipt']
+ assert.ok(receipt?.id)
+ assert.deepEqual(receipt, (await call('easel.grid.apply', apply))._meta['com.runeditrun/receipt'])
+ refusal(await call('easel.grid.apply', { ...apply, changes: [...apply.changes].reverse() }), 'idempotency_conflict')
+ for (const stale of [await call('easel.grid.apply', { ...apply, idempotency_key: randomUUID() }), await call('easel.grid.preview', request)]) {
+  refusal(stale, 'revision_conflict')
+  assert.equal(stale._meta['com.runeditrun/error'].current_revision, after.scenario.revision)
+ }
  assert.deepEqual(await view(proposal.id), after, 'Replay and stale calls change no proposal records')
  assert.deepEqual(await audit(), auditAfter, 'Replay writes no second planning action')
  assert.deepEqual(await view(budget.id), baseline, 'The source budget stays untouched')

@@ -35,8 +35,9 @@ export function planningTools(): ToolDefinition[] {
   admissions.set(key(ctx, tool.nativeName), nativeAdmission(c))
   if (!tool.classes.includes('sensitive')) return recordClasses(null)
   if (tool.nativeName === 'grid-preview' || tool.nativeName === 'grid-save') {
-   const payroll = (result.changes as Data[]).filter(cell => get(c.s, 'line', get(c.s, 'schedule', cell.schedule).line).payroll).length
-   return [{ class: 'standard', facts: { measure: 1 } }, ...(payroll ? [{ class: 'sensitive' as const, facts: { measure: payroll, kind: 'payroll' } }] : [])]
+   const changes = result.changes as Data[]
+   const payroll = changes.filter(cell => get(c.s, 'line', get(c.s, 'schedule', cell.schedule).line).payroll).length
+   return [{ class: 'standard', facts: { measure: changes.length } }, ...(payroll ? [{ class: 'sensitive' as const, facts: { measure: payroll, kind: 'payroll' } }] : [])]
   }
   const changed = [...c.s.values()].filter(row => c.before.get(`${row.kind}:${row.id}`)?.revision !== row.revision)
   const removed = [...c.before.values()].filter(row => !c.s.has(`${row.kind}:${row.id}`))
@@ -53,7 +54,7 @@ export function planningTools(): ToolDefinition[] {
    const { c, result } = await nativeAction(tool.nativeName, args, ctx, false, admitted(ctx, tool.nativeName))
    if (tool.nativeName === 'grid-save') {
     // An approver may lack the draft's department, dimension or Pay detail.
-    return { target: { id: result.scenario.id, name: result.scenario.name },
+    return { target: { id: result.scenario.id, name: 'Draft proposal' },
      items: [`Proposal revision ${args.revision}`, `Budget cells to update: ${result.changes.length}`, `Preview fingerprint ${args.fingerprint}`] }
    }
    const id = String(args.scenario ?? args.from ?? args.id ?? result.id ?? '')

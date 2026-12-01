@@ -29,7 +29,7 @@ export type Actor = {
 export type Access = { readGrants?: ScopeGrant[]; editGrants?: ScopeGrant[]; dimensionLimited?: boolean; scenarioDimensions?: Record<string, Record<string, string>>; actor: Actor; role: Role | null; departments: string[]; payDetail?: boolean; readDepartments?: string[]; dimensionRead?: Record<string, string[]>; dimensionEdit?: Record<string, string[]>; capabilities?: Capability[]; groups?: string[]; scenarioGrants?: Record<string, 'read' | 'edit'>; groupOnly?: boolean; statementDepartments?: string[] }
 
 export class Fault extends Error {
- constructor(public status: number, message: string) { super(message) }
+ constructor(public status: number, message: string, public details?: Record<string, unknown>) { super(message) }
 }
 
 export function requireThat(value: unknown, message: string, status = 400): asserts value {

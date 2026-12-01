@@ -39,7 +39,7 @@ export type NativeAdmission = { revision: number; person: string; version: numbe
 export const nativeAdmission = (c: Awaited<ReturnType<typeof nativeContext>>): NativeAdmission => ({ revision: c.revision, person: c.x.actor.id, version: c.x.actor.version, role: c.x.actor.baseRole })
 
 function nativeRefusal(e: unknown): never {
- if (e instanceof Fault) throw new ToolRefusal(e.status === 403 ? 'forbidden' : e.status === 404 ? 'resource_unavailable' : e.status === 409 ? 'revision_conflict' : 'invalid_arguments')
+ if (e instanceof Fault) throw new ToolRefusal(e.status === 403 ? 'forbidden' : e.status === 404 ? 'resource_unavailable' : e.status === 409 ? 'revision_conflict' : 'invalid_arguments', undefined, e.details)
  throw e
 }
 

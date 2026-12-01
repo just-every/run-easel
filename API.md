@@ -76,7 +76,7 @@ Company agents use the shared [MCP door](docs/mcp.md) at `POST /mcp` (also `/api
 
 To edit budget cells in bulk, create a draft proposal and read its current revision and schedule IDs with `easel.scenarios.read`. Call `easel.grid.preview` with the proposal ID as `scenario`, its integer `revision`, and `changes`. Each change identifies a `schedule` and a `month` (YYYY-MM). Supply a decimal-string `value` or split `subrows` with a `name` and decimal-string `amount` per row. A change can also include a `note` and a spreadsheet `address`.
 
-Preview returns normalized changes in cents, addressed refusals and a fingerprint without changing the plan. Review the preview and resolve every refusal before calling `easel.grid.apply` with the original arguments, the fingerprint and an `idempotency_key`. Apply saves the whole batch in one draft revision. Reusing the same key and arguments returns the original receipt while current native grants still allow the draft and its rows. A stale revision or mismatched fingerprint requires a new preview.
+Preview returns normalized changes in cents, addressed refusals and a fingerprint without changing the plan. Review the preview and resolve every refusal before calling `easel.grid.apply` with the original arguments, the fingerprint and an `idempotency_key`. Company policy counts the cells in the batch and separately counts payroll cells as sensitive. Apply saves the whole batch in one draft revision. Reusing the same key and arguments returns the original receipt while current native grants still allow the draft and its rows. A stale revision returns the current draft revision. A stale revision or mismatched fingerprint requires a new preview.
 
 ## Model audit trail (AUDIT-001)
 

@@ -1,7 +1,7 @@
 import { requireAgent } from './agents/governance'
 import { backgroundScenario } from './calculation-dispatch'
 import { activeCalculationJob, readCalculationJob } from './calculation-jobs'
-import { canSeeScenario } from './scenario-access'
+import { canSeeScenario, scenarioAccess } from './scenario-access'
 // Stateless Streamable HTTP: JSON responses, native identity, and a closed
 // tool list. No command supplied by a client is dispatched directly.
 import type { Context } from './context'
@@ -104,8 +104,7 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
  if (gridEdit) requireAgentDraft(c, b.scenario)
  if (name === 'proposal-submit' || name === 'input-delete' || (INPUT_KINDS as readonly string[]).includes(name)) {
   const id = name === 'proposal-submit' ? b.id : name === 'input-delete' ? get(c.s, String(b.kind), b.id).scenario : b.scenario
-  const proposal = get(c.s, 'scenario', id)
-  requireAgentDraft(c, proposal.id)
+  requireAgentDraft(c, id)
  }
  requireThat(!backgroundScenario(c.s, name, b), 'This change requires a native background calculation; this door does not declare queued continuation', 409)
  const result = gridEdit ? await grid(c, name, b)
@@ -116,8 +115,8 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
 }
 
 
-export function requireAgentDraft(c: Context, id: string) {
- const proposal = get(c.s, 'scenario', id)
+export function requireAgentDraft(c: Context, id: unknown) {
+ const proposal = scenarioAccess(c.s, c.x, id)
  requireThat(proposal.kind === 'proposal' && proposal.createdBy === c.x.actor.email && proposal.status === 'working' && proposal.proposalStatus === 'draft', 'Agents may edit and submit only their own draft proposals', 403)
  return proposal
 }

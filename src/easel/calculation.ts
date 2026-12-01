@@ -14,10 +14,10 @@ import { model } from './model'
 
 /** Every working calculation uses the same historical dependency checks.
  * Frozen models continue to read their immutable captured arithmetic. */
-export async function workingCalculation(c: Context, scenario: string, through?: string) {
+export async function workingCalculation(c: Context, scenario: string, through?: string, { retireExpired }: { retireExpired?: boolean } = {}) {
  const blocked = sourceGuardBlock(c,get(c.s,'scenario',scenario),undefined,through)
  requireThat(!blocked, blocked ?? '', 409)
- const pending = await activeCalculationJob(c, scenario, c.calculationJob)
+ const pending = await activeCalculationJob(c, scenario, { excludingId: c.calculationJob, retireExpired })
  if (pending) throw new CalculationPending([scenario], pending)
  if (!c.calculationJob && unfinishedWorkbook(c.s, scenario)) throw new CalculationPending([scenario])
  const m = model(c.s, scenario)

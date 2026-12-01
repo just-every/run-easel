@@ -18,10 +18,10 @@ const cellKey = (cell: Data) => `${cell.schedule}:${cell.month}`
 
 export function requireGridSchedule(c: Context, sc: Data, id: unknown) {
  const row = get(c.s, 'schedule', id)
- if (get(c.s, 'line', row.line).payroll) requirePayDetail(c.x)
- requireThat(row.scenario === sc.id, 'This row belongs to another scenario')
+ requireThat(row.scenario === sc.id, 'Schedule not found', 404)
  requireEditable(c.s, c.x, sc, row.department)
  requireDimensionAccess(c.s, c.x, entityDimensions(c.s, sc.id, row.dimensions), row.department)
+ if (get(c.s, 'line', row.line).payroll) requirePayDetail(c.x)
  return row
 }
 
@@ -30,7 +30,9 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
  if (!['grid-preview', 'grid-save', 'grid-undo'].includes(op)) return
  requireMember(c.x)
  const sc = scenarioAccess(c.s, c.x, b.scenario)
- requireThat(integer(b.revision, 'Reviewed scenario revision', 1, Number.MAX_SAFE_INTEGER) === sc.revision, 'The grid changed; reload before saving', 409)
+ if (integer(b.revision, 'Reviewed scenario revision', 1, Number.MAX_SAFE_INTEGER) !== sc.revision) {
+  throw new Fault(409, 'The grid changed; reload before saving', { current_revision: sc.revision })
+ }
  if (op === 'grid-undo') {
   const history = get(c.s, 'grid-history', sc.id, 'last grid save')
   requireThat(history.afterRevision === sc.revision, 'The scenario changed since its last grid save', 409)
@@ -48,7 +50,8 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
   bump(c, sc, op, sc.id, { cells: history.cells })
   return get(c.s, 'scenario', sc.id)
  }
- const calc = await workingCalculation(c, sc.id)
+ // Grid review and policy classification can run this command without a save.
+ const calc = await workingCalculation(c, sc.id, undefined, { retireExpired: false })
  const supplied = b.operation ? b.cells : b.changes
  requireThat(Array.isArray(supplied) && supplied.length > 0 && supplied.length <= 5000, 'Choose 1 to 5000 grid cells')
  const refused: Data[] = [], rows: Data[] = [], seen = new Set<string>()

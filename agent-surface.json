@@ -774,7 +774,7 @@
           { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-09", "value": "205.25" }
         ]
       },
-      "expect": [{ "class": "standard" }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
+      "expect": [{ "class": "standard", "facts": { "measure": 2 } }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
       "target": { "kind": "scenario", "id": { "$from": "create", "pointer": "/id" } }
     },
     {
@@ -789,7 +789,7 @@
           { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-09", "value": "205.25" }
         ]
       },
-      "expect": [{ "class": "standard" }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
+      "expect": [{ "class": "standard", "facts": { "measure": 2 } }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
       "target": { "kind": "scenario", "id": { "$from": "create", "pointer": "/id" } }
     },
     {

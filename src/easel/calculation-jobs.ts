@@ -167,13 +167,16 @@ export async function readCalculationJob(c: Context, id: string): Promise<Calcul
 }
 
 /** The caller checks its requested scenario before displaying this metadata. */
-export async function activeCalculationJob(c: Context, scenario: string, excludingId?: string): Promise<CalculationJob | undefined> {
+export async function activeCalculationJob(c: Context, scenario: string, { excludingId, retireExpired = true }: { excludingId?: string; retireExpired?: boolean } = {}): Promise<CalculationJob | undefined> {
  requireMember(c.x)
- const row = await c.db.prepare(`SELECT j.* FROM e_calculation_jobs j WHERE j.status='running' AND j.id<>?
+ const row = await c.db.prepare(`SELECT j.* FROM e_calculation_jobs j WHERE j.status='running' AND j.id<>? AND (? OR j.deadline_at>?)
   AND EXISTS(SELECT 1 FROM json_each(j.scenarios) WHERE value=?) ORDER BY j.started_at LIMIT 1`)
-  .bind(excludingId ?? '', scenario).first<JobRow>()
+  .bind(excludingId ?? '', Number(retireExpired), Date.now(), scenario).first<JobRow>()
  if (!row || !mayReadMetadata(c.s, c.x, row)) return undefined
- if (row.deadline_at <= Date.now()) { await expire(c.db); return undefined }
+ if (row.deadline_at <= Date.now()) {
+  if (retireExpired) await expire(c.db)
+  return undefined
+ }
  // The caller's normal read/save fence checks this already-loaded context.
  // Polling a result itself resolves current authority again in reader().
  return metadata(row)
