@@ -287,11 +287,11 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "b19924f59802e698a097ee99cc2e6873523814f3a7196d18779946f08d6a3162",
+      "sha256": "943f1e612ae8d3369d8ac4072878dfd397decd27c8d6d946aaa8041f734ae4d6",
       "executable": false
     },
     "examples/harbour-and-vine/rehearse.mjs": {
-      "sha256": "c5cc87053e061782f1b5defe0781eafa54bddc6655bf8968bc8c4733fad37645",
+      "sha256": "5a5ff3120677991c4d4182a98a1e9550a50a36148052498ed76c42014871536c",
       "executable": false
     },
     "examples/harbour-and-vine/setup.json": {
@@ -971,15 +971,15 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "618b574d6485551921bd3341c64332567d000260f32ce2aaeef427f335295b55",
+      "sha256": "4720b74c17345aa38ac6ad507e2c6e800402be7fa4061097ad5f443dde880934",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "a881b06d2799b7e488e5541abfee4367d30e90be8dddfaf7e3dc309aa3485b3b",
+      "sha256": "b03840ad90dcc6bbfd39ec65c34c20e8e2a6f01320159601abe520085eba30e4",
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "590939fccd5b65b0a9e9987777be626d26bf299d8650aedc025bb8f42ded4e52",
+      "sha256": "4cf9e723045910c68964f2c4e0bfda031a64f457a634e85120ca7c273e9c2e37",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -7147,7 +7147,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "27cfaf7042c7fee117d3518eea28d70f4dca0f2b977c8fe726fde563643aea7f",
+      "sha256": "53316d8063b253464e19d937c6234f42fa3a8b833b23f4c8f4a1752f7a507452",
       "executable": false
     },
     "verification.json": {

@@ -32,7 +32,7 @@
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "This address becomes the owner. After local setup, run rer dev and open its private sign-in link on this computer.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",

@@ -50,11 +50,12 @@ readiness is bounded and failure stops the owned processes.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`. Use a path inside
-this checkout, such as `.seed/setup-answers.json`. For example, the object
-can contain `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
-owner and origin preserves existing owner/data and exact private settings.
+names using `rer setup --answers .seed/setup-answers.json --non-interactive`.
+Pass a relative path to a regular file inside the checkout. The object can
+contain `{"OWNER_EMAIL":"owner@example.com"}`. Keep secret values in the
+private file. A setup rerun with the saved owner and origin preserves owner
+data and private settings. Explicit answers take precedence over saved setup
+answers, which take precedence over the source branding defaults.
 Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data
 first if it should be restored, and import only into an empty destination.
@@ -68,6 +69,11 @@ For the real owner mailbox, `setup` can prompt instead of receiving
 migrations, prepares the first owner and
 stops its temporary app before it exits. Existing owner data and private
 settings are preserved on a repeated setup.
+
+In a container whose PID 1 leaves defunct Worker processes behind, run the
+local command under a process reaper. With Tini installed, use
+`tini -s -g -- rer dev --foreground`. If running setup separately, wrap it
+the same way with `tini -s -g -- rer setup` and the setup flags you need.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
 after the application health check. With dev identity it then prints

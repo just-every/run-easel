@@ -3,11 +3,28 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
+import { fileRecords } from '@runeditrun/rer/modules/portability/files'
 import JSZip from 'jszip'
 import { api, session } from '../../tests/browser-journey.mjs'
 import { readWorkbook } from '../../tests/spreadsheet-proof.mjs'
 
 const [mode, checkout = '.', port = '8787'] = process.argv.slice(2)
+if (mode === 'compare-archives') {
+ assert.equal(process.argv.length, 5, 'Usage: node rehearse.mjs compare-archives BEFORE.rer AFTER.rer')
+ const inspect = async path => {
+  let contentHash, rows = 0
+  for await (const record of fileRecords(path)) {
+   if (record.kind === 'part') rows += record.items.filter(item => item.kind === 'row').length
+   if (record.kind === 'closing') contentHash = record.contentHash
+  }
+  return { contentHash, rows }
+ }
+ const [before, after] = await Promise.all([inspect(checkout), inspect(port)])
+ assert.ok(before.rows > 0 && before.rows === after.rows && before.contentHash === after.contentHash,
+  'The verified archives differ in portable content')
+ console.log(`Harbour & Vine archive comparison: all portable content matched (${before.rows} rows)`)
+ process.exit(0)
+}
 assert.ok(['seed', 'check', 'check-tabs'].includes(mode), 'Usage: node rehearse.mjs seed|check|check-tabs [checkout] [port]')
 const root = resolve(checkout), origin = `http://127.0.0.1:${port}`
 const july = '2026-07'
@@ -19,9 +36,10 @@ const browser = await chromium.launch({ executablePath: process.env.EASEL_CHROMI
 try {
  const lobby = await browser.newPage()
  await lobby.goto(origin)
+ await lobby.getByRole('heading', { name: brand, exact: true }).waitFor()
  await lobby.getByText('Harbour & Vine’s venue budgets and bottle-shop forecasts, in one private workspace.', { exact: true }).waitFor()
  assert.equal(await lobby.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), '#6b2546')
- await lobby.goto(origin + '/signin')
+ await lobby.getByRole('link', { name: 'Sign in', exact: true }).click()
  await lobby.getByText(brand, { exact: true }).first().waitFor()
  await lobby.close()
 
@@ -56,8 +74,9 @@ try {
  const sales = state.lines.find(l => l.name === 'Till sales')
  const channel = state.dimensions.find(d => d.name === 'Sales Channel')
  const dineIn = state.dimensionMembers.find(m => m.name === 'On-premise')
- assert.deepEqual([state.workspace.name, state.workspace.currency, state.workspace.fiscalYearStart, state.workspace.timeZone], [brand, 'AUD', 7, 'Australia/Melbourne'])
- assert.equal(budget.cash.collectionLag, 0)
+ const { name, currency, fiscalYearStart, planStart, locale, dateFormat, timeZone } = state.workspace
+ assert.deepEqual([name, currency, fiscalYearStart, planStart, locale, dateFormat, timeZone], [brand, 'AUD', 7, july, 'en-AU', 'DD/MM/YYYY', 'Australia/Melbourne'])
+ assert.deepEqual([budget.cash.basis, budget.cash.openingCents, budget.cash.collectionLag, budget.cash.paymentLag], ['estimate', 3500000, 0, 1])
  const view = await read(`scenario/${budget.id}`)
  assert.deepEqual(view.inputs.schedule.map(row => row.department).sort(), [fitzroy.id, carlton.id].sort())
 
@@ -72,11 +91,11 @@ try {
  assert.deepEqual(visible.inputs.schedule.map(row => row.department), [fitzroy.id])
  assert.doesNotMatch(JSON.stringify(visible.inputs.position), /Synthetic employee|8200000/)
  assert.equal((await manager.context.request.get(origin + '/api/easel/export')).status(), 403)
- const sale = { scenario: budget.id, name: 'Fitzroy revised target', line: sales.id, dimensions: { [channel.id]: dineIn.id }, values: { [july]: '28500' } }
+ const sale = { scenario: budget.id, revision: visible.scenario.revision, name: 'Fitzroy revised target', line: sales.id, dimensions: { [channel.id]: dineIn.id }, values: { [july]: '28500' } }
  assert.equal((await managerPost('schedule', { ...sale, department: carlton.id })).status(), 403)
  if (mode === 'seed') {
   const own = visible.inputs.schedule[0]
-  const result = await managerPost('schedule', { ...sale, id: own.id, department: fitzroy.id, revision: visible.scenario.revision })
+  const result = await managerPost('schedule', { ...sale, id: own.id, department: fitzroy.id })
   assert.equal(result.status(), 200, await result.text())
   await manager.page.goto(origin + '/app?tab=cycle')
   const submitted = manager.page.waitForResponse(r => r.url().endsWith('/command/submit'))
@@ -91,6 +110,8 @@ try {
   assert.equal(await manager.page.getByRole('heading', { name: 'Plan', exact: true }).count(), 0)
   assert.equal(await manager.page.getByRole('link', { name: 'Download open export (ZIP)' }).count(), 0)
  }
+ const cash = (await read(`scenario/${budget.id}`)).calculation.cash.find(row => row.month === july)
+ assert.equal(cash.collections, 4600000, 'Both venues’ July receipts arrive in July')
 
  const reportPath = `dimension-report/${budget.id}`
  const filter = new URLSearchParams({ dimension: channel.id, member: dineIn.id })
@@ -117,6 +138,7 @@ try {
  const download = await pending
  const zip = await JSZip.loadAsync(await readFile(await download.path()))
  const manifest = JSON.parse(await zip.file('manifest.json').async('string'))
+ assert.deepEqual(manifest.files.map(file => file.path).sort(), Object.values(zip.files).filter(file => !file.dir && file.name !== 'manifest.json').map(file => file.name).sort())
  for (const file of manifest.files) {
   assert.equal(createHash('sha256').update(await zip.file(file.path).async('uint8array')).digest('hex'), file.sha256)
  }
