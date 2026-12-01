@@ -7,7 +7,7 @@ import { dimensionStructure } from './dimensions'
 import { visibleNativeDependencies, visibleNativeInput } from './native-visibility'
 import { fiscalSummary } from './fiscal-summary'
 import { historyOverlay } from './history-sources'
-import { addMonths } from './months'
+import { addMonths, month, monthsBetween } from './months'
 import { workingCalculation } from './calculation'
 import { canSeeScenario, scenarioAccess } from './scenario-access'
 import { aggregateFinancing } from './financing-view'
@@ -19,6 +19,7 @@ import { restrictDrivers } from './cash-drivers'
 // may not see them.
 import { dimensionAllowed, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
 import { closedImportPeriods, reconciliation } from './actuals'
+import { rowsFor, seesActualDetail } from './actuals-read'
 import { actorNames } from './actor-names'
 import type { Context } from './context'
 import { type Calculation, type Source } from './engine'
@@ -123,6 +124,55 @@ export async function scenarioView(c: Context, id: string) {
  const calc = frozen ? frozen.calculation : await workingCalculation(c, id)
  const actualsHistory = frozen ? (frozen.actualsHistory ?? { status: 'not-captured', cells: [], months: [], blockedMonths: [], missingMonths: [] }) : await historyOverlay(c, [...new Set(calc.months.flatMap(m => [m, addMonths(m, -12)]))],id)
  return { entity:ledgerEntity(c.s,id)??null,gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue ?? [], { months: calc.months.filter(month => !calc.actualsThrough || month > calc.actualsThrough) }), dimensionStructure: (m as Data).dimensionStructure ?? dimensionStructure(c.s), fiscal: fiscalSummary(m.workspace, scopedCalculation(c.s, c.x, calc, m.lines), m.lines), actualsHistory: filterHistory(c.x, actualsHistory), cashHealth: scopedReader(c.x) ? null : cashHealth(calc.cash, calc.actualsThrough, calc.currency, workspace(c.s).cashAgreement), scenario: { ...visibleScenario(c.x, m.scenario), ...(find(c.s, 'scenario-designation', sc.id) ? { official: find(c.s, 'scenario-designation', sc.id)!.official } : {}) } as Data, workspace: m.workspace, lines: m.lines, departments: m.departments, inputs: filterInputs(c.x, m.inputs, m.lines.filter(l => l.payroll).map(l => l.id), c.s), calculation: filterCalculation(c.x, calc, m.lines.filter(l => l.payroll).map(l => l.id), c.s) }
+}
+
+/** Resolve the same closed P&L slice as Overview, including shared-cost allocations. */
+export async function closedActualRows(c: Context & { revision: number }, scenario: string, period: unknown, line: unknown, department?: string, revision?: string) {
+ const { s, x, db } = c
+ requireMember(x)
+ const sc = scenarioAccess(s, x, scenario)
+ requireThat(revision === undefined || revision === String(c.revision), 'The plan or your access changed while reading; reload', 409)
+ const m = month(period), w = workspace(s)
+ const offset = monthsBetween(w.planStart, m)
+ requireThat(sc.status === 'working' && sc.actualsThrough && m <= sc.actualsThrough && offset >= 0 && offset < (sc.horizon ?? w.horizon), 'Choose a closed actual in a working scenario', 409)
+ const target = get(s, 'line', line)
+ if (department) get(s, 'department', department)
+ if (x.role === 'viewer') return { rows: [] }
+
+ const calc = scopedCalculation(s, x, await workingCalculation(c, scenario), lines(s) as any)
+ const cells = calc.cells.filter(cell => cell.basis === 'actual' && cell.line === target.id && cell.month === m && (department === undefined || cell.department === department))
+ const payDepartments = new Set<string>()
+ if (!x.payDetail && !target.payroll && target.type !== 'revenue') {
+  for (const p of scenarioInputs(s, scenario, 'position')) if (p.line === target.id) payDepartments.add(p.department)
+  if (sc.budgetSnapshot) {
+   const approved = await snapshot(db, sc.budgetSnapshot)
+   for (const cell of approved.body.calculation.cells) {
+    if (cell.line === target.id && cell.month === m && cell.sources.some((source: Source) => source.kind === 'position')) payDepartments.add(cell.department)
+   }
+  }
+ }
+ const allowed = (d: string) => seesActualDetail(x, d, target.payroll === true || payDepartments.has(d))
+ const direct = new Set(cells.map(cell => cell.department).filter(allowed))
+ const rules = new Map(scenarioInputs(s, scenario, 'allocation').map(rule => [rule.originId, rule.sourceDepartment as string]))
+ const shared = new Map<string, NonNullable<Source['dimensions']>[]>()
+ const allocations = cells.filter(cell => allowed(cell.department)).flatMap(cell => cell.sources.filter(source => source.kind === 'allocation').map(source => {
+  const from = rules.get(source.id)
+  const displayDepartment = find(s, 'department', cell.department)?.name ?? 'No department'
+  if (from === undefined || !allowed(from) || !dimensionAllowed(s, x, source.dimensions, false, from)) {
+   return { amount: source.amount, department: displayDepartment, label: 'Shared-cost allocation', trace: 'Source detail is restricted' }
+  }
+  if (from !== cell.department && !direct.has(from)) {
+   const tags = shared.get(from) ?? []
+   tags.push(source.dimensions ?? {})
+   shared.set(from, tags)
+  }
+  return { amount: source.amount, department: displayDepartment, label: source.label, trace: source.trace }
+ }))
+ const sources = [...new Set([...direct, ...shared.keys()])]
+ const posted = sources.length ? await rowsFor(db, s, m, target.id, sources, ledgerEntity(s, scenario), x) : []
+ const rows = posted.filter(row => direct.has(row.department))
+ const sharedRows = posted.filter(row => shared.get(row.department)?.some(tags => semanticEqual(tags, row.dimensions)))
+ return { rows, ...(allocations.length ? { allocations } : {}), ...(sharedRows.length ? { sharedRows } : {}) }
 }
 
 const comparable = (input: Data) => { const { id: _i, scenario: _s, ...rest } = input; return rest }

@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "70e4c43ae53cf4f1d975c5803009cfa1d0c768be9523e6cee9eca665174208e8",
+      "sha256": "7a387c0a9c455c9da72a249aae37be57d95c1b492cbdc129afb6cb2732951149",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "ca97c5283d21f8c12efd8209e018018ef121ee5057252be946f2074d3caae5ba",
+      "sha256": "84b499c83665d8a29e3234d1dfe7ae3076e3c69cd5b2c19edf40f378663f41c8",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "047f3a7817d35a54b618bcdda90e4e3daa2a3fc76394c2973aa24ad556f58e7f",
+      "sha256": "6c91f159d5ed26f440b3defb4c5908c262212072707e8d0c83bc6df2b976a6e1",
       "executable": false
     },
     "DEMO.md": {
@@ -1987,7 +1987,7 @@
       "executable": false
     },
     "src/easel/actuals-read.ts": {
-      "sha256": "477f54bb013ee19e6613d4d8849bb65897396de70af44398384228edb02f068e",
+      "sha256": "24066c125d3e089c735c465211d841e9e7bac44f4801f6cd6f79f777dad294ab",
       "executable": false
     },
     "src/easel/actuals.ts": {
@@ -2123,7 +2123,7 @@
       "executable": false
     },
     "src/easel/api.ts": {
-      "sha256": "5ed28fb35a1530971e8725c815c5f966fd5d6942a59e7f3b48a006492d84bc4a",
+      "sha256": "89c56b8b429a3f475d17bdac2a1d46f689a32a767910d0dca43217aee0778607",
       "executable": false
     },
     "src/easel/approval-chains.ts": {
@@ -3067,7 +3067,7 @@
       "executable": false
     },
     "src/easel/review.ts": {
-      "sha256": "e619f74063303049df6bc25148eebba739bd98fb711383a02b5c7a9e4f25f397",
+      "sha256": "38707e84db2b26eac1e2bf654c15229d4c0347d9d54ed76e703c29cf6dc37805",
       "executable": false
     },
     "src/easel/sandboxes.ts": {
@@ -3215,7 +3215,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "baebc60c80c1ed3f4f2cb277e39fb349b27fa81bab5cc93723ce5b20321a632c",
+      "sha256": "6c1608217063658b5ba188ac38fb65344729c442f550a54a613803f247c33554",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5999,7 +5999,7 @@
       "executable": false
     },
     "src/ui/overview.tsx": {
-      "sha256": "b1a8db77cdbca6e0cd8217c32412568eb3dfb5665b7cee58d68894a51bae2688",
+      "sha256": "43ab093286347d8857f4ece20c84895be0369d853f81ed1f40963aa24713e657",
       "executable": false
     },
     "src/ui/owner-questions.css": {
@@ -6147,7 +6147,7 @@
       "executable": false
     },
     "src/ui/style.ts": {
-      "sha256": "6dfcad2b9c5067276e87a463a396d0656f72c36962cbd1e9102ee73a87be7ec1",
+      "sha256": "54c90229657985b6c15a481e93d87a8509b4d0468f66e4cc739a8992ab879e8b",
       "executable": false
     },
     "src/ui/tokens.ts": {
@@ -6355,7 +6355,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "b5ab02e3941865a7ce4306af06c66661bff4e71fd84ff83b99114707680619bb",
+      "sha256": "33c339a5928562fa335a3c8ca80c9fdc31a0970a63f7c5fed321227facda89aa",
       "executable": false
     },
     "tests/browser-lobby.mjs": {
@@ -6427,11 +6427,11 @@
       "executable": false
     },
     "tests/compensation-access.test.mjs": {
-      "sha256": "f7494ea0362deffbf6c7dfc8452bd55f6417393fe3e8cc2f10026adca01ad8ae",
+      "sha256": "50220e0f9734e6b21dcc696362902081cd722448a05847040bc4f2a11a0430f8",
       "executable": false
     },
     "tests/connectors-browser.mjs": {
-      "sha256": "3b8352f71ff09adb5ec84cef4a6af0bd05758f167d101d9adafb81484aeb3689",
+      "sha256": "a0aadf7396c69d15af4b5bbad7652e2524d75fd9603b2ef2aa4d740a8087d91b",
       "executable": false
     },
     "tests/constraint-responses-browser.mjs": {
@@ -6487,7 +6487,7 @@
       "executable": false
     },
     "tests/drillthrough.test.mjs": {
-      "sha256": "4b326ba2b62b847b20b7b5880dc35fbe122b30c75550091b81172d1ae1ad20ea",
+      "sha256": "4070aabc24d76fcf7a37c0b1e1c90bdb7e1b286d3eaf1611c22fd58a0b78f010",
       "executable": false
     },
     "tests/easel-worker.ts": {
@@ -6863,7 +6863,7 @@
       "executable": false
     },
     "tests/netsuite.test.mjs": {
-      "sha256": "abdb874047bf0a8e9fbc99b51ed6be2558a395ea4af28b92c677cac6312fe883",
+      "sha256": "0c2c4976f5eef61c8be81ebe53e981a46d4c0a219801d6b01924c2b7ddcc99a6",
       "executable": false
     },
     "tests/notifications.test.mjs": {
@@ -6991,7 +6991,7 @@
       "executable": false
     },
     "tests/qbo-fixture.mjs": {
-      "sha256": "0e5e7c7e5a1905fd1acaad0ed736d2b499e50729af2674a22e11f404d7a5c43c",
+      "sha256": "71227bb6fbee932a1ab5f933f09c0b326fe3316e2bcdea85f954149b604ae5ad",
       "executable": false
     },
     "tests/qbo-live.mjs": {
