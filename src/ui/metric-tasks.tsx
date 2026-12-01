@@ -1,6 +1,6 @@
 import { useDate } from './shared'
 import { useEffect, useState } from 'react'
-import { Action, api, command, decimalText, Field, Form, money, monthLabel, Person, Table, type D } from './shared'
+import { Action, api, command, decimalText, Field, Form, linkedRecord, money, monthLabel, Person, Table, type D } from './shared'
 import { Dots, glue } from './dots'
 
 type MetricRule = {
@@ -19,7 +19,7 @@ type MetricList = { rules: MetricRule[]; tasks: MetricTask[] }
 type RefreshResult = { created: string[]; blocked: { rule: string; reason: string }[] }
 
 /** Rule management stays with finance; task visibility comes from the server. */
-export function MetricTasks({ state }: { state: D }) {
+export function MetricTasks({ state, record, onRecordChecked }: { state: D; record?: string; onRecordChecked: (found: boolean) => void }) {
  const displayDate = useDate()
  const [list, setList] = useState<MetricList | null>(null), [error, setError] = useState('')
  const [editing, setEditing] = useState<MetricRule | null>(null), [newForm, setNewForm] = useState(0)
@@ -30,6 +30,9 @@ export function MetricTasks({ state }: { state: D }) {
   if (visible) api('metric-tasks').then((value: MetricList) => { if (live) { setList(value); setError('') } }, e => { if (live) setError((e as Error).message) })
   return () => { live = false }
  }, [state, visible])
+ useEffect(() => {
+  if (record && (list || error)) onRecordChecked(!error && !!list?.tasks.some(task => task.id === record))
+ }, [record, list, error, onRecordChecked])
  const reload = async () => {
   try { setList(await api('metric-tasks')); setError('') }
   catch (e) { setError((e as Error).message); throw e }
@@ -68,7 +71,7 @@ export function MetricTasks({ state }: { state: D }) {
    {error && <p role="alert" className="error">{error}</p>}
    {!list && !error && <p role="status">Loading metric tasks…</p>}
    {error && <Action label="Reload metric tasks" kind="quiet" run={reload} />}
-   {list && (list.tasks.length ? <ul className="plain">{list.tasks.map(task => <li key={task.id}>
+   {list && (list.tasks.length ? <ul className="plain">{list.tasks.map(task => <li key={task.id} {...linkedRecord(task.id === record)}>
     <h3>{task.name} <span className="pill">{task.status}</span></h3>
     <Dots as="p">{monthLabel(task.month)}<Person state={state} email={task.owner} /><>Due <span className="date-token">{displayDate(task.due)}</span> (UTC)</></Dots>
     <Dots as="p" className="muted">{glue(state.scenarios.find((s: D) => s.id === task.scenario)?.name ?? task.scenario)}{`Rule revision ${task.ruleRevision}`}</Dots>

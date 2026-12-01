@@ -73,14 +73,17 @@ export async function stateView(c: Context) {
  const workspace = find(s, 'workspace', 'main') ?? null
  const me = { approvals: managesChains(x, s), email: x.actor.email, name: x.actor.name, role: x.role, departments: x.departments, payDetail: x.payDetail === true, capabilities: x.capabilities ?? [], readDepartments: x.readDepartments ?? [], groupOnly: x.groupOnly === true, owner: x.actor.baseRole === 'owner' && !x.actor.token }
  if (!x.role) return { me, workspace: null }
+ const scenarios = all(s, 'scenario').filter(sc => canSeeScenario(x, sc)).sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
+ const visibleScenarios = new Set(scenarios.map(sc => sc.id))
+ const seesDiscussion = (record: Data) => visibleScenarios.has(record.scenario) && (finance || x.departments.includes(record.department))
  const snapshots = (await snapshotList(c.db)).filter(sn => (!sn.scenario || canSeeScenario(x, get(s, 'scenario', sn.scenario))) && ( finance || sn.kind !== 'forecast' || x.role === 'contributor'))
  const view = {
   accessGroups: finance ? all(s, 'access-group').map(g => ({ id: g.id, name: g.name })) : [],
   me, workspace, lines: lines(s), departments: departments(s), dimensions: all(s, 'dimension'), dimensionMembers: all(s, 'dimension-member').filter(m => x.role === 'finance' || !x.dimensionRead?.[m.dimension] || x.dimensionRead[m.dimension].includes(m.id)), lineGroups: all(s, 'line-group'), dimensionMaps: finance ? all(s, 'dimension-map') : [],
   members: finance ? all(s, 'member').map((m): Data => ({ ...m, payDetail: m.role !== 'viewer' && find(s, 'pay-grant', m.email)?.granted === true })) : [],
-  scenarios: await Promise.all(all(s, 'scenario').filter(sc => canSeeScenario(x, sc)).sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')).map(async (sc): Promise<Data> => sc.status === 'frozen' ? { ...(await frozenModel(c, sc)).scenario, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) } : { ...sc, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) })),
-  submissions: scopedReader(x) ? [] : all(s, 'submission'),
-  comments: (scopedReader(x) ? [] : all(s, 'comment')).filter(cm => canSeeScenario(x, get(s, 'scenario', cm.scenario)) && (finance || x.departments.includes(cm.department))).sort((a, b) => a.at.localeCompare(b.at)),
+  scenarios: await Promise.all(scenarios.map(async (sc): Promise<Data> => sc.status === 'frozen' ? { ...(await frozenModel(c, sc)).scenario, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) } : { ...sc, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) })),
+  submissions: scopedReader(x) ? [] : all(s, 'submission').filter(seesDiscussion),
+  comments: scopedReader(x) ? [] : all(s, 'comment').filter(seesDiscussion).sort((a, b) => a.at.localeCompare(b.at)),
   accountMaps: finance ? all(s, 'account-map') : [],
   accountRules: finance ? all(s, 'account-rule') : [],
   departmentMaps: finance ? all(s, 'department-map') : [],

@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Action, api, command, Field, Form, Person, Table, useDate, type D } from './shared'
+import { Action, api, command, Field, Form, linkedRecord, Person, Table, useDate, type D } from './shared'
 import { Dots, DotText } from './dots'
 
 const STATUS: Record<string, string> = { pending: 'Pending', sending: 'Sending', accepted: 'Accepted', suppressed: 'Suppressed', uncertain: 'Outcome unknown', blocked: 'Blocked', canceled: 'Canceled' }
 const CHANNEL: Record<string, string> = { email: 'Email', slack: 'Slack', teams: 'Microsoft Teams', nook: 'Nook', none: '—' }
 
 /** Planning calendar: dated tasks, reminders and escalations in the company zone. */
-export function PlanningCalendar({ state }: { state: D }) {
+export function PlanningCalendar({ state, record, onRecordChecked }: { state: D; record?: string; onRecordChecked: (found: boolean) => void }) {
  const displayDate = useDate()
  const [view, setView] = useState<D | null>(null), [error, setError] = useState('')
  const finance = state.me.role === 'finance'
  const reload = async () => { try { setView(await api('calendar')); setError('') } catch (e) { setError((e as Error).message) } }
  useEffect(() => { void reload() }, [state])
+ useEffect(() => {
+  if (record && (view || error)) onRecordChecked(!error && view?.tasks.some((task: D) => task.id === record))
+ }, [record, view, error, onRecordChecked])
  const deptName = (id: string) => id ? state.departments.find((d: D) => d.id === id)?.name ?? id : 'Company-wide'
  return <section className="card" id="planning-calendar">
   <h2>Planning calendar</h2>
@@ -20,7 +23,7 @@ export function PlanningCalendar({ state }: { state: D }) {
   {view && <>
    <p className="muted">Times are in the company zone, {view.zone}. Owners get a reminder at 09:00 the day before a task is due; an open task escalates to finance at 09:00 on the first weekday after its due date. Shared chat channels get only a generic reminder and a sign-in link.</p>
    {view.tasks.length ? <Table caption="Planning tasks" heads={['Task', 'Owner', 'Due', <Dots>Reminder{'escalation'}</Dots>, 'Status', '']}>
-    {view.tasks.map((t: D) => <tr key={t.id}>
+    {view.tasks.map((t: D) => <tr key={t.id} {...linkedRecord(t.id === record)}>
      <td className="wrap"><DotText text={t.name} /><Dots as="small">{deptName(t.department)}{t.kind === 'submission' ? 'Department submission' : view.kinds[t.kind]}</Dots></td>
      <td className="wrap">{t.owners.length ? t.owners.map((o: string) => <span key={o} style={{ display: 'block' }}><Person state={state} email={o} /></span>) : 'No active owner'}</td>
      <td><span className="date-token">{displayDate(t.due)}</span></td>

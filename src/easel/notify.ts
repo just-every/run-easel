@@ -12,6 +12,8 @@ import { canSeeScenario } from './scenario-access'
 import { CHAT_CHANNELS, chatReady } from './calendar-channels'
 import { financeEmails } from './calendar'
 import type { Context } from './context'
+import { scopedReader } from './group-projections'
+import { seesMetricTask } from './metric-rules'
 import { all, choice, find, put, requireThat, uid, type Data } from './types'
 
 export const MODES = ['email', 'digest', 'chat'] as const
@@ -53,8 +55,23 @@ export async function notificationView(c: Context, env: Bindings) {
  const channels = []
  for (const ch of CHAT_CHANNELS) if (await chatReady(c, env, ch)) channels.push(ch)
  const permitted: Data[] = []
- for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'calendar-task'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
+ for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) {
+  if (n.tab === 'cycle' && ['mention', 'returned', 'metric-task'].includes(n.event) && !canOpenCycleNotice(c, n)) {
+   permitted.push({ id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
+  } else if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed', 'calendar-task'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
+ }
  return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
+}
+
+function canOpenCycleNotice(c: Context, n: Data) {
+ if (scopedReader(c.x)) return false
+ if (n.event === 'metric-task') {
+  const task = find(c.s, 'metric-task', n.record)
+  return !!task && seesMetricTask(c, task)
+ }
+ const record = find(c.s, n.event === 'mention' ? 'comment' : 'submission', n.record)
+ const scenario = record && find(c.s, 'scenario', record.scenario)
+ return !!scenario && canSeeScenario(c.x, scenario) && (c.x.role === 'finance' || c.x.departments.includes(record.department))
 }
 
 export async function savePreference(c: Context, env: Bindings, b: Data) {

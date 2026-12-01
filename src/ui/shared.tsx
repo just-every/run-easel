@@ -5,6 +5,16 @@ import { DotText } from './dots'
 
 export type D = Record<string, any>
 
+function focusLinkedRecord(element: HTMLElement | null) {
+ if (!element) return
+ element.focus({ preventScroll: true })
+ element.scrollIntoView({ block: 'center', inline: 'nearest' })
+}
+
+export function linkedRecord(active: boolean) {
+ return active ? { ref: focusLinkedRecord, tabIndex: -1, 'data-linked-record': '' } : {}
+}
+
 export class ApiError extends Error {
  constructor(message: string, public status: number) { super(message) }
 }

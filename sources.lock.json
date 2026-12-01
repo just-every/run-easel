@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "0b4812763485981c0f22a52cb39911419e674d39eb056257306dc57823cff029",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "49e3bae4e38a6f39b57e675b6402eacffbc4257f6f75e280ea91645480dab708",
       "executable": false
     },
     "DEMO.md": {
@@ -2823,7 +2823,7 @@
       "executable": false
     },
     "src/easel/notify.ts": {
-      "sha256": "c37b44c0b6eba2cbbed1a0a309fb83ec6fb09898e24e6cf884de7f8c132a3951",
+      "sha256": "718e4a7c96b682793af3b2eebd3ed728cf33debf1bdb444bb99fd6d3c55a3b2f",
       "executable": false
     },
     "src/easel/office-manifest.ts": {
@@ -3179,7 +3179,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "92276b9b36b46288c7925c471094ba78448a2c8001fc5b40234f2da35bd2b10f",
+      "sha256": "561947ceadb8a14e7252881f863681f3fb39f8ee5e8688fe158bbe2d1227eee3",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5755,7 +5755,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "71b05c8a776cc4e5e506cc28839c853d8828360cc76fe3cabcba3e5a5407d9ed",
+      "sha256": "8661d571c9ae84b9945bad0698a4d668e29685fc8f95e39e10b549507c8d5fe9",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -5791,7 +5791,7 @@
       "executable": false
     },
     "src/ui/calendar.tsx": {
-      "sha256": "5053906de08906600ce2039de9b490c43546412f65aaf68dec299c2f352a54b9",
+      "sha256": "69c5ba3a9dfc6f3979469972117ecdc76554e9884304a6f709dc42e254720098",
       "executable": false
     },
     "src/ui/cash-alerts.tsx": {
@@ -5823,7 +5823,7 @@
       "executable": false
     },
     "src/ui/cycle.tsx": {
-      "sha256": "cfc8cc9f58aff5f361f4eeb205ccfb4c357e03e8490d417c9d0c293f65b64d16",
+      "sha256": "81b0a24c13408dcd0dcc258e8aeab510095c689bba98cf36d08b87b8f29ea311",
       "executable": false
     },
     "src/ui/dashboards.tsx": {
@@ -5919,7 +5919,7 @@
       "executable": false
     },
     "src/ui/metric-tasks.tsx": {
-      "sha256": "a59f55874fdba67c3797763ec875e60ff7e091a54f068274c2360e11ff23936c",
+      "sha256": "60143f881401743865f039be5a7401a6c05579ecba0226f8e977ce6f90d40d98",
       "executable": false
     },
     "src/ui/modeler.tsx": {
@@ -6067,7 +6067,7 @@
       "executable": false
     },
     "src/ui/shared.tsx": {
-      "sha256": "939f83584ca97a9ea5625428657af88fd7c34d63a78b755ae4bbf8d1b47e3191",
+      "sha256": "7c01217ba62cccddbb8a08394eab68b00b6671bb4bfaee99f23f48abdc42284c",
       "executable": false
     },
     "src/ui/sheet-addon.css": {
@@ -6107,7 +6107,7 @@
       "executable": false
     },
     "src/ui/style.ts": {
-      "sha256": "6dfcad2b9c5067276e87a463a396d0656f72c36962cbd1e9102ee73a87be7ec1",
+      "sha256": "ba4ab3b6687fe8915c768e5792836ab614c1e98495544f419a81885df1f16cca",
       "executable": false
     },
     "src/ui/tokens.ts": {
@@ -6339,7 +6339,7 @@
       "executable": false
     },
     "tests/calendar-browser.mjs": {
-      "sha256": "639b760c79fa53e442105fcabccd471af951bd0168b73b3c095ae7200fd50d15",
+      "sha256": "325cb31387fd39664880f0d5eea6bd178655f744700702ae208dae0a5536b148",
       "executable": false
     },
     "tests/calendar.test.mjs": {
