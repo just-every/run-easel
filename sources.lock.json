@@ -6215,7 +6215,7 @@
       "executable": false
     },
     "tests/agent-docs-browser.mjs": {
-      "sha256": "c7ed5e4051d1209b4c58a59213e327fa3b0154985d4e2419b92f8043ec188b66",
+      "sha256": "fa5436ede7cc9e4e97c63f05f40dafd597dc2408678c4dd0d73e4cd74da966e6",
       "executable": false
     },
     "tests/agent-governance-browser.mjs": {
