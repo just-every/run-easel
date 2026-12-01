@@ -262,6 +262,16 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  assert.deepEqual(bankCombined.value.weeks,bankPlan.weeks,'Ledger source is counted once with two bank accounts, semimonthly payroll, debt and planned spend')
  assert.equal(bankCombined.value.bank.accountCount,2)
  assert.equal(bankCombined.value.bank.balanceCents,1000000)
+ const payrollSchedule = { csv: 'Planned Pay Date,Run Date,Amount,Currency\n2026-02-15,2026-02-16,52.22,USD', revision: request.revision, basis: 'bank' }
+ const payrollPath = `/api/easel/weekly-cash/${scenario}/payroll-schedule`
+ const bankPayroll = await h.send(payrollPath, payrollSchedule, h.owner)
+ assert.equal(bankPayroll.status, 200, bankPayroll.text)
+ assert.equal(bankPayroll.value.weeks[0].opening, bankPlan.weeks[0].opening)
+ assert.deepEqual(bankPayroll.value.weeks.slice(1, 3).map(w => w.payments), [2000, 6222])
+ assert.equal(bankPayroll.value.reconciliation[0].difference, bankPlan.reconciliation[0].difference - 222)
+ const historicalPayroll = await h.send(payrollPath, { ...payrollSchedule, csv: payrollSchedule.csv.replace('2026-02-16', '2026-02-01') }, h.owner)
+ assert.equal(historicalPayroll.status, 409)
+ assert.match(historicalPayroll.text, /after the bank observation/)
  const xlsx=await h.mf.dispatchFetch(h.origin+'/api/easel/pantry/cash-forecast',{method:'POST',headers:{cookie:h.owner,origin:h.origin,'content-type':['application','json'].join('/')},body:JSON.stringify({...request,format:'xlsx'})})
  assert.equal(xlsx.status,200)
  const book=await readWorkbook(await xlsx.arrayBuffer());proveFormulas(book)

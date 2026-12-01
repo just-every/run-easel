@@ -6155,7 +6155,7 @@
       "executable": false
     },
     "src/ui/weekly-cash.tsx": {
-      "sha256": "c764019e2377326e1df156e65d9479920f580255236506c6d0ef0e6b5ef89839",
+      "sha256": "2e5563afcbddddf0c0a1f10170d71384affb230ddff0f065810dfd1679c7e2eb",
       "executable": false
     },
     "src/ui/workbook-drivers.tsx": {
@@ -7099,11 +7099,11 @@
       "executable": false
     },
     "tests/weekly-cash-browser.mjs": {
-      "sha256": "ade0a232035cefc9fa484984da7c7178d5904f04c8dc504120a2fd2495b97c39",
+      "sha256": "f22706b256e801331395da51746e7c7e0ec8d7961cd6ab7f75ea212a4e290a78",
       "executable": false
     },
     "tests/weekly-cash.test.mjs": {
-      "sha256": "1c94afd93ed9c36680bdafcfab8648b1b9700b756cb5295e316fcc4011d839db",
+      "sha256": "2d8e143e1c13c72a2815413b9e6dce506cdfd45218948abc08d6683c7b8f3709",
       "executable": false
     },
     "tests/workbook-undo.test.mjs": {

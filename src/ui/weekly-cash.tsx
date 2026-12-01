@@ -7,9 +7,9 @@ import { PantryCashReview } from './pantry-cash'
 
 async function payrollResponse(scenario: string, body: D) {
  const response = await fetch(`/api/easel/weekly-cash/${scenario}/payroll-schedule`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
- if (!response.ok) {
+ if (!response.ok || response.status === 202) {
   const error = await response.json().catch(() => ({})) as D
-  throw Error(error.error ?? 'Payroll schedule review failed')
+  throw Error(error.error ?? (response.status === 202 ? 'The scenario is still calculating. Review the payroll schedule when it finishes.' : 'Payroll schedule review failed'))
  }
  return response
 }
@@ -23,9 +23,13 @@ function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario:
   <Form submit="Review payroll schedule" onSubmit={async () => {
    setReview(null); setExportError('')
    if (!file || file.size > 2_000_000) throw Error('Choose a payroll schedule CSV of at most 2 MB')
-   const csv = await file.text()
-   const view: D = await (await payrollResponse(scenario, { csv, revision, basis, start })).json()
-   if (selected.current === file) setReview({ view, csv })
+   try {
+    const csv = await file.text()
+    const view: D = await (await payrollResponse(scenario, { csv, revision, basis, start })).json()
+    if (selected.current === file) setReview({ view, csv })
+   } catch (error) {
+    if (selected.current === file) throw error
+   }
   }}>
    <FilePicker label="Payroll schedule CSV" button="Choose payroll schedule CSV" accept=".csv,text/csv" filename={file?.name} onFile={async next => { selected.current = next; setFile(next); setReview(null); setExportError('') }} />
    <p>Use the CSV headers <code>Planned Pay Date,Run Date,Amount,Currency</code>. Enter both dates as YYYY-MM-DD and one company-wide cash total per planned pay date. The preview lasts while you review this file.</p>
@@ -38,7 +42,9 @@ function PayrollScheduleReview({ scenario, revision, basis, start }: { scenario:
    <Action label="Download payroll weekly cash Excel" run={async () => {
     try {
      const response = await payrollResponse(scenario, { csv: review.csv, revision, basis, start, fingerprint: review.view.fingerprint, format: 'xlsx' })
-     const url = URL.createObjectURL(await response.blob()), link = document.createElement('a')
+     const workbook = await response.blob()
+     if (selected.current !== file) return
+     const url = URL.createObjectURL(workbook), link = document.createElement('a')
      link.href = url; link.download = 'easel-payroll-weekly-cash.xlsx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {
      if (selected.current === file) { setReview(null); setExportError((error as Error).message) }

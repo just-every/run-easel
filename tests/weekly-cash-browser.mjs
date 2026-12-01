@@ -129,12 +129,14 @@ try {
   await panel().getByLabel('Adjustment note', { exact: true }).fill('Reviewed timing')
   await action('/command/weekly-cash-override', () => panel().getByRole('button', { name: 'Save weekly adjustment', exact: true }).click())
   const unchanged = await get(`scenario/${scenario}`)
+  await panel().getByLabel('Weekly cash first day', { exact: true }).fill('2026-02-02'); await settle(page)
   await panel().getByLabel('Weekly cash sources', { exact: true }).selectOption('payroll')
   await panel().getByLabel('Payroll schedule CSV', { exact: true }).setInputFiles({
    name: 'holiday-payroll.csv', mimeType: 'text/csv',
    buffer: Buffer.from(`Planned Pay Date,Run Date,Amount,Currency\n2026-02-${firstDay},2026-02-17,52.34,USD\n`),
   })
   const payrollPreview = await action('/payroll-schedule', () => panel().getByRole('button', { name: 'Review payroll schedule', exact: true }).click())
+  assert.equal(payrollPreview.start, '2026-02-02')
   assert.deepEqual(payrollPreview.weeks.slice(1, 3).map(w => w.payments), [2000, 6234])
   const payrollRows = panel().getByRole('table', { name: 'Payroll estimate replacements', exact: true })
   assert.deepEqual((await payrollRows.getByRole('row').nth(1).getByRole('cell').allTextContents()).filter(text => text.includes('$')), ['$50.00', '$52.34'])
