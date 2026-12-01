@@ -5,6 +5,10 @@ import { CalendarFields } from './fiscal-summary'
 import { command, Field, Form, COMPANY_TIME_ZONES, ENGLISH_LOCALES, DATE_FORMATS } from './shared'
 import { Dots } from './dots'
 
+const planIntro = 'planIntro' in branding && typeof branding.planIntro === 'string'
+ ? branding.planIntro
+ : 'Easel plans one company in one reporting currency. Start with editable assumptions for your business, or create a blank plan.'
+
 export function SetupPlan({ refresh }: { refresh: () => Promise<void> }) {
  const [selected, setSelected] = useState<StarterId | 'blank'>('blank')
  const now = new Date()
@@ -13,7 +17,7 @@ export function SetupPlan({ refresh }: { refresh: () => Promise<void> }) {
  const starter = selected === 'blank' ? null : STARTERS[selected]
  return <section className="card solo setup-plan">
   <h2 className="lead">Set up your plan</h2>
-  <p className="muted">{branding.planIntro}</p>
+  <p className="muted">{planIntro}</p>
   <label>Starting model<select aria-label="Starting model" value={selected} onChange={e => { setSelected(e.target.value as StarterId | 'blank'); setPlanStart(m => `${m.slice(0, 4)}-${e.target.value === 'blank' ? fiscalStart.padStart(2, '0') : '01'}`) }}>
    <option value="blank">Blank plan</option>
    {STARTER_IDS.map(id => <option key={id} value={id}>{STARTERS[id].name}</option>)}

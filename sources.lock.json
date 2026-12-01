@@ -135,7 +135,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "3719764b3b033b0b5ce8a7fbe627cfc3b0e1bf979b5a58a10db4ac0b870ccc94",
+      "sha256": "e7177a3601edec6e64f72b4117e46058d7d447054c6db98481e97f65d3b51aff",
       "executable": false
     },
     "agent-surface.json": {
@@ -195,11 +195,11 @@
       "executable": false
     },
     "docs/budget-cycle.md": {
-      "sha256": "1dae5f7ca3999223860788eb108a80699784a12c666b5d4d84757c01b31cc173",
+      "sha256": "7e0d016fd330a7901993954b05e8f07bfb93f0705a8c49c398da3dfa7d5f6fc4",
       "executable": false
     },
     "docs/build-the-plan.md": {
-      "sha256": "f388dda99d5676b568c3816b9711d480bf836fd192450045a768bd30d5a4642d",
+      "sha256": "d2444483148a487bf1105e09c735e78a4e40a016e81f9b244f7011ffb3889163",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -223,7 +223,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "044b1eb8c7b0480d4524fbb9e7ad1e549fb9061fd0049ad04c60f48f4b2c2bf4",
+      "sha256": "1e301e1240dd730f8e6c22a525b5228f1f6fbad82f2f9e8810f76a8f34e271e4",
       "executable": false
     },
     "docs/google-sheets-addon.md": {
@@ -291,7 +291,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/prove.mjs": {
-      "sha256": "6e6652f63466df6d01486b0bb272c358cc2cd98f0227736b87f0519b97c5bda2",
+      "sha256": "f343b8e2569f096211b390b5bcc9076b0b48f28be40b638d35d7767464140e7d",
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
@@ -983,7 +983,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "0308ff338073120950281524b7daa6b7bd7885662a5a7a951bed0371a89c86ba",
+      "sha256": "5894e4a56d521d8067bb87a59fd16e2106baaa7469158e64a933c3dcdd275443",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1947,7 +1947,7 @@
       "executable": false
     },
     "src/branding.json": {
-      "sha256": "10479b1639798aa85f5d382ff50f7ff47f67f526051b8ffc196fbfa2bb8dd7ee",
+      "sha256": "104e8c4db8cb57b86eb6526fe1564f221ab978cc6c339fed45f6a97acdfcd583",
       "executable": false
     },
     "src/client.tsx": {
@@ -6115,7 +6115,7 @@
       "executable": false
     },
     "src/ui/starter-models.tsx": {
-      "sha256": "24894f8bc45508300215164a90fc01b54e7e333c9617bcfbfbc02b8fa0507373",
+      "sha256": "131c697c39e0cf0c488b6653ac308f9df316624ee5bfbb440a8c97838ff1e8be",
       "executable": false
     },
     "src/ui/statements.tsx": {

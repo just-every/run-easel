@@ -4,7 +4,7 @@ import { copyFile, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
-import { api, noOverflow, session, settle } from '../../tests/browser-journey.mjs'
+import { api, noOverflow, session, settle, track } from '../../tests/browser-journey.mjs'
 import { command, freePort, fresh, start } from '../../tests/browser-runtime.mjs'
 import { proveFormulas, readWorkbook } from '../../tests/spreadsheet-proof.mjs'
 
@@ -21,12 +21,22 @@ try {
  server = await start(root, port)
  const { origin } = server
  browser = await chromium.launch({ headless: true, executablePath: process.env.EASEL_CHROMIUM_PATH })
- const signIn = await browser.newPage()
+ const context = await browser.newContext({ viewport: { width: 390, height: 1000 } })
+ const page = await context.newPage()
+ track(page)
+ await page.goto(server.openUrl).catch(() => { throw new Error('The local owner link did not open') })
+ await page.waitForURL(origin + '/setup')
+ await expect(page.locator('[data-rer-name]')).toHaveText(profile.name)
+ const finish = page.getByRole('button', { name: 'Finish setup', exact: true })
+ await expect(finish).toHaveCSS('background-color', 'rgb(36, 91, 59)')
+ await page.getByRole('checkbox').check()
+ await finish.click()
+ await page.waitForURL(origin + '/app')
+ const signIn = await context.newPage()
  await signIn.goto(origin + '/signin')
  await expect(signIn.getByRole('heading', { name: `Sign in to ${profile.name}` })).toBeVisible()
  await signIn.close()
 
- const { page, context } = await session(browser, root, origin, 'owner', 390)
  const call = (actor, op, body) => api(actor, origin, `command/${op}`, body)
  const owner = (op, body) => call(context, op, body)
  const read = path => api(context, origin, path)
@@ -66,7 +76,7 @@ try {
   const card = section('Monthly budget inputs')
   const open = card.getByText('Add an entered monthly schedule', { exact: true })
   const form = card.locator('details').filter({ has: open })
-  await open.click()
+  if (await form.getAttribute('open') === null) await open.click()
   await form.getByLabel('Monthly schedule name').fill(name)
   await form.getByLabel('Monthly schedule line').selectOption(line.id)
   await form.getByLabel('Monthly schedule department').selectOption(commercial.id)

@@ -10,9 +10,9 @@ times.
 
 ## Brand the installation
 
-- In [src/branding.json](src/branding.json), set `name`, `primaryColor`
-  (a six-digit hex colour) and `planIntro` (a plain-text welcome on **Set up your
-  plan**). The name appears on sign-in, owner setup, the installed lobby's
+- In [src/branding.json](src/branding.json), set `name` and `primaryColor`
+  (a six-digit hex colour). Add the optional `planIntro` for a plain-text
+  welcome on **Set up your plan**. The name appears on sign-in, owner setup, the installed lobby's
   browser title and the app title and wordmark. The primary colour sets the
   active app tab for a custom brand.
 - In [public/rer-theme.css](public/rer-theme.css), set `--rer-focus` and the

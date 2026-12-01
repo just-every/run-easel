@@ -79,6 +79,8 @@ the owner, at `/setup` until first-run is finished. Finish first-run setup
 there. Until first-run completion is stored durably, app routes send the signed-in owner to
 `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings. Local dev and demo silently suppress mail.
+The human summary can repeat the same private URL. When reporting a smoke
+test, share the uncredentialed `RER_READY` address or the `/health` status.
 
 The saved local port is used, otherwise 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -139,7 +141,7 @@ rer verify
 rer reset --yes
 rer export --output exports/installation.rer
 rer import --input exports/installation.rer --yes
-rer deploy
+rer deploy --dry-run
 rer describe
 ```
 
