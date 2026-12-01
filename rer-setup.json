@@ -26,13 +26,13 @@
       "label": "Brand colour",
       "kind": "colour",
       "required": true,
-      "default": "#8c1a1f",
+      "default": "#f30270",
       "group": "application"
     },
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "On this computer, open the private RER_OPEN URL from rer dev to sign in as the owner. Local development sends no email.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",

@@ -7,7 +7,7 @@
 export const tokens = `:root{
 --paper:var(--rer-page);--surface:var(--rer-surface);--ink:var(--rer-text);--muted:var(--rer-muted);--focus:var(--rer-focus);
 --text:#2b2a2e;--faint:#8a8d97;--rule:#e7e7ec;--border:#d9d9e0;--hair-strong:#d9d9e0;--field:var(--rer-border);--grid:#f1f1f4;
---magenta:#f30270;--gold:#fdc50a;--glow:linear-gradient(100deg,#f30270 0%,#ff3d4f 30%,#ff7417 62%,#fdc50a 100%);
+--magenta:var(--rer-focus,#f30270);--gold:#fdc50a;--glow:linear-gradient(100deg,#f30270 0%,#ff3d4f 30%,#ff7417 62%,#fdc50a 100%);
 --green:#17924a;--green-ink:#0f7a3c;--green-soft:#e3f6ea;--green-line:#b6e2c4;
 --red:#e1251b;--red-ink:#c41a12;--red-soft:#fde8e6;--amber:#9a5c00;--amber-soft:#fff1d2;--amber-line:#f6d58f;
 --sticky:#fff2a1;--pink-soft:#fde3ee;

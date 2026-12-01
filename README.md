@@ -45,6 +45,10 @@ A pre-upgrade export restores only with the release that made it. Keep a private
 
 Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md` describe every flag; `OPERATIONS.md` the effects.
 
+## Adapt Easel to your business
+
+Use the [adaptation guide](ADAPTING.md) to set the installation brand, add categories to your plan, and route department submissions through your reviewers. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) applies all three to a Portland landscaping company.
+
 ## What Easel is
 
 Easel is owned financial planning for one company: an agreed next twelve months of revenue, expenses, hiring and cash, a locked budget, a downside scenario and a traceable monthly actual-versus-plan review. Posted accounting stays in your accounting system; Easel keeps the assumptions, alternatives, approvals and the decision record. It is MIT source you run yourself.

@@ -53,6 +53,24 @@ Keep this PATH for subsequent commands. Use the same `npm exec` prefix for
 `rer setup`, `rer verify` or project tests when your shell's Node version
 does not match the pin.
 
+### In a Linux container with no child reaping
+
+If setup builds the app, claims the owner, and then reports
+`Your application is running locally failed (Error)`, check whether the
+container runs a non-init process as PID 1 and leaves exited `workerd` or
+`esbuild` children in zombie state. RER waits for the entire setup process
+group to exit before saving setup completion. Run it under Tini in subreaper
+mode, using `--foreground` so Tini stays with the server:
+
+```sh
+tini -s -- rer dev --foreground
+# In Codex Cloud, use the supplied Tini binary named docker-init.
+npm exec --yes --package=node@22.20.0 -- docker-init -s -- rer dev --foreground
+```
+
+Retry in the same checkout to retain its saved owner and data. Stop with
+`rer dev --stop` from another shell, or Ctrl-C in the foreground shell.
+
 ### Open the local app
 
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL` and

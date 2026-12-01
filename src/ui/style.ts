@@ -5,6 +5,12 @@ import { activityStyle } from './activity-style'
 import { chartStyle } from './chart'
 import { treeStyle } from './tree/tree-style'
 import { tokens } from './tokens'
+import branding from '../branding.json'
+import { ink } from '../base/theme-frame'
+
+const accent = branding.primaryColor.toLowerCase()
+const brandedTab = accent !== '#f30270' && /^#[0-9a-f]{6}$/.test(accent)
+ ? `:root{--easel-tab-background:${accent};--easel-tab-text:${ink(accent)}}` : ''
 
 // Easel's app style, the owner's pick carried to every screen: a white page on a faint square grid, one white top
 // bar, heavy black Inter headings, white hairline cards with soft shadows, thin quiet fields with a magenta focus
@@ -35,15 +41,15 @@ small{font-size:13px}
 const shell = `
 .shell{max-width:1536px;margin:0 auto;padding:0 32px 64px}
 .top{display:flex;align-items:center;gap:20px;min-height:76px}
-.brand{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;flex:0 1 auto}
 .brand img{width:31px;height:38px;flex:none}
-.wordmark{font-family:var(--display);font-size:30px;line-height:1;font-weight:850;letter-spacing:-.045em;color:var(--ink)}
+.wordmark{font-family:var(--display);font-size:30px;line-height:1;font-weight:850;letter-spacing:-.045em;color:var(--ink);overflow-wrap:anywhere}
 .top .tab-frame{flex:1 1 auto;min-width:0;margin:0}
 .tabs{display:flex;align-items:center;gap:2px;margin:0;overflow-x:auto;scroll-padding-inline:16px;scrollbar-width:none;padding:4px 2px}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;min-height:38px;padding:0 11px;border:0;border-radius:11px;background:none;color:var(--ink);font:500 14.5px/1 var(--sans);cursor:pointer}
 .tabs button:hover{background:var(--grid)}
-.tabs button[aria-current=page]{background:var(--glow);color:#fff;font-weight:700;font-size:16px;padding:0 18px;box-shadow:0 6px 14px -8px rgba(243,2,112,.6)}
+.tabs button[aria-current=page]{background:var(--easel-tab-background,var(--glow));color:var(--easel-tab-text,#fff);font-weight:700;font-size:16px;padding:0 18px;box-shadow:0 6px 14px -8px var(--focus)}
 .meta{display:flex;align-items:center;gap:14px;flex:none;margin-left:auto;font-size:13.5px;color:var(--muted);white-space:nowrap}
 .meta .company{font-weight:600;color:var(--ink)}
 .meta .fresh{padding-left:14px;border-left:1px solid var(--hair-strong)}
@@ -199,6 +205,7 @@ const phone = `
  .tabs{padding:4px 16px 6px}
  .wordmark{font-size:25px}.brand img{width:26px;height:32px}
  .meta{font-size:13px;gap:10px}.meta .fresh{display:none}
+ .brand{max-width:calc(100% - 48px)}
  .avatar-chip{width:36px;height:36px}
  .page-head{margin:12px 0 16px}.page-head h1{font-size:34px}.page-head p{font-size:15px}
  section.card{padding:16px;margin-bottom:16px;border-radius:12px}
@@ -220,4 +227,4 @@ const phone = `
 }
 `
 
-export const appStyle = tokens + tooltipStyle + base + shell + cards + controls + tables + overview + chartStyle + treeStyle + phone + scrollStyle + reviewStyle + activityStyle
+export const appStyle = tokens + brandedTab + tooltipStyle + base + shell + cards + controls + tables + overview + chartStyle + treeStyle + phone + scrollStyle + reviewStyle + activityStyle
