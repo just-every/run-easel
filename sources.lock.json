@@ -187,7 +187,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "18cfe7a7c3f4bbcc7cc64f1c2dd5756d822bec72cf69318af95f52f0ec7103ca",
+      "sha256": "137109b979f6fc363dbabdd7e67b54a3f3c36bfc8cd2dda77c7df74ecb58f8dd",
       "executable": false
     },
     "docs/budget-cycle.md": {
@@ -287,7 +287,7 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "957629a2d3a6d76b3827cea76a1d9fd018a847580843a1b5631ef959b74336df",
+      "sha256": "b19924f59802e698a097ee99cc2e6873523814f3a7196d18779946f08d6a3162",
       "executable": false
     },
     "examples/harbour-and-vine/rehearse.mjs": {

@@ -16,7 +16,7 @@ rer export --output exports/installation.rer
 
 The archive keeps planning records such as departments, dimension values, membership grants, planned inputs, actuals, approved snapshots, published packs, activity and retained import originals. It includes an integrity receipt. Keep a private copy outside the working checkout, together with the exact source revision and any business source changes.
 
-Authentication accounts and sessions, private setup settings, provider credentials, operational tokens, outbox data and temporary runtime state are excluded. Keep any needed configuration through your established private settings process. After restoring, verify the people and grants in **Settings → People**. Have staff sign in again with their original email addresses and reconnect any providers you still need.
+Authentication accounts and sessions, private setup settings, provider credentials, operational tokens, outbox data and temporary runtime state are excluded. The native archive also excludes webhook subscriptions and deliveries, agent-door state and Business service bindings. Keep the configuration needed to re-establish those services through your private settings process. After restoring, verify the people and grants in **Settings → People**. Have staff sign in again with their original email addresses and reconnect providers or re-create automation subscriptions you still use.
 
 ## Restore into a fresh local installation
 

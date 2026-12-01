@@ -42,3 +42,5 @@ node examples/harbour-and-vine/rehearse.mjs check . 8787
 ```
 
 Use the destination's actual port. The script checks the two site inputs, filtered Excel, the open ZIP's file hashes, the submitted edit, the persisted cash rule and the restored manager's access. Stop the restored server before merging the new release. Run install and setup in that same restored checkout, restart, and run the check again. Use `check-tabs` with the restricted-tab fix in this branch to also verify that a finance-only bookmark opens the manager's Cash screen.
+
+In the v0.2.2 to v0.2.3 rehearsal, the business source merged cleanly and `sources.lock.json` conflicted after recording the Base adaptation. Regenerating the lock resolved it. Those releases have the same migrations. The fresh restore and upgraded re-export retained all 68 archived rows.
