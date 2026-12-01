@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { readDevKey, signInAs } from '../../src/modules/operator-auth/dev/sign-in-as.mjs'
-import { api, noOverflow, session, settle, track } from '../../tests/browser-journey.mjs'
+import { api, noOverflow, settle, track } from '../../tests/browser-journey.mjs'
 import { command, freePort, fresh, start } from '../../tests/browser-runtime.mjs'
 import { proveFormulas, readWorkbook } from '../../tests/spreadsheet-proof.mjs'
 
@@ -141,11 +141,11 @@ try {
  const key = await readDevKey(root)
  const signInAsPerson = async as => {
   const login = await signInAs({ origin, key, as, returnTo: '/app' })
-  const person = await browser.newContext()
+  const person = await browser.newContext({ viewport: { width: 390, height: 1000 } })
   await person.addCookies(login.cookies.map(cookie => ({ ...cookie, url: origin })))
   return person
  }
- const reviewer = await session(browser, root, origin, 'engineering', 390)
+ const reviewer = await signInAsPerson('engineering')
  const crewLead = await signInAsPerson('sales')
  const group = await owner('group-save', { name: 'Operations review', members: ['engineering@dev.localhost'], departments: { read: departments.map(d => d.id) } })
  for (const department of departments) {
@@ -159,11 +159,14 @@ try {
  const blocked = await context.request.post(origin + '/api/easel/command/approve-budget', { headers: { origin }, data: approval })
  assert.equal(blocked.status(), 409)
  assert.match((await blocked.json()).error, /Commercial Grounds.*Operations review/)
- await reviewer.page.getByRole('navigation', { name: profile.name }).getByRole('button', { name: 'Budget cycle', exact: true }).click()
- const chain = reviewer.page.getByRole('article', { name: 'Commercial Grounds approval chain' })
+ const reviewPage = await reviewer.newPage()
+ reviewPage.on('dialog', dialog => dialog.accept())
+ await reviewPage.goto(origin + '/app')
+ await reviewPage.getByRole('navigation', { name: profile.name }).getByRole('button', { name: 'Budget cycle', exact: true }).click()
+ const chain = reviewPage.getByRole('article', { name: 'Commercial Grounds approval chain' })
  await chain.getByRole('button', { name: 'Approve Commercial Grounds: Operations review' }).click()
- await expect(chain.getByText('submitted.', { exact: false })).toBeVisible()
- await noOverflow(reviewer.page, 'Fernleaf operations review at 390px')
+ await expect(chain.getByText('approved', { exact: true })).toBeVisible()
+ await noOverflow(reviewPage, 'Fernleaf operations review at 390px')
  const approved = await owner('approve-budget', approval)
  assert.equal(approved.budget.status, 'frozen')
  const snapshot = await read(`snapshot/${approved.snapshot}`)
