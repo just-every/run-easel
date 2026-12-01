@@ -3069,15 +3069,15 @@
       },
       "acknowledged": {
         "src/modules/agent-door/events.ts": {
-          "sha256": "fde056c335d0359d318f9d9170cbba13c1d737a833f878764f14609f120a684e",
+          "sha256": "5407a34f1abb2619de210a4454deead77e90ee1a9d706f2a68e81081a16d072d",
           "mode": "100644"
         },
         "src/modules/agent-door/subscriptions.ts": {
-          "sha256": "9c91fea107ead8c9f04cfe96633447e4465eca5900e81ee785f2bda5be5dbaf4",
+          "sha256": "ce473db4bf05b51a0d6c1cca8617856c30637b12200ed636d794ea53a2377681",
           "mode": "100644"
         },
         "src/modules/agent-door/types.ts": {
-          "sha256": "5734911c403b0d7b35441c89551c4797adb613855ecafb116e1f632528468da1",
+          "sha256": "cedd05bdafdfdc9f8f8d4498091ade821e4727c8160e15e0d4101c64d32be08c",
           "mode": "100644"
         }
       }

@@ -256,7 +256,7 @@ Read role-filtered variance and evidence for a closed month.
 
 To follow a proposal, open `subscriptions / listen` and send its resource URI in `params.notifications.resourceSubscriptions`. The response is an SSE stream. A `notifications/resources/updated` message carries the URI and the retained event ID in `params._meta["com.runeditrun/eventId"]`. Proposal updates require `events:read`, `planning:read` and current access to that proposal.
 
-Call `easel.events.list` with `{ "after": "<cursor>", "limit": 100 }` to catch up. Omit `after` for the first page. Persist the returned cursor after processing the page, and deduplicate deliveries by event ID. After reconnecting, start listening and then replay from your saved cursor to cover the time offline.
+Call `easel.events.list` with `{ "after": "<cursor>", "limit": 100 }` to catch up. Omit `after` for the first page. Persist the returned cursor after processing the page, and deduplicate deliveries by event ID. After reconnecting, start listening and then replay from your saved cursor to cover the time offline. The MCP event log is installation-local and excluded from portable backups. If a saved cursor returns `invalid_cursor`, omit `after` to restart from the available log.
 
 Proposal event types are `proposal.created`, `proposal.updated`, `proposal.submitted`, `proposal.promoted`, `proposal.declined` and `proposal.deleted`. Events carry a stable ID, proposal URI, actor and time. The proposal must still be readable at delivery, so a removed proposal disappears from the feed.
 
@@ -288,6 +288,7 @@ Transport errors use JSON-RPC error data. Tool refusals carry `isError` and a st
 - `idempotency_conflict`: This key already belongs to different arguments.
 - `revision_conflict`: Read current_revision and review the changed plan before a new action.
 - `invalid_arguments`: Correct the input using the tool schema.
+- `invalid_cursor`: Omit after to replay from the beginning of the available event log.
 - `output_invalid`: The result failed its declared schema; inspect the outcome before retrying.
 - `forbidden`: The sponsoring person lacks the current native planning permission.
 - `resource_unavailable`: The record is missing or outside the sponsoring person’s current scope.

@@ -79,6 +79,11 @@ export interface ToolDefinition {
   untrusted?: boolean
 }
 export type ResourceContext = Principal & { db: D1Database }
+export interface ResourceEventAccess {
+  canRead(uri: string): boolean
+  /** Confirm the native view and its authority are still current before delivery. */
+  fence(): Promise<void>
+}
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
@@ -109,6 +114,8 @@ export interface AgentDoorOptions {
   /** Read-only native rule evaluation; may only restrict the class policy. */
   companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
+  /** Load one native visibility view for a replay call or subscription poll. */
+  resourceEventAccess?(ctx: ResourceContext): Promise<ResourceEventAccess>
   /** Apply the seed's current identity projection to actors in replayed events. */
   projectEventActors?(actors: EventActor[]): Promise<EventActor[]>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }

@@ -22,6 +22,7 @@ export const agentErrors = [
  ['idempotency_conflict', 'This key already belongs to different arguments.'],
  ['revision_conflict', 'Read current_revision and review the changed plan before a new action.'],
  ['invalid_arguments', 'Correct the input using the tool schema.'],
+ ['invalid_cursor', 'Omit after to replay from the beginning of the available event log.'],
  ['output_invalid', 'The result failed its declared schema; inspect the outcome before retrying.'],
  ['forbidden', 'The sponsoring person lacks the current native planning permission.'],
  ['resource_unavailable', 'The record is missing or outside the sponsoring person’s current scope.'],

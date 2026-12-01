@@ -419,6 +419,57 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  await pairedSignIn(t)
 })
 
+test('BASE-AGENT-010 a long disconnect replays a full page of proposal changes in order', async t => {
+ const h = await harness()
+ t.after(() => h.close())
+ await h.command('workspace', { name: 'Synthetic replay fixture', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Sales' })
+ const line = await h.command('line', { name: 'Software', type: 'operating-expense' })
+ const email = 'replay-viewer@example.test'
+ const viewer = await h.person(email, 'viewer')
+ await h.agentPolicy()
+ const { scenarios } = await h.get('/api/easel/state')
+ const from = scenarios.find(scenario => scenario.kind === 'budget').id
+ const watched = await h.command('proposal-create', { from, name: 'Shared work', request: 'Review expenses', privateSandbox: true })
+ await h.command('scenario-share', { scenario: watched.id, revision: watched.revision, email, mode: 'read' })
+
+ let id = 0
+ const eventCall = async (after, limit) => {
+  const response = await h.mf.dispatchFetch(`${h.origin}/mcp`, { method: 'POST',
+   headers: { origin: h.origin, cookie: viewer, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25' },
+   body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: 'easel.events.list', arguments: { after, limit } } }),
+  })
+  const { result, error } = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(error))
+  return result
+ }
+ const replay = async (after, limit) => {
+  const result = await eventCall(after, limit)
+  assert.ok(result?.structuredContent && !result.isError)
+  return result.structuredContent
+ }
+ const { cursor: baseline } = await replay()
+ assert.ok(baseline)
+ const input = { scenario: watched.id, department: department.id, line: line.id, name: 'Software expense', kind: 'recurring', start: '2026-01' }
+ const expense = await h.command('expense', { ...input, amount: '1' })
+ await h.command('proposal-create', { from, name: 'Private work', request: 'Review other expenses' })
+ for (let amount = 2; amount <= 103; amount++) {
+  await h.command('expense', { ...input, id: expense.id, amount: String(amount) })
+ }
+ const first = await replay(baseline)
+ const tail = await replay(first.cursor)
+ assert.equal(first.events.length, 100)
+ assert.equal(tail.events.length, 3)
+ const all = [...first.events, ...tail.events]
+ assert.ok(all.every(event => event.uri === `easel://proposals/${watched.id}` && event.type === 'proposal.updated'))
+ assert.equal(new Set(all.map(event => event.id)).size, 103)
+ assert.deepEqual(await replay(baseline, 200), { events: all, cursor: tail.cursor })
+ assert.deepEqual(await replay(tail.cursor), { events: [], cursor: tail.cursor })
+ const unknown = await eventCall(randomUUID())
+ assert.equal(unknown.isError, true)
+ assert.equal(unknown._meta['com.runeditrun/error'].code, 'invalid_cursor')
+})
+
 test('BASE-AGENT-003 person erasure transforms MCP attribution without changing captures', async t => {
  const h = await harness()
  t.after(() => h.close())

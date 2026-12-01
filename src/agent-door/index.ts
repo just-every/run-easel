@@ -9,7 +9,7 @@ import { localCredential } from './credentials.ts'
 import { planningTools } from './tools.ts'
 import { agentLimits, notTools, specialist } from './catalogue.ts'
 import { planningInstructions, planningPrompts } from './prompts.ts'
-import { planningResources } from './resources.ts'
+import { planningResourceEventAccess, planningResources } from './resources.ts'
 import { agentAuditPage } from './audit-page.ts'
 import { projectEventActors } from '../easel/proposal-events'
 export async function agentResponse(request: Request, original: Bindings) {
@@ -22,6 +22,7 @@ export async function agentResponse(request: Request, original: Bindings) {
   capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'resources', 'events', 'subscriptions'], prompts: planningPrompts, limits: agentLimits,
   people: easelPeople(env, !!trust), tools: planningTools(), resources: planningResources(), notTools, paths: ['/api/easel/mcp'],
   currentScopes: async principal => { try { return scopesFor((await nativeContext({ ...principal, db: env.DB })).x.actor) } catch { return [] } },
+  resourceEventAccess: planningResourceEventAccess,
   projectEventActors: actors => projectEventActors(env.DB, actors),
   localCredentials: request => localCredential(request, env),
 

@@ -149,6 +149,9 @@ and a `cursor` to save after processing. Open a new stream before replaying
 after a disconnect and use the stable IDs to deduplicate any overlap.
 Proposal events contain the URI, type, actor and timestamp. Both delivery
 paths require `events:read`, `planning:read` and current proposal access.
+The event log and cursors belong to this installation. Portable backups
+exclude the MCP event log. If replay returns `invalid_cursor`, omit `after`
+to start from the beginning of the available log.
 
 ## Declared subset and current limits
 
