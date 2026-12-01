@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, 'cloud/**', 'sx/**', 'hotfix/**']
+    branches: ['**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
-    # Runtime builds the app and runs all eleven native browser journeys in sequence.
+    # Runtime builds the app and runs hosted conformance and the native browser journeys.
     timeout-minutes: ${{ matrix.shard == 'runtime' && 30 || 20 }}
     strategy:
       fail-fast: false
