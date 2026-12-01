@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 import { fileRecords } from '@runeditrun/rer/modules/portability/files'
 import JSZip from 'jszip'
@@ -35,7 +36,14 @@ const brand = 'Harbour & Vine'
 const browser = await chromium.launch({ executablePath: process.env.EASEL_CHROMIUM_PATH })
 try {
  const lobby = await browser.newPage()
- await lobby.goto(origin)
+ const deadline = Date.now() + 120000
+ let status
+ do {
+  status = (await lobby.goto(origin, { waitUntil: 'domcontentloaded' }))?.status()
+  if (status !== 503) break
+  await pause(1000)
+ } while (Date.now() < deadline)
+ assert.equal(status, 200, 'The app must be ready at the rehearsal port')
  await lobby.getByRole('heading', { name: brand, exact: true }).waitFor()
  await lobby.getByText('Harbour & Vine’s venue budgets and bottle-shop forecasts, in one private workspace.', { exact: true }).waitFor()
  assert.equal(await lobby.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim()), '#6b2546')
@@ -79,6 +87,7 @@ try {
  assert.deepEqual([budget.cash.basis, budget.cash.openingCents, budget.cash.collectionLag, budget.cash.paymentLag], ['estimate', 3500000, 0, 1])
  const view = await read(`scenario/${budget.id}`)
  assert.deepEqual(view.inputs.schedule.map(row => row.department).sort(), [fitzroy.id, carlton.id].sort())
+ assert.ok(view.inputs.position.some(row => row.holder === 'Synthetic employee' && row.department === fitzroy.id))
 
  const manager = await session(browser, root, origin, 'sales', 390)
  const managerRead = path => api(manager.context, origin, path)
