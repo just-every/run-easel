@@ -45,19 +45,10 @@ can sign in as the owner. Keep the link private. Private settings are
 kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
 Local export creates a private archive with an integrity receipt and explicit
-exclusions. Easel archives its planning records, immutable snapshots, activity and import
-journals through its product restore policy. Owner/auth, outbox, bookkeeping, private settings and
-transient runtime state are excluded. Import validates and restores atomically
-into an empty destination; confirmed reset preserves export archives. Run setup
-after restore to establish a fresh owner. Each first-party seed verifies local
-export/import/export equivalence across its supported resources. Remote transfer
-is available only when the adapter declares complete resource coverage.
-
-A pre-upgrade export restores only with the release that made it. Keep a private
-export and that release before upgrading. To recover, restore into an empty
-installation of that release, upgrade that installation in place with `rer install`
-and `rer setup`, then export again with the upgraded release. Do not import a
-pre-upgrade export directly into a newer release.
+exclusions. Use the [backup and restore guide](docs/backup-and-restore.md) for
+the restore order, the open export and what needs to be re-established.
+See [Upgrade an adapted checkout](UPGRADING.md) for a release rehearsal and
+rollback.
 
 Preserve ambiguous state and applied migration history. Never place a remote
 credential, owner secret or local resource ID in source. A schema change needs

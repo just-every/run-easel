@@ -1,29 +1,35 @@
-Easel keeps your plan in the installation you run, locally or on your Cloudflare account. Export it to one file to keep a copy or move to another installation.
+Easel offers two ways to take planning data with you. Keep both files private, since either can contain individual pay and original source documents.
 
-## Export
+| Format | Where to get it | What it is for |
+|---|---|---|
+| Open ZIP | Sign in as the owner or as finance with Pay detail. Open **Settings → Plan → Download open export (ZIP)**. | Read the model and table CSVs, open an Excel workbook per scenario, and inspect saved snapshots and retained source files outside Easel. The ZIP includes a SHA-256 file manifest. |
+| Installation archive (`.rer`) | Run `rer export` from the installation's checkout. | Restore the planning data in another Easel installation. |
 
-Stop Easel first, then export:
+## Back up an installation
+
+Stop the running dev server (or stop preview with `rer preview --stop`), then export to a new filename:
 
 ```sh
 rer dev --stop
 rer export --output exports/installation.rer
 ```
 
-The archive holds every planning record, approved snapshot, published pack, activity entry and import journal, with an integrity receipt. It leaves out sign-in sessions, the local outbox and private settings. Exports are kept under `exports/`, which the app never serves.
+The archive keeps planning records such as departments, dimension values, membership grants, planned inputs, actuals, approved snapshots, published packs, activity and retained import originals. It includes an integrity receipt. Keep a private copy outside the working checkout, together with the exact source revision and any business source changes.
 
-## Restore on another computer
+Authentication accounts and sessions, private setup settings, provider credentials, operational tokens, outbox data and temporary runtime state are excluded. Keep any needed configuration through your established private settings process. After restoring, verify the people and grants in **Settings → People**. Have staff sign in again with their original email addresses and reconnect any providers you still need.
 
-Install `rer` using [Run Easel](https://run-easel.com/run), including the printed PATH line, if it is not already installed. Restore into a fresh installation that has no plan yet:
+## Restore into a fresh local installation
+
+Check out the backed-up source revision in a separate directory. Install its dependencies and copy the private archive into its `exports/` directory. Import before setting up the destination owner and opening the app:
 
 ```sh
-rer install just-every/run-easel --dir ./easel
-cd ./easel
-rer setup --owner-email you@example.com
+rer install
 rer import --input exports/installation.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
 
-Copy the archive into the new checkout's `exports/` folder first. `rer import` checks the archive before it writes anything and refuses a damaged file or an installation that already holds a plan.
+Use the original owner email if the same person should remain the owner. For a branded installation, supply the private setup answers or the corresponding source configuration again. Confirm the owner at first sign-in, then check that the restored plan opens. Verify a representative report, any frozen approval or published pack and a constrained user's access. `rer import` validates the archive and refuses a damaged file or a destination that already holds a plan. The open ZIP is for reading or downstream use; `rer import` takes the `.rer` archive.
 
 ## Hosted installations
 
@@ -40,7 +46,7 @@ The destination must have no plan. Hosted restore uses the same complete archive
 
 ## Before you upgrade
 
-An export restores only with the release of Easel that made it. Before upgrading, keep a private export and that release. To recover, restore into an empty installation of that release, upgrade it in place with `rer install` and `rer setup`, then export again with the upgraded release. Do not import an export from before an upgrade straight into a newer release.
+Keep the export and source revision from before the upgrade. Restore that archive into a fresh checkout of the original revision. To recover into the upgraded release, upgrade that restored checkout in place with `rer install` and `rer setup`, then export again. This preserves a usable rollback point when the new release changes the schema. See the repository's [upgrade procedure](https://github.com/just-every/run-easel/blob/main/UPGRADING.md).
 
 ## Start over
 

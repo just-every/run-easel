@@ -50,8 +50,9 @@ readiness is bounded and failure stops the owned processes.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers PATH --non-interactive`. Use a path inside
+this checkout, such as `.seed/setup-answers.json`. For example, the object
+can contain `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
@@ -112,17 +113,11 @@ outbox, CLI and installer bookkeeping, and generated private settings. It
 keeps source, dependencies, exports and deployment receipts. It refuses active
 operations and ambiguous or linked state.
 
-Local export creates a private archive with an integrity receipt and explicit
-exclusions. Import validates the archive and restores into an empty destination.
-After import, run setup to establish the owner and local configuration. Auth,
-outbox, private settings and transient runtime state are excluded. Remote
-transfer is unsupported by the maintained references and fails visibly.
-
-A pre-upgrade export restores only with the release that made it. Keep a private
-export and that release before upgrading. To recover, restore into an empty
-installation of that release, upgrade that installation in place with `rer install`
-and `rer setup`, then export again with the upgraded release. Do not import a
-pre-upgrade export directly into a newer release.
+Import checks and restores a private archive into an empty destination. Run
+setup afterward to establish the owner and local configuration. See
+[Back up and restore](docs/backup-and-restore.md) for both export formats and
+their exclusions, and [Upgrade an adapted checkout](UPGRADING.md) for the
+release and recovery sequence.
 
 Real deployment uses the owner-account procedure and its private credentials.
 `rer deploy --dry-run` validates and builds locally without a

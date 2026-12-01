@@ -42,7 +42,7 @@ export function App() {
  const [signedOut, setSignedOut] = useState(false)
  const request = useRef(0)
  const [calculation, setCalculation] = useState<D | null>(null)
- const [tab, setTab] = useState(() => {
+ const [requestedTab, setTab] = useState(() => {
   // The server renders the loading state with no URL; the tab is read once the browser has one.
   if (typeof window === 'undefined') return 'cash'
   const params = new URL(window.location.href).searchParams
@@ -61,7 +61,7 @@ export function App() {
   window.history.pushState(window.history.state, '', url)
   setTab(next)
  }, [])
- useEffect(() => { void refresh() }, [refresh, tab])
+ useEffect(() => { void refresh() }, [refresh, requestedTab])
  useEffect(() => {
   const conflict = () => { void refresh() }
   const back = () => { const params = new URL(window.location.href).searchParams; setTab(params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id ?? 'cash') }
@@ -77,7 +77,7 @@ export function App() {
  useEffect(() => {
   const reveal = () => { const selected = strip.ref.current?.querySelector<HTMLElement>('[aria-current]'); if (selected) revealHorizontally(selected); strip.update() }
   reveal(); window.addEventListener('resize', reveal); return () => window.removeEventListener('resize', reveal)
- }, [tab, state, strip.update])
+ }, [requestedTab, state, strip.update])
  if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to Easel</h1><p>Your session is needed to open this plan.</p><a href="/signin?returnTo=%2Fapp">Sign in</a></section></main>
  if (!state) return <main className="shell"><p className="status" role={error ? 'alert' : 'status'}>{error || 'Loading the plan…'}</p></main>
  const role = state.me.role
@@ -86,26 +86,26 @@ export function App() {
  if (!state.workspace) return <main className="shell">{header()}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
  const shared: Shared = { state, refresh, go }
  const tabs = TABS.filter(t => t.roles.includes(role))
- const activeTab = tabs.some(t => t.id === tab) ? tab : 'cash'
+ const tab = tabs.some(t => t.id === requestedTab) ? requestedTab : 'cash'
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>
-  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label="Easel" onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={activeTab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
+  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label="Easel" onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
   {state.workspace.calendar && state.workspace.calendar !== 'calendar-month' && <p className="note">{state.workspace.calendar} retail calendar. YYYY-MM inputs and headings are consecutive accounting-period keys, not Gregorian months. See Overview → Fiscal summaries → Accounting periods for dates.</p>}
-  {activeTab !== 'cash' && <PageHead state={state} />}
+  {tab !== 'cash' && <PageHead state={state} />}
   {error && <p role="alert" className="error">{error}</p>}
   {calculation && <CalculationState state={state} job={calculation} continueImport={() => { setCalculation(null); go('actuals') }} reload={async () => { setCalculation(null); await refresh() }} />}
   {!calculation && <>
-  {activeTab === 'cash' && <CashDrivers {...shared} />}
-  {activeTab === 'overview' && <Overview {...shared} />}
-  {activeTab === 'reports' && <SavedReports {...shared} />}
-  {activeTab === 'dashboards' && <Dashboards {...shared} />}
-  {activeTab === 'plan' && <Plan {...shared} />}
-  {activeTab === 'pipeline' && <Pipeline {...shared} />}
-  {activeTab === 'actuals' && <Actuals {...shared} />}
-  {activeTab === 'cycle' && <Cycle {...shared} />}
-  {activeTab === 'scenarios' && <Scenarios {...shared} />}
-  {activeTab === 'review' && <Review {...shared} />}
-  {activeTab === 'settings' && <Settings {...shared} />}
-  {activeTab === 'activity' && <Activity state={state} />}
+  {tab === 'cash' && <CashDrivers {...shared} />}
+  {tab === 'overview' && <Overview {...shared} />}
+  {tab === 'reports' && <SavedReports {...shared} />}
+  {tab === 'dashboards' && <Dashboards {...shared} />}
+  {tab === 'plan' && <Plan {...shared} />}
+  {tab === 'pipeline' && <Pipeline {...shared} />}
+  {tab === 'actuals' && <Actuals {...shared} />}
+  {tab === 'cycle' && <Cycle {...shared} />}
+  {tab === 'scenarios' && <Scenarios {...shared} />}
+  {tab === 'review' && <Review {...shared} />}
+  {tab === 'settings' && <Settings {...shared} />}
+  {tab === 'activity' && <Activity state={state} />}
   </>}
  </main></DateFormatContext.Provider>
 }

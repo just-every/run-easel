@@ -8,6 +8,13 @@ Easel decides on the server what each person can see and change, whatever screen
 
 The owner who finished setup is finance. Someone who signs in before finance adds them sees only "Waiting for finance".
 
+## Try a department contributor
+
+1. As the owner, open **Settings → People**. Add the teammate as a **Contributor** and select only the departments they plan. Leave **Group-managed access only** off if you are using those direct department selections.
+2. Open **Budget cycle** and request a submission from that department. The teammate can revise a working budget while their submission is requested or returned. After submitting, they need finance to return it before they can revise it again.
+3. For a local rehearsal use `sales@dev.localhost` as the teammate's email. Run `rer dev --as sales` on the same checkout and open its private sign-in link in a different browser profile from the owner. For a hosted installation with mail configured, use the teammate's real email and **Send sign-in invitation** instead.
+4. Check the signed-in name and role in the top bar. The teammate can use **Plan** and **Budget cycle** for their assigned department. They can still see company-level summaries and permitted aggregates. They cannot administer Settings, modify another department's inputs, or download the complete open export.
+
 ## Private pay
 
 Individual positions and salaries require **Pay detail** permission as well as access to the department. The owner has this permission; other finance members and contributors need an explicit grant. The owner opens **Settings → People** and presses **Grant pay detail** beside the person. A contributor with the grant can see and edit positions only in departments they are allowed to plan. Making someone a contributor alone does not grant pay detail.

@@ -1,0 +1,31 @@
+--- a/src/identity.ts
++++ b/src/identity.ts
+@@ -5,3 +5,3 @@
+  product: 'Easel', deployment: branding.name,
+- purpose: '{deployment}’s budgets, forecasts and monthly review, in one private workspace.',
++ purpose: '{deployment}’s venue budgets and bottle-shop forecasts, in one private workspace.',
+  tagline: 'Budgets, forecasts and the monthly review for one company: reconciled actuals, traceable drivers, department submissions, approved budgets kept exactly as approved, and scenarios you can compare.',
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -89,3 +89,3 @@
+   --rer-link: #121010;
+-  --rer-accent: #121010;
++  --rer-accent: #6b2546;
+   --rer-accent-text: #ffffff;
+--- a/src/base/lobby.ts
++++ b/src/base/lobby.ts
+@@ -8,3 +8,3 @@
+ // This file is copied unchanged to src/base by both maintained exporters.
+-import { checkIdentity, type EditionIdentity } from './identity'
++import { checkIdentity, deploymentLine, type EditionIdentity } from './identity'
+ import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState } from './setup-state'
+@@ -50,3 +50,3 @@
+   const claimed = state === 'claimed', product = escape(identity.product)
+-  const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : 'The owner is set up. Sign in to continue.' : `This ${product} is waiting for its owner.`
++  const line = claimed ? signedIn ? 'You’re signed in. Continue to your workspace.' : escape(deploymentLine(identity)) : `This ${product} is waiting for its owner.`
+   const action = claimed ? signedIn ? `<a class="btn" href="/app">Open app${ARROW}</a>` : `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
+@@ -60,3 +60,3 @@
+     + `${iconHead}${identity.fonts ? `<link rel="stylesheet" href="${escape(identity.fonts)}">` : ''}<link rel="stylesheet" href="${escape(identity.theme)}"><style>${accentStyle(identity)}${STYLE}</style></head>`
+-    + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${product}</span></a></h1>`
++    + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${escape(identity.deployment)}</span></a></h1>`
+     + `<p class="line">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`

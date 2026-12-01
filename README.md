@@ -39,7 +39,7 @@ rer deploy --dry-run             # builds and validates; deploys nothing
 rer describe                     # every command, flag and effect
 ```
 
-A pre-upgrade export restores only with the release that made it. Keep a private export and that release before upgrading. To recover, restore into an empty installation of that release, upgrade that installation in place with `rer install` and `rer setup`, then export again with the upgraded release. Do not import a pre-upgrade export directly into a newer release.
+[Upgrade an adapted checkout](UPGRADING.md) with a backup and a rehearsal against the release you plan to install. Use the [backup and restore guide](docs/backup-and-restore.md) to choose between the open ZIP and the installation archive. [Harbour & Vine](examples/harbour-and-vine/README.md) is a worked example of an adapted copy.
 
 Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md` describe every flag; `OPERATIONS.md` the effects.
 

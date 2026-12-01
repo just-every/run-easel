@@ -19,6 +19,13 @@ rer dev --as sales # or engineering, board, finance
 
 Use the setup prompt or the documented `--owner-email` flag for the real owner mailbox. `rer dev` prints `RER_OPEN`, which opens Easel signed in as the owner. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop` (or Ctrl-C when attached), and stop preview with `rer preview --stop`, before `rer build` or `rer verify`. Personas are real local operators at `<as>@dev.localhost`: `finance` is a Base admin and plans as finance; `sales`, `engineering` and `board` need an Easel membership, which finance adds under Settings → People (sales and engineering as contributors for their departments, board as a viewer). `fixtures/` holds synthetic files to try the move-in kits.
 
+## Maintaining an adapted installation
+
+Use [UPGRADING.md](UPGRADING.md) to rehearse release merges against a restored
+copy. [Back up and restore](docs/backup-and-restore.md) distinguishes the
+installation archive from the open ZIP. The [Harbour & Vine example](examples/harbour-and-vine/README.md)
+exercises both exports and a departmental contributor.
+
 ## Where things are
 
 - `src/easel/` is the product. `engine.ts` is the deterministic calculation (cells, traces, profit, cash); `ramp.ts` the hiring ramp rule; `model.ts` input validation and edit scope; `setup.ts`, `plan.ts`, `cycle.ts`, `review.ts` the commands; `actuals.ts`, `workbook.ts`, `xlsx.ts`, `csv.ts` and `kit.ts` the move-in kits on Base import-kit; `views.ts` the role-filtered read models; `store.ts` the fenced D1 load/save; `api.ts` the Hono routes.

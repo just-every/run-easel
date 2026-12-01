@@ -143,7 +143,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "86a95501388fcecec6e4e35ef0cdeb2cbbbf23edda923676155217676d2c959e",
+      "sha256": "20bd1a6a7bf79ed5e49cb1fcd9b6bbb24e1e59e34e2f1822d74df1dc72aa0ad8",
       "executable": false
     },
     "API.md": {
@@ -187,7 +187,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df1e385bce69ad2c1b91ebb495bb764dbeb002baa8723075b6f26d27703d13ac",
+      "sha256": "18cfe7a7c3f4bbcc7cc64f1c2dd5756d822bec72cf69318af95f52f0ec7103ca",
       "executable": false
     },
     "docs/budget-cycle.md": {
@@ -263,7 +263,7 @@
       "executable": false
     },
     "docs/people-and-access.md": {
-      "sha256": "6df1c0611ac8755a748cd4df8a462c76c5c5c1e7ec35c7ed0bf366922a732a07",
+      "sha256": "4b0b02651626b734d51dfba5b296797f97ac15bc31e28f19ea376e212d177adf",
       "executable": false
     },
     "docs/scenarios.md": {
@@ -280,6 +280,22 @@
     },
     "edition.json": {
       "sha256": "b1aef99afb68350a4dc621597540a9070450d22329e6aefe1d06964f7a9db0ad",
+      "executable": false
+    },
+    "examples/harbour-and-vine/lobby.patch": {
+      "sha256": "9c2d3e0571edd71eb8b7bdeee8112d7337d977d366650f38089542953430b8b8",
+      "executable": false
+    },
+    "examples/harbour-and-vine/README.md": {
+      "sha256": "957629a2d3a6d76b3827cea76a1d9fd018a847580843a1b5631ef959b74336df",
+      "executable": false
+    },
+    "examples/harbour-and-vine/rehearse.mjs": {
+      "sha256": "c5cc87053e061782f1b5defe0781eafa54bddc6655bf8968bc8c4733fad37645",
+      "executable": false
+    },
+    "examples/harbour-and-vine/setup.json": {
+      "sha256": "138294860db75ca88356fc5fbc1eacf9de4be3a3611e65db567bb069fa6b0698",
       "executable": false
     },
     "fixtures/adaptive-planning/exportAccounts.xml": {
@@ -799,7 +815,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b2a5eaf6308fb2ca596c84f2689e4201b4c780f766cd4b530b0ded8634acc353",
+      "sha256": "b5edea4a241bb1457ce22819ae9b69aa935abefdbf723ef9695b24ad6e5852d4",
       "executable": false
     },
     "package.json": {
@@ -935,7 +951,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3cd72cccea44be770c10939e0efd60557acd3efc169d5ba5fc6c8b412dbf7b6a",
+      "sha256": "fe52b0288cd81c7ac02b373339d0f73844e26787219908763ef9e8b6c50c74ac",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -963,7 +979,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7c731446bf91960960cdab7d9de98055c3ade433ba9b9e08fa6b2664b06452ee",
+      "sha256": "590939fccd5b65b0a9e9987777be626d26bf299d8650aedc025bb8f42ded4e52",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -5755,7 +5771,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "0b48eb53be32f0296d056a2711330e495b1993374f358958c5c3598879175d6b",
+      "sha256": "8e4541514f24fd1193c2fbd7ba009ebc2736045ab6c8a180a3e48de6189ca55e",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -7128,6 +7144,10 @@
     },
     "tsconfig.json": {
       "sha256": "d7cd1fc9b074215c4b55017098ec4fd90aeac43264bf6af5b906fd4b16cb2bc0",
+      "executable": false
+    },
+    "UPGRADING.md": {
+      "sha256": "27cfaf7042c7fee117d3518eea28d70f4dca0f2b977c8fe726fde563643aea7f",
       "executable": false
     },
     "verification.json": {
