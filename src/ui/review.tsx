@@ -69,7 +69,7 @@ export function Review({ state, refresh }: Shared) {
    <p className="muted">Against the approved budget (revision {v.budget.revision}, approved by <span title={v.budget.approvedBy?.email}>{v.budget.approvedBy?.name ?? <Person state={state} email={v.budget.approvedBy?.email} />}</span>) and the forecast kept before the month closed. Drafts cite accepted rows; anything else is marked as a hypothesis.</p>
    <div className="variance-head" aria-hidden="true"><span>Line</span><span>Actual</span><span>Budget</span><span>Variance</span><span className="variance-prior">Prior forecast</span><span>Explanation</span></div>
    {v.rows.map((r: D) => {
-    const target = { scenario: v.forecast.id, month: v.month, line: r.line, department: r.department }
+    const target = { scenario: v.forecast.id, month: v.month, line: r.line, department: r.department, expectedRevision: r.explanationRevision }
     const editable = r.explanation ?? r.suggestedExplanation
     const citationIds: string[] = editable?.citationIds ?? []
     const sourceLabel = `${citationIds.length} accepted ledger ${citationIds.length === 1 ? 'row' : 'rows'}`
@@ -89,8 +89,8 @@ export function Review({ state, refresh }: Shared) {
      <p className="trace">{r.draft}</p>
      {r.citations.length > 0 && <Table caption="Accepted rows" heads={['File', 'Line', 'Date', 'Description', 'Reference', 'Amount']}>{r.citations.map((c: D, i: number) => <tr key={i}><td>{c.file}</td><td className="num">{c.line}</td><td><span className="date-token">{displayDate(c.date)}</span></td><td>{c.description}</td><td>{c.providerUrl ? <a href={c.providerUrl} target="_blank" rel="noreferrer">{c.reference}</a> : c.reference}</td><td className="num">{money(c.amount, currency)}</td></tr>)}</Table>}
      {r.explanation && <p><strong>Explanation ({r.explanation.status}{r.explanation.confirmedBy && <> by <Person state={reviewState} email={r.explanation.confirmedBy} /></>}):</strong> {r.explanation.text}</p>}
-     {(me.role === 'finance' || me.departments.includes(r.department)) && <>
-      <Form key={r.explanation?.at ?? ''} submit="Save explanation" onSubmit={async x => {
+     {(me.role === 'finance' || me.role === 'contributor' && me.departments.includes(r.department) && r.explanation?.status !== 'confirmed') && <>
+      <Form key={r.explanationRevision} submit="Save explanation" onSubmit={async x => {
        await command('explanation', { ...target, text: x.text, citationIds: x.attachCitations ? citationIds : undefined })
        await refresh()
       }}>

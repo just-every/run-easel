@@ -23,10 +23,16 @@ import { packNumbers, packPeriod, templateBody } from './pack-body'
 import { packTemplate, PACK_SECTIONS } from './pack-template'
 import { versionComparison } from './version-comparison'
 import { formatMoney } from './units'
-import { all, find, get, put, requireThat, text, uid, type Access, type Data, type State } from './types'
+import { all, find, get, key, put, requireThat, text, uid, type Access, type Data, type State } from './types'
 
 const cellMap = (calc: Calculation, month: string) => new Map(calc.cells.filter(c => c.month === month).map(c => [`${c.line}|${c.department}`, c]))
+const hasPosition = (cell?: Cell) => cell?.sources.some(source => source.kind === 'position') === true
 const MAX_EXPLANATION_CITATIONS = 100
+
+// Existing IDs belong to the original, unbound forecast.
+function explanationId(forecast: Data, entity: string | undefined, month: string, rowKey: string) {
+ return `${entity || forecast.alternativeBudget ? forecast.id + '|' : ''}${month}|${rowKey}`
+}
 
 // At least 100 currency units and 2% of the absolute budget. With a zero
 // budget, only the currency floor applies.
@@ -65,6 +71,8 @@ export async function variance(c: Context, month: string,scenario?:string) {
  const kept = priorCalc ? cellMap(priorCalc, month) : new Map<string, Cell>()
  const next = cellMap(budgetCalc, addMonths(month, 1)), previous = cellMap(budgetCalc, addMonths(month, -1))
  const frozenBudget = cellMap(budget.body.calculation, month)
+ const frozenPrior = priorBody?.calculation ? cellMap(priorBody.calculation, month) : null
+ const payrollLines = new Set([...lines(s), ...budget.body.lines].filter(l => l.payroll).map(l => l.id))
  const lineById = new Map<string, Data>([...comparison.lines, ...lines(s), ...budget.body.lines].map(l => [l.id, l])), deptById = new Map<string, Data>([...comparison.departments, ...departments(s), ...budget.body.departments].map(d => [d.id, d]))
  const money = (n: number) => formatMoney(n, currentCalc.currency)
  const keys = [...new Set([...actual.keys(), ...planned.keys(), ...kept.keys(), ...comparison.keys])]
@@ -79,7 +87,7 @@ export async function variance(c: Context, month: string,scenario?:string) {
   const l = lineById.get(line), d = deptById.get(department)
   const v = a - bud
   const revenue = l?.type === 'revenue'
-  const payroll = l?.payroll === true || (frozenBudget.get(k)?.sources ?? []).some(source => source.kind === 'position')
+  const payroll = payrollLines.has(line) || hasPosition(frozenBudget.get(k)) || hasPosition(frozenPrior?.get(k))
   const detail = c.x.role!=='viewer' && seesDepartmentDetail(c.x, department) && (!payroll || seesPayDetail(c.x, department))
   const citations = detail ? (await rowsFor(c.db,s,month,line,department,entity,c.x)) : []
   const planSources = detail ? (planned.get(k)?.sources ?? []).map(x => x.trace) : []
@@ -96,7 +104,8 @@ export async function variance(c: Context, month: string,scenario?:string) {
    detail && planSources.length ? `The budget came from: ${planSources.slice(0, 3).join(' | ')}.` : '',
    ...hypotheses,
   ].filter(Boolean).join(' ')
-  const saved = find(s,'explanation',`${entity?forecast.id+'|':''}${month}|${k}`)
+  const id = explanationId(forecast, entity, month, k)
+  const saved = find(s, 'explanation', id)
   const explanation: Data | null = saved && (!payroll || seesPayDetail(c.x, department)) ? { ...saved, ...(saved.citationIds ? { citationIds: detail ? saved.citationIds : [] } : {}), ...(saved.claims ? { claims: saved.claims.map((claim: Data) => ({ ...claim, citationIds: detail ? claim.citationIds : [] })) } : {}) } : null
   const canWrite = c.x.role === 'finance' || c.x.role === 'contributor' && c.x.departments.includes(department)
   let suggestedExplanation = null
@@ -109,7 +118,8 @@ export async function variance(c: Context, month: string,scenario?:string) {
     `Hypothesis: An item budgeted for ${monthLabel(m)} has a similar amount, so timing may explain the variance.`)
    suggestedExplanation = { text: [facts, ...possibleCauses].join('\n'), citationIds: citations.slice(0, MAX_EXPLANATION_CITATIONS).map(row => row.id) }
   }
-  rows.push({ key: k, line, lineName: l?.name ?? line, lineType: l?.type, payroll, department, departmentName: d?.name ?? 'No department', actual: a, budget: bud, priorForecast: priorCalc ? f : null, variance: v, forecastVariance: priorCalc ? a - f : null, favourable: v === 0 ? null : revenue ? v > 0 : v < 0, citations, planSources, hypotheses, draft, suggestedExplanation, explanation, comparisons })
+  const explanationRevision = canWrite && explanation ? s.get(key('explanation', id))?.revision ?? null : null
+  rows.push({ key: k, line, lineName: l?.name ?? line, lineType: l?.type, payroll, department, departmentName: d?.name ?? 'No department', actual: a, budget: bud, priorForecast: priorCalc ? f : null, variance: v, forecastVariance: priorCalc ? a - f : null, favourable: v === 0 ? null : revenue ? v > 0 : v < 0, citations, planSources, hypotheses, draft, suggestedExplanation, explanation, explanationRevision, comparisons })
  }
  rows.sort((p, q) => Math.abs(q.variance) - Math.abs(p.variance) || p.key.localeCompare(q.key))
  const names = await actorNames(c.db, [budget.body.approvedBy?.email, ...rows.flatMap(row => [row.explanation?.writtenBy, row.explanation?.confirmedBy])])
@@ -148,8 +158,10 @@ export async function review(c: Context, op: string, b: Data): Promise<Data | un
   const line = get(s, 'line', b.line).id
   const department = b.department ? get(s, 'department', b.department).id : ''
   requireDepartment(x, department)
-  const id = `${ledgerEntity(s,forecast.id)?forecast.id+'|':''}${month}|${line}|${department}`
+  const id = explanationId(forecast, ledgerEntity(s, forecast.id), month, `${line}|${department}`)
   const prior = find(s, 'explanation', id)
+  const currentRevision = s.get(key('explanation', id))?.revision ?? null
+  requireThat(b.expectedRevision === undefined || b.expectedRevision === currentRevision, 'The explanation changed. Reload Review to see the current version.', 409)
   if (op === 'explanation') {
    requireThat(!prior || prior.status !== 'confirmed' || x.role === 'finance', 'This explanation is confirmed; finance can reopen it', 409)
    const citationIds = await explanationCitations(c, month, line, department, b.citationIds,(b.scenario??b.forecast))
@@ -181,7 +193,9 @@ export async function review(c: Context, op: string, b: Data): Promise<Data | un
   requireThat(pack.status === 'draft', 'A published pack cannot be refreshed; start a new pack for the period', 409)
   const { fingerprint } = await packNumbers(c, pack)
   const changed = fingerprint !== pack.generated?.fingerprint
-  const commentary = all(s, 'explanation').filter(e => (pack.months ?? [pack.month]).includes(e.month)).length
+  const forecast = get(s, 'scenario', pack.forecast), entity = ledgerEntity(s, forecast.id)
+  const commentary = all(s, 'explanation').filter(e => (pack.months ?? [pack.month]).includes(e.month) &&
+   e.id === explanationId(forecast, entity, e.month, `${e.line}|${e.department}`)).length
   put(s, 'pack', pack.id, { ...pack, generated: { fingerprint, at: c.now, by: x.actor.email }, refreshes: [...(pack.refreshes ?? []), { at: c.now, by: x.actor.email, before: pack.generated?.fingerprint ?? null, after: fingerprint, changed }] })
   c.activity.push({ action: op, record: pack.id, detail: { changed, commentaryKept: commentary } })
   return { pack: get(s, 'pack', pack.id), changed, commentaryKept: commentary }

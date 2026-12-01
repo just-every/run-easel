@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5bb01a1dff019deee985e7fe5b6dc2a755f01083b45dff0b4ffa9e47fde9b654",
+      "sha256": "e122297c54c9305b7188d9aea07960520cf5b35d4856ccbeff8ec01d1b61b15c",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "2dd9e2ca78ecaf6e8b072ed14a666b9f7c17df9ee9db8c3d6f97b307af234075",
+      "sha256": "60ac87fe2007cca47569914e4cc47e819ed7c8b18906ff902f755d8b1057b3d2",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e2f97a959f23cfc42c1253affed626720d3db446bcd66de8bc967c51ff5e6cc3",
+      "sha256": "9b360aac10b388665d3e06d59904101f893ea8dc9df4e0a7b741c130c5c3dca6",
       "executable": false
     },
     "DEMO.md": {
@@ -2847,7 +2847,7 @@
       "executable": false
     },
     "src/easel/pack-body.ts": {
-      "sha256": "b852d95ee71f0a798861d14d9330e9b1bb37c945340bed23472faf5cee33403e",
+      "sha256": "3009c450c5563c3961a4ba3e230dabb5cdb594ea48558d806f0fa3585d95cafc",
       "executable": false
     },
     "src/easel/pack-documents.ts": {
@@ -3031,7 +3031,7 @@
       "executable": false
     },
     "src/easel/review.ts": {
-      "sha256": "622320e532dc91dbec3559882fd3254d7b7b17b406604bdde781d0458ed34af9",
+      "sha256": "d70932cb8398fe22c9767724650f834a859fb47625c3295a5b044414f42bed22",
       "executable": false
     },
     "src/easel/sandboxes.ts": {
@@ -6039,7 +6039,7 @@
       "executable": false
     },
     "src/ui/review.tsx": {
-      "sha256": "70a9fbc4ae204cafd4b5a8e16a21a881d6ebc620ff2b56b2887e6e173841eaac",
+      "sha256": "243f8b7a49d5e28ec49e904ccbfbca0c04c75ffd991824576ef009be6061e5b8",
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
@@ -7095,7 +7095,7 @@
       "executable": false
     },
     "tests/variance-commentary.test.mjs": {
-      "sha256": "03c0cade422a7ab02b46a92660c4cd83bd23cb5078d4666c9c6616443fac0f2d",
+      "sha256": "6c564137af9da342ae8e58fb8e21c79688e72799576ffff9210737ae08cc2abd",
       "executable": false
     },
     "tests/weekly-cash-browser.mjs": {

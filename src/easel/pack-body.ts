@@ -43,11 +43,12 @@ function periodRows(parts: Rows[], months: string[]): Rows {
   const mine = parts.map((p, i) => ({ month: months[i], row: p.rows.find(r => r.key === key) }))
   const first = mine.find(x => x.row)!.row!
   const actual = sum(mine.map(x => x.row?.actual ?? 0)), budget = sum(mine.map(x => x.row?.budget ?? 0))
-  const confirmed = mine.filter(x => x.row?.explanation?.status === 'confirmed' && !first.payroll)
+  const confirmed = mine.filter(x => x.row?.explanation?.status === 'confirmed' && !x.row.payroll)
   const variances = actual - budget
   return { ...first, actual, budget, variance: variances, favourable: variances === 0 ? null : first.lineType === 'revenue' ? variances > 0 : variances < 0,
+   payroll: mine.every(x => !x.row || x.row.payroll),
    priorForecast: mine.every(x => x.row?.priorForecast !== null && x.row?.priorForecast !== undefined) ? sum(mine.map(x => x.row!.priorForecast!)) : null,
-   citations: mine.flatMap(x => x.row?.citations ?? []),
+   citations: mine.flatMap(x => x.row && !x.row.payroll ? x.row.citations : []),
    explanation: confirmed.length ? { text: confirmed.map(x => `${monthLabel(x.month)}: ${x.row!.explanation!.text}`).join(' '), status: 'confirmed', citationIds: confirmed.flatMap(x => x.row!.explanation!.citationIds ?? []), confirmedBy: [...new Set(confirmed.map(x => x.row!.explanation!.confirmedBy))].join(', ') } : null,
    comparisons: (first.comparisons ?? []).map((cmp: Data, i: number) => ({ id: cmp.id, amount: sumOrNull(mine.map(x => x.row ? x.row.comparisons[i].amount : 0)), variance: sumOrNull(mine.map(x => x.row ? x.row.comparisons[i].variance : 0)) })) } as Rows['rows'][number]
  })
@@ -111,7 +112,7 @@ export async function packNumbers(c: Context, pack: Data) {
   // Pack audience projections omit private native definitions and individual pay detail.
   variances: v.rows.map(r => ({ line: r.lineName, department: r.departmentName, actual: r.actual, budget: r.budget, priorForecast: r.priorForecast, variance: r.variance, favourable: r.favourable,
    explanation: !r.payroll && r.explanation?.status === 'confirmed' ? { text: r.explanation.text, status: r.explanation.status, citationIds: r.explanation.citationIds ?? [], confirmedBy: r.explanation.confirmedBy ?? null } : null,
-   evidence: [...allLines(s), ...budget.body.lines].some(l => l.id === r.line && l.payroll) ? [] : r.citations.map((x: Data) => `${x.file} line ${x.line}`) })),
+   evidence: r.payroll ? [] : r.citations.map((x: Data) => `${x.file} line ${x.line}`) })),
   sources: batches,
  }
  const figures = { currency: numbers.currency, lines: numbers.lines, profit: numbers.profit, cash: numbers.cash, kpis: numbers.kpis, charts: numbers.charts, versions: numbers.versionComparison, variances: numbers.variances.map(r => [r.line, r.department, r.actual, r.budget, r.priorForecast]), balanceSheet: numbers.balanceSheet ?? null, cashFlow: numbers.cashFlow ?? null, contracts: numbers.contracts?.months ?? null, sources: batches.map(b => [b.file, b.sha256]) }

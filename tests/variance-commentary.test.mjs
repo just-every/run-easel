@@ -47,7 +47,8 @@ test('AGENT-007 department owners can edit and confirm a cited ledger draft, and
  assert.ok(january.rows.find(r => r.department === sales.id).suggestedExplanation, 'Material unbudgeted actuals can be drafted')
  for (const line of [travel, supplies, insurance, salary]) assert.equal(january.rows.find(r => r.line === line.id).suggestedExplanation, null, line.name)
  assert.ok((await h.get('/api/easel/variance/2026-01', board)).rows.every(r => r.citations.length === 0 && !r.suggestedExplanation))
- const explanation = { month: '2026-01', line: cloud.id, department: eng.id, text: `${ownRow.suggestedExplanation.text} Engineering verified the compute invoice.`, citationIds: [id, id] }
+ const reviewedNote = 'Engineering verified the compute invoice.'
+ const explanation = { month: '2026-01', line: cloud.id, department: eng.id, text: `${ownRow.suggestedExplanation.text} ${reviewedNote}`, citationIds: [id, id] }
  const saved = await h.command('explanation', explanation, author)
  assert.deepEqual(saved.citationIds, [id]); assert.equal(saved.status, 'draft')
  // The same refusal applies to invented rows and real rows in another scope.
@@ -65,6 +66,9 @@ test('AGENT-007 department owners can edit and confirm a cited ledger draft, and
  const savedRow = (await h.get('/api/easel/variance/2026-01', author)).rows.find(r => r.key === row.key)
  assert.equal(savedRow.suggestedExplanation, null)
  assert.equal(savedRow.explanation.text, explanation.text)
+ await h.command('explanation', { ...explanation, expectedRevision: null }, author, 409)
+ await h.command('explanation', { ...explanation, expectedRevision: savedRow.explanationRevision }, author)
+ await h.command('explanation-confirm', { ...explanation, expectedRevision: savedRow.explanationRevision }, author, 409)
  // Public MCP clients use the same source checker and cannot confirm drafts.
  const mcp = async args => (await h.send('/api/easel/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'explanation', arguments: args } }, author)).value
  assert.equal((await mcp({ ...explanation, citationIds: ['synthetic-invented-model-row'] })).result.isError, true)
@@ -79,19 +83,20 @@ test('AGENT-007 department owners can edit and confirm a cited ledger draft, and
  const published = await h.command('pack-publish', { pack: pack.id })
  const frozen = await h.get(`/api/easel/snapshot/${published.snapshot}`, board)
  assert.equal(frozen.body.variances.find(r => r.line === 'Cloud' && r.department === 'Engineering').explanation, null)
- const documents = async (packId, excluded) => {
+ const documents = async (packId, includesNote) => {
   for (const format of ['html', 'csv', 'xlsx']) {
    const response = await h.mf.dispatchFetch(h.origin + `/api/easel/pack/${packId}/document.${format}`, { headers: { cookie: board } })
    assert.equal(response.status, 200)
    const text = format === 'xlsx' ? JSON.stringify((await readWorkbook(await response.arrayBuffer())).worksheets.map(s => s.getSheetValues())) : await response.text()
-   assert.ok(!text.includes(excluded), `${format} excludes unconfirmed narrative`)
+   assert.equal(text.includes(reviewedNote), includesNote, `${format} reflects confirmation at publication`)
   }
  }
- await documents(pack.id, explanation.text)
+ await documents(pack.id, false)
  // Confirmation does not retrofit an already published immutable pack.
- await h.command('explanation-confirm', { month: explanation.month, line: cloud.id, department: eng.id }, author)
+ const latest = (await h.get('/api/easel/variance/2026-01', author)).rows.find(r => r.key === row.key)
+ await h.command('explanation-confirm', { month: explanation.month, line: cloud.id, department: eng.id, expectedRevision: latest.explanationRevision }, author)
  assert.deepEqual(await h.get(`/api/easel/snapshot/${published.snapshot}`, board), frozen)
- await documents(pack.id, explanation.text)
+ await documents(pack.id, false)
  const next = await h.command('pack-create', { month: '2026-01' })
  // Confirmation cannot authorize a later pack against differently mapped sources.
  await h.command('account-map', { account: '500', target: travel.id })
@@ -104,11 +109,71 @@ test('AGENT-007 department owners can edit and confirm a cited ledger draft, and
  const commentary = confirmedSnapshot.body.variances.find(r => r.line === 'Cloud' && r.department === 'Engineering').explanation
  assert.equal(commentary.text, explanation.text); assert.equal(commentary.status, 'confirmed')
  assert.deepEqual(commentary.citationIds, [id]); assert.equal(commentary.confirmedBy, 'engineering@example.test')
- const html = await h.send(`/api/easel/pack/${next.id}/document.html`, undefined, board)
- assert.ok(html.text.includes(explanation.text))
+ await documents(next.id, true)
  // Human-written commentary remains supported without structured citations.
  const manual = await h.command('explanation', { ...explanation, text: 'Finance reviewed the cost change', citationIds: undefined })
  assert.deepEqual(manual.citationIds, []); assert.equal(manual.status, 'draft')
+})
+
+test('AGENT-007 keeps draft commentary in its forecast and pay evidence out of published packs', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Forecast review', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = (await h.command('department', { name: 'Engineering' })).id
+ const line = (await h.command('line', { name: 'Staffing', type: 'operating-expense' })).id
+ const author = await h.person('department@example.test', 'contributor', [department], false)
+ const board = await h.person('reader@example.test', 'viewer')
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const alternative = await h.command('branch', { from: budget.id, name: 'Alternative budget', budget: true })
+ const approve = async (scenario, amount) => {
+  await h.command('expense', { scenario, name: 'Staffing agency', department, line, kind: 'recurring', start: '2026-01', amount })
+  const { forecast } = await h.command('approve-budget', { scenario, revision: (await h.get(`/api/easel/scenario/${scenario}`)).scenario.revision })
+  return forecast.id
+ }
+ const official = await approve(budget.id, '1000'), alternate = await approve(alternative.id, '800')
+ await h.command('position', { scenario: alternate, department, line, title: 'February hire', annualSalary: '24000', start: '2026-02', end: '2026-02' })
+ await h.command('account-map', { account: '500', target: line })
+ await h.command('department-map', { source: 'Engineering', department })
+ const body = {
+  filename: 'staffing.csv',
+  csv: 'Date,Account,Department,Amount,Description\n2026-01-31,500,Engineering,1300,Agency invoice\n2026-02-28,500,Engineering,2400,February compensation details\n2026-03-31,500,Engineering,1500,March agency invoice\n',
+  columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount', description: 'Description' },
+  dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive',
+ }
+ const preview = await h.kit('actuals', 'preview', body)
+ await h.kit('actuals', 'commit', { ...body, fingerprint: preview.fingerprint })
+ for (const scenario of [official, alternate]) for (const month of ['2026-01', '2026-02', '2026-03']) await h.command('close-month', { scenario, month })
+ const row = async (scenario, month = '2026-01', cookie = author) => (await h.get(`/api/easel/variance/${month}?scenario=${scenario}`, cookie)).rows.find(r => r.line === line && r.department === department)
+ const confirm = async (scenario, month, draft, cookie) => {
+  const target = { scenario, month, line, department }
+  await h.command('explanation', { ...target, ...draft }, cookie)
+  await h.command('explanation-confirm', target, cookie)
+ }
+ const officialDraft = (await row(official)).suggestedExplanation
+ assert.match(officialDraft.text, /budget \$1,000\.00/)
+ await confirm(official, '2026-01', officialDraft, author)
+ const alternateJanuary = await row(alternate)
+ assert.equal(alternateJanuary.explanation, null)
+ assert.match(alternateJanuary.suggestedExplanation.text, /budget \$800\.00/)
+ await confirm(alternate, '2026-01', alternateJanuary.suggestedExplanation, author)
+ assert.equal((await row(official)).explanation.text, officialDraft.text)
+ const february = await row(alternate, '2026-02')
+ assert.equal(february.payroll, true, 'The kept forecast identifies positions added after budget approval')
+ assert.deepEqual(february.citations, [])
+ assert.equal(february.suggestedExplanation, null)
+ const financeFebruary = await row(alternate, '2026-02', h.owner)
+ assert.equal(financeFebruary.suggestedExplanation, null)
+ const payNote = 'Reviewed February compensation details'
+ await confirm(alternate, '2026-02', { text: payNote, citationIds: [financeFebruary.citations[0].id] }, h.owner)
+ const publish = async body => {
+  const pack = await h.command('pack-create', body)
+  const published = await h.command('pack-publish', { pack: pack.id })
+  return (await h.get(`/api/easel/snapshot/${published.snapshot}`, board)).body.variances.find(r => r.line === 'Staffing')
+ }
+ assert.equal((await publish({ scenario: alternate, month: '2026-02' })).explanation, null)
+ const quarter = await publish({ scenario: alternate, period: 'quarter', month: '2026-03' })
+ assert.match(quarter.explanation.text, /budget \$800\.00/)
+ assert.ok(!quarter.explanation.text.includes(payNote))
+ assert.deepEqual(quarter.evidence, ['staffing.csv line 2', 'staffing.csv line 4'])
 })
 
 test('AGENT-007 opt-in model drafts reserve budget before one fixed-endpoint call and require human confirmation', async t => {
