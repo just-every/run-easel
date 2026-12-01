@@ -1,0 +1,14 @@
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -94,8 +94,8 @@
+   --rer-text: #121010;
+   --rer-muted: #61646f;
+   --rer-border: #8d909a;
+-  --rer-focus: #f30270;
++  --rer-focus: #245b3b;
+   --rer-link: #121010;
+-  --rer-accent: #121010;
++  --rer-accent: #245b3b;
+   --rer-accent-text: #ffffff;
+   --rer-radius: 6px;

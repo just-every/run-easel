@@ -38,7 +38,7 @@ try {
   await settings.getByLabel('Planning line', { exact: true }).selectOption(line.id)
   await settings.getByLabel('Line account group', { exact: true }).selectOption(operating.id)
   await save('line-hierarchy', () => settings.getByRole('button', { name: 'Assign line to account group', exact: true }).click())
-  await settings.getByLabel('Source dimension kind', { exact: true }).selectOption('class')
+  await settings.getByLabel('Source dimension kind', { exact: true }).fill('class')
   await settings.getByLabel('Source member value', { exact: true }).fill(`East-${width}`)
   await settings.getByLabel('Mapped member', { exact: true }).selectOption(east.id)
   await save('dimension-map', () => settings.getByRole('button', { name: 'Save source dimension rule', exact: true }).click())
