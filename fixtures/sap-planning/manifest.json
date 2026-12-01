@@ -1,8 +1,15 @@
 {
   "files": [{ "name": "FY26-FactData.csv" }],
-  "options": { "currency": "USD", "entity": "1000" },
+  "options": {
+    "currency": "USD",
+    "entity": "1000",
+    "columns": {
+      "version": "VersionID", "date": "DateID", "account": "AccountID",
+      "department": "CostCenterID", "entity": "CompanyCodeID", "currency": "CurrencyID"
+    }
+  },
   "mapping": {
-    "levels": { "Commercial, North": "create", "Équipe \"Nord\"": "create" },
+    "levels": { "CC_NORTH": { "name": "Commercial, North" }, "CC_NORDE": { "name": "Équipe \"Nord\"" } },
     "accounts": {
       "400100": { "name": "Subscription revenue", "type": "revenue" },
       "620200": { "name": "Marketing programs", "type": "operating-expense" }

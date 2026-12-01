@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "3289db57b1892a2335fbbb11283b75462b3b2857f9a4045ff198da2e2e5be98e",
+      "sha256": "6fa919c0f4d328c04e1cf24707a7cfad3be55b482543f694188bd0a2c0216189",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -495,11 +495,11 @@
       "executable": false
     },
     "fixtures/sap-planning/FY26-FactData.csv": {
-      "sha256": "f9a01f580079fa03486f29a88b828206a7d2ccbe53196e7c42dbf92de96d75da",
+      "sha256": "b5ed863c61caeee5d3e17624bacacfc4075ab9ef600da361d70c0eb4fca354cd",
       "executable": false
     },
     "fixtures/sap-planning/manifest.json": {
-      "sha256": "e634ced8b2a656dd93c67b91135aef7efcc6c10dc200471e62f14a8e8db823ec",
+      "sha256": "8617c2008a21df2b2c1a82c9612f0872019deccb137a16180cadda0336526f72",
       "executable": false
     },
     "IMPORTING.md": {
@@ -2759,7 +2759,7 @@
       "executable": false
     },
     "src/easel/move-sap-planning.ts": {
-      "sha256": "ab7a33b337649e3675fe6d5e7d09eafaaa9a2ace7828699c4448b05a195649e0",
+      "sha256": "d10d66b997639b4651b8ebe357067e9c5051a79e6e973627407e3660c24d93c1",
       "executable": false
     },
     "src/easel/move-source.ts": {
@@ -7002,6 +7002,14 @@
       "sha256": "9a50239f8d99215dde85db26cf8494b361e38a4b31ef8408ef42ab6108b962d4",
       "executable": false
     },
+    "tests/sap-planning-browser.mjs": {
+      "sha256": "791af3887dacc23b970d2c2c63152e417a1baec54d389963f752394f93e2fd72",
+      "executable": false
+    },
+    "tests/sap-planning-import.test.mjs": {
+      "sha256": "4d5c4e373b35b19d09df5bd0603115baccc3857be904f42cbabf3c8fb73fc479",
+      "executable": false
+    },
     "tests/saved-reports-browser.mjs": {
       "sha256": "a96ad77c2e77b178e30d4d57fb412478fd8cab1993cb8870ae61bdf4a26764c0",
       "executable": false
@@ -7143,7 +7151,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "75e8930810891c8ad001b99882881c0fa3cfd906226a6930cc4c4216f936bfc7",
       "executable": false
     },
     "vite.config.ts": {

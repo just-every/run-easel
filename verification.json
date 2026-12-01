@@ -44,6 +44,7 @@
       "browser": true,
       "commands": [
         "pnpm exec rer build",
+        "node tests/sap-planning-browser.mjs",
         "node tests/approval-chains-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",
@@ -211,6 +212,8 @@
     "tests/rolling-forecast.test.mjs": [],
     "tests/sandboxes-browser.mjs": [],
     "tests/sandboxes.test.mjs": [],
+    "tests/sap-planning-browser.mjs": [],
+    "tests/sap-planning-import.test.mjs": [],
     "tests/saved-reports.test.mjs": [],
     "tests/spend-browser.mjs": [],
     "tests/spend.test.mjs": [],

@@ -17,17 +17,18 @@ export function parseSapPlanning(files: MoveArtifact[], options: Data, currency:
   const { headers, rows } = readSapCsv(file)
   rowsRead += rows.length
   requireThat(rowsRead <= 5000, 'Split SAP exports into bundles of at most 5,000 CSV rows')
-  const heading = (key: string, fallback: string) => {
-   const name = text(columns[key] ?? fallback, `SAP ${key} heading`)
+  const heading = (key: string, ...defaults: string[]) => {
+   const name = text(columns[key] ?? defaults.find(name => headers.includes(name)) ?? defaults[0], `SAP ${key} heading`)
    requireThat(headers.includes(name), `${file.name}: missing SAP heading ${name}`)
    return name
   }
-  const versionColumn = heading('version', 'Version'), accountColumn = heading('account', 'Account')
-  const dateColumn = heading('date', 'Date'), amountColumn = heading('amount', 'SignedData')
-  const departmentColumn = columns.department !== undefined || headers.includes('CostCenter') ? heading('department', 'CostCenter') : undefined
-  const currencyColumn = columns.currency !== undefined || headers.includes('Currency') ? heading('currency', 'Currency') : undefined
-  const entityHeaders = headers.filter(name => /^(company|companycode|entity|legalentity)$/i.test(name.replaceAll(/[ _-]/g, '')))
-  const entityColumn = columns.entity !== undefined || entityHeaders.length ? heading('entity', entityHeaders[0]) : undefined
+  const optionalHeading = (key: string, ...defaults: string[]) => columns[key] !== undefined || defaults.some(name => headers.includes(name)) ? heading(key, ...defaults) : undefined
+  const versionColumn = heading('version', 'Version', 'VersionID'), accountColumn = heading('account', 'Account', 'AccountID')
+  const dateColumn = heading('date', 'Date', 'DateID'), amountColumn = heading('amount', 'SignedData')
+  const departmentColumn = optionalHeading('department', 'CostCenter', 'CostCenterID')
+  const currencyColumn = optionalHeading('currency', 'Currency', 'CurrencyID')
+  const entityHeaders = headers.filter(name => /^(company|companycode|entity|legalentity)(id)?$/i.test(name.replaceAll(/[ _-]/g, '')))
+  const entityColumn = optionalHeading('entity', ...entityHeaders)
   requireThat(entityHeaders.every(name => name === entityColumn), `${file.name}: export only one company dimension`)
   requireThat(Boolean(entityColumn) === (options.entity !== undefined), `${file.name}: pair the SAP company heading with options.entity, or export just one company without that heading`)
   const entity = entityColumn && text(options.entity, 'SAP company member ID')
