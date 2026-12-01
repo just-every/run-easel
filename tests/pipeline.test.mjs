@@ -19,7 +19,7 @@ test('REV-001 quarterly stage totals count accepted deals once and follow review
   const preview=await post('pipeline/preview',body)
   await post('pipeline/stage',body)
   const held=await summary()
-  assert.match(held.unavailable,/await finance review/)
+  assert.match(held.unavailable,/await finance (?:review|acceptance)/)
   assert.ok(held.quarters.every(q=>q.stages.length===0))
   await post('pipeline/accept',{...body,digest:preview.digest,reason:'Reviewed stage probability and close-date assumption'})
   return summary()
@@ -42,6 +42,19 @@ test('REV-001 quarterly stage totals count accepted deals once and follow review
  const slipped=await update('override',31)
  assert.deepEqual(stages(slipped,'FY2026 Q2'),[])
  assert.deepEqual(stages(slipped,'FY2026 Q3'),[overridden],'June 25 maps to the reviewed July Salesforce period')
+
+ // Portable backups keep the accepted records but omit sealed provider credentials.
+ await h.db.prepare("DELETE FROM e_connection_secrets WHERE id='pipeline-salesforce'").run()
+ const restored=await summary()
+ assert.match(restored.unavailable,/Reconnect and review/)
+ assert.ok(restored.quarters.every(q=>q.stages.length===0))
+ assert.equal((await h.get(path)).deals.length,2,'historical detail survives without credentials')
+ assert.equal((await h.get('/api/easel/connections/pipeline/salesforce')).connected,false)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const reconnected=await summary()
+ assert.match(reconnected.unavailable,/Review and accept the connected CRM source/)
+ assert.ok(reconnected.quarters.every(q=>q.stages.length===0))
+ assert.deepEqual(await update('override',31),slipped,'a fresh acceptance restores the same totals')
 })
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
@@ -322,6 +335,9 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.stepUp();const token=await post('tokens/issue',{label:'CRM native fence proof',kind:'personal',scope:'write'})
  const refused=await h.mf.dispatchFetch(`${h.origin}/api/easel/connections/pipeline/hubspot/disconnect`,{method:'POST',headers:{authorization:`Bearer ${token.token}`,origin:h.origin,'content-type':'application/json'},body:'{}'})
  assert.equal(refused.status,403,'a write token never administers provider custody')
+ const tokenRead=await h.mf.dispatchFetch(`${h.origin}/api/easel/pipeline/${f.scenario}`,{headers:{authorization:`Bearer ${token.token}`}})
+ assert.equal(tokenRead.status,200)
+ assert.equal((await tokenRead.json()).quarterly,undefined,'a finance write token receives no company-wide stage totals')
  await post('connections/pipeline/orbit/connect',{key:'synthetic-orbit-key',currency:'USD',consent:true,readOnly:true})
  await post('pipeline/sources',{provider:'orbit',scenario:f.scenario,revision:(await view()).scenario.revision},h.owner,502)
  assert.match((await h.get('/api/easel/connections/pipeline/orbit')).error,/does not expose close date, owner and product/)

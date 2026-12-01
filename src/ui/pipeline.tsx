@@ -33,7 +33,18 @@ export function Pipeline({state,refresh}:Shared){
  const [oauth,setOauth]=useState(false)
  const [status,setStatus]=useState<D|null>(null),[view,setView]=useState<D|null>(null),[source,setSource]=useState<D|null>(null),[review,setReview]=useState<D|null>(null),[staged,setStaged]=useState(false),[error,setError]=useState('')
  const sc=state.scenarios.find((s:D)=>s.id===scenario),name=providers.find(p=>p.value===provider)!.label
- const load=async()=>{setStatus(await api(`connections/pipeline/${provider}`));if(scenario)setView(await api(`pipeline/${scenario}`))}
+ const load=async()=>{
+  const [nextStatus,nextView]=await Promise.all([api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):null])
+  setStatus(nextStatus);setView(nextView)
+ }
+ const sourceAction=async(op:string,body:D)=>{
+  try{return await post(`pipeline/${op}`,body)}
+  catch(error){
+   // A failed provider read or incomplete journal can put the source on hold.
+   await load().catch(()=>setView(null))
+   throw error
+  }
+ }
  useEffect(()=>{let live=true;setSource(null);setReview(null);setStaged(false);setError('');Promise.all([api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):Promise.resolve(null)]).then(([s,v])=>{if(live){setStatus(s);setView(v)}},e=>{if(live)setError(e.message)});return()=>{live=false}},[provider,scenario,sc?.revision])
  const previous=view?.reviews?.find((r:D)=>r.provider===provider)
  const quarterly=view?.scenario===scenario ? view?.quarterly : null
@@ -64,14 +75,14 @@ export function Pipeline({state,refresh}:Shared){
    <h2>Review pipeline</h2>
    <label>Pipeline scenario<select aria-label="Pipeline scenario" value={scenario} onChange={e=>setScenario(e.target.value)}>{scenarios.map((s:D)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    {quarterly ? <QuarterlyStages key={scenario} summary={quarterly} currency={state.workspace.currency}/> : view?.blocked&&<p role="status">{view.blocked}</p>}
-   <Action label={`Read ${name} deals`} run={async()=>{try{setSource(await post('pipeline/observe',{provider,scenario,revision:sc.revision}));setReview(null);setStaged(false)}finally{await load()}}}/>
+   <Action label={`Read ${name} deals`} run={async()=>{setSource(await sourceAction('observe',{provider,scenario,revision:sc.revision}));setReview(null);setStaged(false);await load()}}/>
    {source&&<Form key={`${provider}:${scenario}:${JSON.stringify(source)}`} submit="Preview weighted pipeline" onSubmit={async v=>{
     const body={provider,scenario,revision:sc.revision,nextExpectedAt:new Date(v.nextExpectedAt).toISOString(),coverageTarget:v.coverageTarget,
      stages:source.stages.map((s:D,i:number)=>({stage:s.id,mode:v[`stage-mode-${i}`],probability:v[`stage-probability-${i}`],slippageDays:Number(v[`stage-days-${i}`])})),
      products:[...new Set(source.deals.flatMap((d:D)=>d.products.length?d.products.map((p:D)=>p.product):['*']))].sort().map((product,i)=>({product,line:v[`product-line-${i}`],department:v[`product-department-${i}`],rule:v[`product-rule-${i}`],termMonths:Number(v[`product-term-${i}`]),termSource:v[`product-source-${i}`],dsoDays:Number(v[`product-dso-${i}`])})),
      owners:[...new Set(source.deals.map((d:D)=>d.owner))].sort().map((owner,i)=>({owner,position:v[`owner-position-${i}`]??'',member:v[`owner-member-${i}`]??''})),
      periods:source.periods.map((p:D,i:number)=>({period:p.id,month:v[`period-${i}`]}))}
-    const result=await post('pipeline/preview',body);setReview({...result,body});setStaged(false)
+    const result=await sourceAction('preview',body);setReview({...result,body});setStaged(false)
    }}>
     <div className="wide"><h3>Stage assumptions</h3><p>Closed won deals use 100%; closed lost deals use 0%. Slippage applies to open deals. Every accepted assumption keeps its source version.</p></div>
     {source.stages.map((s:D,i:number)=>{const old=previous?.assumptions.stages.find((x:D)=>x.id===s.id);return <fieldset className="wide" key={s.id}><legend>{s.name} · CRM {s.probabilityBps===null?'unavailable':`${decimalText(s.probabilityBps)}%`}</legend>
@@ -101,9 +112,9 @@ export function Pipeline({state,refresh}:Shared){
     <Table caption="Weighted CRM bookings" heads={['Deal / product','Booking period','Weighted bookings','Source arithmetic']}>{review.bookings.map((r:D,i:number)=><tr key={i}><th scope="row">{r.deal} / {r.product}</th><td>{r.month}</td><td className="num">{money(r.amountCents,state.workspace.currency)}</td><td className="wrap">{r.trace}</td></tr>)}</Table>
     <details><summary>Source changes and affected records</summary><p>Working scenarios: {review.impacts.scenarios.map((r:D)=>r.name).join(', ')}. Reports: {review.impacts.reports.map((r:D)=>r.name).join(', ')||'None'}. {review.impacts.packs.length} packs retain their captures; {review.impacts.alerts.length} alert rules depend on the source.</p><ul>{review.changes.map((c:D)=><li key={c.origin}><strong>{c.after?.name??c.before?.name}</strong>: {c.before?`${c.before.start} · ${money(c.before.contractValueCents,state.workspace.currency)} · ${c.before.pipeline.stageName}`:'New source'} → {c.after?`${c.after.start} · ${money(c.after.contractValueCents,state.workspace.currency)} · ${c.after.pipeline.stageName}`:'removed from CRM'}</li>)}</ul></details>
     {review.closedChangeOrigins.length>0&&<p role="status">{review.closedChangeOrigins.length} changes touch closed booking periods. Review their future planning effects; accepted actuals and frozen captures keep their recorded values. Any receipt or recognition difference remains visible.</p>}
-    {!staged?<Action label="Stage source changes" run={async()=>{await post('pipeline/stage',review.body);setStaged(true);await load()}}/>:<Form submit="Accept reviewed pipeline" onSubmit={async v=>{await post('pipeline/accept',{...review.body,digest:review.digest,reason:v.reason,reviewedClosedChanges:v.reviewedClosedChanges});setSource(null);setReview(null);setStaged(false);await refresh();await load()}}><Field label="Finance source-review reason" name="reason" type="textarea"/>{review.closedChangeOrigins.length>0&&<Field label="I reviewed the closed-period changes and approve their future planning effects" name="reviewedClosedChanges" type="checkbox"/>}</Form>}
+    {!staged?<Action label="Stage source changes" run={async()=>{await sourceAction('stage',review.body);setStaged(true);await load()}}/>:<Form submit="Accept reviewed pipeline" onSubmit={async v=>{await sourceAction('accept',{...review.body,digest:review.digest,reason:v.reason,reviewedClosedChanges:v.reviewedClosedChanges});setSource(null);setReview(null);setStaged(false);await refresh();await load()}}><Field label="Finance source-review reason" name="reason" type="textarea"/>{review.closedChangeOrigins.length>0&&<Field label="I reviewed the closed-period changes and approve their future planning effects" name="reviewedClosedChanges" type="checkbox"/>}</Form>}
    </div>}
-   {!!view?.imports?.length&&<div><h3>Pipeline import journal</h3><p>Undo restores exact imported inputs and refuses changed rows or closed booking periods. Review the current CRM source after reversal.</p>{view!.imports.filter((i:D)=>i.provider===provider).sort((a:D,b:D)=>(b.acceptedRevision??Infinity)-(a.acceptedRevision??Infinity)).map((i:D)=><div key={i.id}><p>{i.createdAt} · {i.status}</p>{['importing','undoing'].includes(i.status)?<Action label="Resume pipeline import" run={async()=>{await post('pipeline/'+(i.status==='undoing'?'undo':'resume'),{id:i.id,revision:view!.revision});await refresh();await load()}}/>:i.status==='accepted'&&i.acceptedRevision===Math.max(...view!.imports.filter((r:D)=>r.provider===provider&&r.status==='accepted').map((r:D)=>r.acceptedRevision))&&<Action label="Undo pipeline import" kind="danger" run={async()=>{await post('pipeline/undo',{id:i.id,revision:view!.revision});await refresh();await load()}}/>}</div>)}</div>}
+   {!!view?.imports?.length&&<div><h3>Pipeline import journal</h3><p>Undo restores exact imported inputs and refuses changed rows or closed booking periods. Review the current CRM source after reversal.</p>{view!.imports.filter((i:D)=>i.provider===provider).sort((a:D,b:D)=>(b.acceptedRevision??Infinity)-(a.acceptedRevision??Infinity)).map((i:D)=><div key={i.id}><p>{i.createdAt} · {i.status}</p>{['importing','undoing'].includes(i.status)?<Action label="Resume pipeline import" run={async()=>{await sourceAction(i.status==='undoing'?'undo':'resume',{id:i.id,revision:view!.revision});await refresh();await load()}}/>:i.status==='accepted'&&i.acceptedRevision===Math.max(...view!.imports.filter((r:D)=>r.provider===provider&&r.status==='accepted').map((r:D)=>r.acceptedRevision))&&<Action label="Undo pipeline import" kind="danger" run={async()=>{await sourceAction('undo',{id:i.id,revision:view!.revision});await refresh();await load()}}/>}</div>)}</div>}
    {view&&<><h3>Last accepted pipeline</h3><Table caption="Accepted weighted pipeline" heads={['Deal','Stage','Booking period','Weighted amount']}>{view.deals.map((d:D)=><tr key={d.id}><th scope="row">{d.name}<small style={{display:'block'}}>{d.provider} · {d.deal}</small></th><td>{d.stage} · {decimalText(d.probabilityBps)}% {d.closed?'closed outcome':d.mode==='override'?'finance override':'CRM'}</td><td>{d.month}</td><td className="num">{money(d.weightedCents,state.workspace.currency)}</td></tr>)}</Table></>}
   </section>
  </>

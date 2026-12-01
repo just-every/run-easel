@@ -15,9 +15,12 @@ export function pipelineAuthority(c: Context) {
  requireThat(!c.x.actor.token && !c.x.actor.agent && !c.x.actor.scheduler && !scopedReader(c.x), 'Use a company-wide native finance session for CRM administration and pulls', 403)
 }
 const ownerAction = (p: string) => p === 'hubspot' ? 'Uninstall Easel in HubSpot Settings → Integrations → Connected apps.' : p === 'salesforce' ? 'Revoke Easel in Salesforce Settings → Connected Apps OAuth Usage.' : 'Revoke this scoped token in Orbit API credentials.'
+export async function hasPipelineCredential(c: Context, provider: string) {
+ return !!await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind(pipelineId(provider)).first()
+}
 export async function pipelineStatus(c: Context, name: unknown) {
  pipelineAuthority(c); const p = pipelineProvider(name), id = pipelineId(p), row = find(c.s,'connection',id)
- const secret = await c.db.prepare('SELECT id FROM e_connection_secrets WHERE id=?').bind(id).first()
+ const secret = await hasPipelineCredential(c,p)
  return { ...row, provider:p, connected:!!(row?.connected && secret), scope:p === 'orbit' ? 'deal.read; explicitly scoped deal records' : 'Read-only deals, stages and products; Salesforce fiscal periods', schedule:'Manual reviewed pulls', ownerAction:ownerAction(p),
   error: row?.connected && !secret ? 'Reconnect after restore; CRM credentials are excluded from archives' : row?.error ?? null }
 }
@@ -66,7 +69,7 @@ export async function pipelineConnection(c: Context, env: Bindings, name: unknow
   c.activity.push({action:'pipeline-disconnected',record:id,detail:{providerRevocation,localCredentialDeleted:true}})
   return {extra:[c.db.prepare('DELETE FROM e_connection_secrets WHERE id IN (?,?)').bind(id,id+'-pending')]}
  }
- requireThat(!prior?.connected,'Disconnect before replacing a CRM grant',409)
+ requireThat(!prior?.connected || !await hasPipelineCredential(c,p),'Disconnect before replacing a CRM grant',409)
  let key: PipelineKey
  if (op === 'complete') {
   const pending = await stored(c,env,p,true), k = pending.key
