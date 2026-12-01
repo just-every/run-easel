@@ -70,7 +70,9 @@ export async function dashboardView(c: Context, id: unknown) {
   completeCash,
   firstFloorBreach: completeCash ? health.firstFloorBreach : null,
   firstRunwayBreach: completeCash ? health.firstRunwayBreach : null,
-  checks: Object.fromEntries(health.months.filter(row => cashMonths.has(row.month)).map(row => [row.month, { floorBreached: row.floorBreached, runwayBreached: row.runwayBreached }])),
+  checks: Object.fromEntries(health.months.filter(row => cashMonths.has(row.month)).map(row => [row.month, {
+   runwayHundredths: row.runwayHundredths, floorBreached: row.floorBreached, runwayBreached: row.runwayBreached,
+  }])),
  }
  const layout = find(c.s, 'dashboard-layout', `${dashboard.id}|${c.x.actor.email}`)
  // A revised definition changes the available widgets. A stale personal

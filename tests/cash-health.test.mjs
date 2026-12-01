@@ -59,7 +59,16 @@ test('FIN-005 scenarios, proposals, comparisons, shared dashboards and Excel che
  assert.equal(shared.firstFloorBreach, health.firstFloorBreach)
  assert.equal(shared.firstRunwayBreach, health.firstRunwayBreach)
  assert.deepEqual(shared.agreement, { floorCents: 50000000, runwayMinimumHundredths: 325, currency: 'USD' })
- assert.deepEqual(shared.checks, Object.fromEntries(health.months.map(m => [m.month, { floorBreached: m.floorBreached, runwayBreached: m.runwayBreached }])))
+ assert.deepEqual(shared.checks, Object.fromEntries(health.months.map(m => [m.month, {
+  runwayHundredths: m.runwayHundredths, floorBreached: m.floorBreached, runwayBreached: m.runwayBreached,
+ }])))
+ const region = await h.command('dimension', { name: 'Region' })
+ const east = await h.command('dimension-member', { dimension: region.id, name: 'East' })
+ const scopedViewer = await h.person('regional-board@example.test', 'viewer')
+ await h.command('member', { email: 'regional-board@example.test', name: 'Regional board', role: 'viewer', dimensionMembers: { [region.id]: [east.id] } })
+ const scopedView = await readDashboard(dashboard, scopedViewer)
+ assert.equal(scopedView.cashWarnings, null)
+ assert.ok(scopedView.rows.every(row => row.closingCash === null && row.burn === null && row.runway === null))
  const departmentDashboard = await h.command('dashboard-save', { name: 'Operations outlook', scenario: downside.id, audience: 'department', department: dept.id, widgets: [{ metric: 'closingCash', display: 'tile' }] })
  const departmentView = await readDashboard(departmentDashboard, sales)
  assert.equal(departmentView.cashWarnings, null)

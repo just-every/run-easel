@@ -62,7 +62,11 @@ function CashWarnings({ warnings, rows, currency }: { warnings: D; rows: D[]; cu
    <p>Current agreed cash floor: {money(warnings.agreement.floorCents, currency)}. Runway minimum: {decimalText(warnings.agreement.runwayMinimumHundredths)} months.</p>
    <p>First below cash floor: {first(warnings.firstFloorBreach)}. First below runway minimum: {first(warnings.firstRunwayBreach)}.</p>
    <Table caption="Cash floor and runway checks by month" heads={['Month', 'Closing cash', 'Runway', 'Cash floor', 'Runway minimum']}>
-    {rows.map(row => <tr key={row.month}><th scope="row">{monthLabel(row.month)}</th><td className="num">{row.closingCash === null ? 'Unavailable' : valueText(row, 'closingCash', currency)}</td><td className="num">{row.closingCash === null ? 'Unavailable' : valueText(row, 'runway', currency)}</td>{check(warnings.checks[row.month]?.floorBreached)}{check(warnings.checks[row.month]?.runwayBreached)}</tr>)}
+    {rows.map(row => {
+     const monthly = warnings.checks[row.month]
+     const runway = !monthly ? 'Unavailable' : monthly.runwayHundredths === null ? basis(row, 'runway') : `${decimalText(monthly.runwayHundredths)} months`
+     return <tr key={row.month}><th scope="row">{monthLabel(row.month)}</th><td className="num">{row.closingCash === null ? 'Unavailable' : valueText(row, 'closingCash', currency)}</td><td className="num">{runway}</td>{check(monthly?.floorBreached)}{check(monthly?.runwayBreached)}</tr>
+    })}
    </Table>
   </>}
  </section>

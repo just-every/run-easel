@@ -123,6 +123,7 @@ export async function cashHealthBrowserJourney(browser, root, origin, evidence, 
     const row = checks.filter({ has: board.page.getByRole('rowheader', { name: monthLabel(m.month), exact: true }) })
     const cells = await row.getByRole('cell').allInnerTexts()
     assert.equal(cells[0], money(m.closing))
+    assert.equal(cells[1], m.runwayHundredths === null ? (m.runwayBasis === 'cash-exhausted' ? 'Cash exhausted' : 'Not burning') : `${(m.runwayHundredths / 100).toFixed(2)} months`, m.month)
     assert.deepEqual(cells.slice(2), [check(m.floorBreached), check(m.runwayBreached)], m.month)
    }
    await noOverflow(board.page, `FIN-005 shared dashboard ${width}`)
