@@ -51,7 +51,7 @@ export const treeStyle = `
 .t-spark{position:relative;margin:14px 0 0;padding:0 0 34px 34px}
 .t-spark-plot{position:relative;height:96px;border-left:1px solid var(--hair-strong);border-bottom:1px solid var(--hair-strong)}
 .t-spark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.t-spark polyline,.t-spark line{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.t-spark path,.t-spark line{fill:none;stroke-linejoin:round;stroke-linecap:round}
 .t-spark-floor{stroke:var(--red);stroke-width:1.8;stroke-dasharray:6 5}
 .t-spark-now{stroke:var(--ink);stroke-width:2.2}
 .t-spark-old{stroke:#a6a9b3;stroke-width:2;stroke-dasharray:1 5}
