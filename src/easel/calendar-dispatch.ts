@@ -70,7 +70,7 @@ export async function deliverCalendar(ids: string[], original: Bindings, open: O
   else if (d.channel === 'email') blocked = d.kind === 'reminder' ? (task.owners.includes(d.recipient) && await eligibleOwner(c, task, d.recipient) ? '' : 'The recipient is no longer an active owner of this task')
    : ((await financeEmails(c.db)).includes(d.recipient) ? '' : 'The recipient is no longer active finance')
   else if (!(find(c.s, 'calendar-schedule', 'main')?.channels ?? []).includes(d.channel) || !(await chatReady(c, env, d.channel))) blocked = 'This chat channel is no longer turned on and configured'
-  if (blocked) { record(task?.open ? 'blocked' : 'canceled', blocked, { completedAt: c.now }); await commit(c); continue }
+  if (blocked) { record(task?.open ? 'blocked' : 'canceled', blocked, { label: blocked, completedAt: c.now }); await commit(c); continue }
   const message = d.message ?? (d.channel === 'email' ? emailFor(c, d, `${env.AUTH_ORIGIN}/app?calendar=1`) : { subject: CHAT_TEXT, text: `${CHAT_TEXT}\n${env.AUTH_ORIGIN}/app` })
   d = { ...d, message, attempts: d.attempts + 1, dispatchedAt: c.now }
   record('sending', '')

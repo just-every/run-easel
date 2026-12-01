@@ -72,7 +72,7 @@ const get = (c: Context) => preference(c, c.x.actor.email)
 export async function canReadNotification(c: Context, n: Data) {
  if (n.event === 'calendar-task') {
   const task = find(c.s, 'calendar-task', n.record)
-  return !!task && task.status === 'open' && task.owner === n.recipient && task.revision === n.taskRevision && await canRead(c, n.recipient, task.department)
+  return !!task && task.status === 'open' && task.owner === n.recipient && (task.assignmentRevision ?? task.revision) === n.taskRevision && await canRead(c, n.recipient, task.department)
  }
  if (n.event === 'approval-pending' && n.tab === 'scenarios') {
   const proposal = find(c.s, 'scenario', n.record)

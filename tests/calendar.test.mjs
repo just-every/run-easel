@@ -13,6 +13,8 @@ test('CYCLE-001 only finance can revise an open task, and a superseded reminder 
  const contributor = await h.person(owner, 'contributor', [eng.id])
  const fields = { kind: 'review-headcount', name: 'Review headcount', department: eng.id, owner, due: '2026-10-30' }
  const task = await h.command('calendar-task-save', fields)
+ const assignment = (await h.get('/api/easel/notifications', contributor)).notifications.find(n => n.record === task.id)
+ assert.ok(assignment)
  await h.command('calendar-schedule-save', { enabled: true })
  const worker = await h.mf.getWorker()
  now = '2026-10-29T13:00:00.000Z'
@@ -24,11 +26,14 @@ test('CYCLE-001 only finance can revise an open task, and a superseded reminder 
  const edit = { ...fields, id: task.id, revision: task.revision, due: '2026-11-03' }
  await h.command('calendar-task-save', edit, contributor, 403)
  const updated = await h.command('calendar-task-save', edit)
+ assert.deepEqual((await h.get('/api/easel/notifications', contributor)).notifications.filter(n => n.record === task.id).map(n => n.id), [assignment.id])
  await h.command('calendar-task-save', { ...edit, due: '2026-11-04' }, h.owner, 409)
  const sent = h.messages.length
  await h.command('calendar-delivery-retry', { id: previous.id })
  assert.equal(h.messages.length, sent)
- assert.equal((await h.get('/api/easel/calendar')).deliveries.find(d => d.id === previous.id).status, 'blocked')
+ const blocked = (await h.get('/api/easel/calendar')).deliveries.find(d => d.id === previous.id)
+ assert.equal(blocked.status, 'blocked')
+ assert.match(blocked.label ?? blocked.reason, /task schedule or department changed/)
 
  mailStatus = 200
  now = '2026-11-02T14:00:00.000Z'

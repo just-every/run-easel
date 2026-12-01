@@ -87,11 +87,15 @@ export async function calendar(c: Context, op: string, b: Data): Promise<Data | 
   const owner = text(b.owner, 'Task owner', 320).toLowerCase()
   requireThat(await eligibleOwner(c, { department, source: 'calendar' }, owner), department ? 'The owner must be an active contributor assigned to this department' : 'A company-wide task is owned by active finance (an owner or admin)')
   const id = prior?.id ?? uid()
-  put(c.s, 'calendar-task', id, { name: text(b.name ?? TASK_KINDS[kind], 'Task name'), kind, department, owner, due: b.due, status: 'open', revision: (prior?.revision ?? 0) + 1, createdBy: prior?.createdBy ?? c.x.actor.email, createdAt: prior?.createdAt ?? c.now, updatedBy: c.x.actor.email, updatedAt: c.now })
+  const name = text(b.name ?? TASK_KINDS[kind], 'Task name'), revision = (prior?.revision ?? 0) + 1
+  const sameAssignment = prior && prior.owner === owner && prior.department === department && prior.name === name
+  // Keep an assignment notice current when only the schedule changes.
+  const assignmentRevision = sameAssignment ? prior.assignmentRevision ?? prior.revision : revision
+  put(c.s, 'calendar-task', id, { name, kind, department, owner, due: b.due, status: 'open', revision, assignmentRevision, createdBy: prior?.createdBy ?? c.x.actor.email, createdAt: prior?.createdAt ?? c.now, updatedBy: c.x.actor.email, updatedAt: c.now })
   c.activity.push({ action: op, record: id, detail: { kind, department, owner, due: b.due } })
   if (!prior || prior.owner !== owner) {
-   const ids = notify(c, 'calendar-task', [owner], { title: get(c.s, 'calendar-task', id).name, tab: 'cycle', record: id, department }, { includeActor: true, nativeOnly: true })
-   for (const notice of ids) { const n = get(c.s, 'notification', notice); put(c.s, 'notification', notice, { ...n, taskRevision: get(c.s, 'calendar-task', id).revision }) }
+   const ids = notify(c, 'calendar-task', [owner], { title: name, tab: 'cycle', record: id, department }, { includeActor: true, nativeOnly: true })
+   for (const notice of ids) { const n = get(c.s, 'notification', notice); put(c.s, 'notification', notice, { ...n, taskRevision: assignmentRevision }) }
   }
   return get(c.s, 'calendar-task', id)
  }

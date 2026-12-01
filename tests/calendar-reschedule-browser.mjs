@@ -68,6 +68,14 @@ try {
   await button(row, 'Edit task').click()
   assert.equal(await field('Owner').inputValue(), originalEmail)
   assert.equal(await field('Due date').inputValue(), '2026-10-30')
+  if (width === 390) {
+   await command('member', { email: originalEmail, name: 'Original planner', role: 'contributor', departments: [engineering.id], active: false })
+   await page.reload()
+   await button(row, 'Edit task').click()
+   await calendar.getByText('The current owner is no longer eligible. Choose a new owner to save changes.', { exact: true }).waitFor()
+   assert.equal(await field('Owner').inputValue(), '')
+   assert.equal(await field('Owner').evaluate(select => select.validity.valueMissing), true)
+  }
   await field('Owner').selectOption(revisedEmail)
   await field('Due date').fill('2026-11-03')
   await noOverflow(page, `CYCLE-001 editing at ${width}`)
@@ -82,8 +90,12 @@ try {
   assert.equal(task.kind, 'review-headcount')
   edited.push(task)
  }
+ await command('member', { email: originalEmail, name: 'Original planner', role: 'contributor', departments: [engineering.id], active: true })
  assert.deepEqual((await get('calendar', original)).tasks, [])
+ assert.ok(!(await get('calendar', original)).ownersByDepartment)
  assert.deepEqual((await get('calendar', revised)).tasks.map(t => t.id).sort(), edited.map(t => t.id).sort())
+ assert.ok((await get('notifications', original)).notifications.every(n => !edited.some(t => t.id === n.record)))
+ assert.deepEqual((await get('notifications', revised)).notifications.filter(n => n.event === 'calendar-task').map(n => n.record).sort(), edited.map(t => t.id).sort())
 
  await field('Send reminders, escalations and digests').check()
  await button(calendar, 'Save reminders').click()

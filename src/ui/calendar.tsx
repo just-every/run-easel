@@ -31,7 +31,7 @@ export function PlanningCalendar({ state }: { state: D }) {
      <td className="wrap"><span className="pill">{t.open ? 'Open' : t.doneLabel}</span>{t.completedAt && <Dots as="small"><Person state={state} email={t.completedBy} /><span className="date-token">{displayDate(t.completedAt)}</span></Dots>}</td>
      <td>{t.open && t.source === 'calendar' && <>
       {finance && <button type="button" className="quiet" onClick={() => setEditing(t)}>Edit task</button>}
-      {(finance || t.owners.includes(state.me.email)) && <Action label="Mark complete" run={async () => { await command('calendar-task-complete', { id: t.id, revision: t.revision }); if (editing?.id === t.id) setEditing(null); await reload() }} />}
+      {(finance || t.owners.includes(state.me.email)) && <Action label="Mark complete" run={async () => { await command('calendar-task-complete', { id: t.id, revision: t.revision }); setEditing(current => current?.id === t.id ? null : current); await reload() }} />}
      </>}</td>
     </tr>)}
    </Table> : <p>No planning tasks for you.</p>}
@@ -42,7 +42,7 @@ export function PlanningCalendar({ state }: { state: D }) {
      <Form key={`${editing.id}:${editing.revision}`} submit="Save task changes" onSubmit={async ({ owner, due }) => {
       const { id, revision, kind, name, department } = editing
       await command('calendar-task-save', { id, revision, kind, name, department, owner, due })
-      setEditing(null)
+      setEditing(current => current === editing ? null : current)
       await reload()
      }}>
       <TaskOwnerFields department={editing.department} owners={view.ownersByDepartment[editing.department] ?? []} owner={editing.owners[0]} due={editing.due} />
@@ -81,8 +81,10 @@ function TaskForm({ state, view, saved }: { state: D; view: D; saved: () => Prom
 }
 
 function TaskOwnerFields({ department, owners, owner, due }: { department: string; owners: { name: string; email: string }[]; owner?: string; due?: string }) {
+ const ineligible = owner && !owners.some(m => m.email === owner)
+ const hint = department ? 'An active contributor assigned to this department.' : 'Active finance.'
  return <>
-  <Field key={department} label="Owner" name="owner" defaultValue={owner} options={owners.map(m => ({ value: m.email, label: `${m.name} · ${m.email}` }))} hint={department ? 'An active contributor assigned to this department.' : 'Active finance.'} />
+  <Field key={department} label="Owner" name="owner" defaultValue={ineligible ? '' : owner} options={owners.map(m => ({ value: m.email, label: `${m.name} · ${m.email}` }))} hint={ineligible ? 'The current owner is no longer eligible. Choose a new owner to save changes.' : hint} />
   <Field label="Due date" name="due" type="date" defaultValue={due} />
  </>
 }
