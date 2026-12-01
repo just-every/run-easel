@@ -1,4 +1,4 @@
-import { cashHealth } from './cash-health'
+import type { cashHealth } from './cash-health'
 import type { Calculation } from './engine'
 import { monthLabel } from './months'
 import { requireThat, type Data } from './types'
@@ -13,13 +13,13 @@ const sum = (values: number[]) => exact(values.reduce((total, value) => total + 
 
 /** The caller resolves scenario access and supplies its raw saved/calculated
  * sources server-side. Only these aggregate values leave this projection. */
-export function dashboardMetrics(view: Data, subscriptions: Data[], department: string): Data[] {
+export function dashboardMetrics(view: Data, subscriptions: Data[], department: string, cashMonths: ReturnType<typeof cashHealth>['months']): Data[] {
  const calc = view.calculation as Calculation
  const lineTypes = new Map<string, string>(view.lines.map((line: Data) => [line.id, line.type]))
  const recurring = subscriptions.filter(r => ['customers', 'seats'].includes(r.kind) &&
   lineTypes.get(r.line) === 'revenue' && (!department || r.department === department))
  const scopedCells = calc.cells.filter(cell => !department || cell.department === department)
- const cash = new Map(cashHealth(calc.cash, calc.actualsThrough, calc.currency).months.map(row => [row.month, row]))
+ const cash = new Map(cashMonths.map(row => [row.month, row]))
  const missing = new Set(calc.months.filter(month => calc.warnings.includes(`${monthLabel(month)} is closed but has no accepted actuals`)))
  const firstMissing = calc.months.find(month => missing.has(month))
 

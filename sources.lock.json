@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e0abbeacfe5e09d2ca3d391f5e86a36f9858160754362dc47255b1841fae38c9",
+      "sha256": "0420264f2f3b20a25cf8e973c2c264be03fae4f4a8d7d630c0d91880a675eb33",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "11436d614f848ee8aeccc7083785a47cb5ddb104f543bb5f6eda0148d053c86c",
+      "sha256": "c93da3a74117a4ce0b598c8beb35511b50671c12786aefad59bdb8024c0cb205",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3263ddf022f5221f5c1900f4044f4380c993a826d0ebc232348667db171256ee",
+      "sha256": "f9156052da6488c65ca6eb09815867fb475063ffde34d436661037c2405c0138",
       "executable": false
     },
     "DEMO.md": {
@@ -2295,7 +2295,7 @@
       "executable": false
     },
     "src/easel/dashboard-metrics.ts": {
-      "sha256": "7b414d1d0ce96bf32ec36cfe6cb9b94290d2b7246d5886ea0459b9f7625299c0",
+      "sha256": "10db86645af4b1fcf1899d9f3bf959bca29b04b80ad3c2f464a5d9db5a7a0a52",
       "executable": false
     },
     "src/easel/dashboard-workbook.ts": {
@@ -2303,7 +2303,7 @@
       "executable": false
     },
     "src/easel/dashboards.ts": {
-      "sha256": "1d216f4e1c0c5e16b6168c37555910c80163f01e5e3c24aa7527ace15027e3a0",
+      "sha256": "f3f21eb8d966046ac451c5dad310c2d5b4a9d2e9ceea5eca71b5f42291b81141",
       "executable": false
     },
     "src/easel/dataset.ts": {
@@ -5867,7 +5867,7 @@
       "executable": false
     },
     "src/ui/dashboards.tsx": {
-      "sha256": "f81946cb97143f2b9de3caa8c8beb5519155b749fa90c6347f3a9d068c8756a1",
+      "sha256": "f60e2941cfaf58fa8e0966b7824a74fe92d43b2b640136813e5c42658b354e90",
       "executable": false
     },
     "src/ui/decision-followup.tsx": {
@@ -6403,7 +6403,7 @@
       "executable": false
     },
     "tests/cash-health-browser-journey.mjs": {
-      "sha256": "332bba73ef0143caae01c2cbfe4c04df9d1624c2388f449751fbe8ad01890756",
+      "sha256": "d37b6b3a65754ddd99116b60abfc24099fe8df3464db4bb8b3fcbc563fbb2790",
       "executable": false
     },
     "tests/cash-health-browser.mjs": {
@@ -6411,7 +6411,7 @@
       "executable": false
     },
     "tests/cash-health.test.mjs": {
-      "sha256": "71c085340ee2875344717f88c4ba3a08c25253a9789f93d778e3d4543c28b057",
+      "sha256": "b2a3cc4ad1bb63562dd0d7eb0149ee1a51aa771a28dee694f5e2e7393e980f31",
       "executable": false
     },
     "tests/commentary-model-browser.mjs": {
@@ -6459,7 +6459,7 @@
       "executable": false
     },
     "tests/dashboards.test.mjs": {
-      "sha256": "58248cf63fd26a0e948e09524d264b1200199e2cd99fbb4004132ad1a9846e85",
+      "sha256": "da41eb09b7a6788c17eef478566caa243de10a8a0d75d536ef64b410eb6611c1",
       "executable": false
     },
     "tests/decision-followup-browser.mjs": {
