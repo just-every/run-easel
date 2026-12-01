@@ -3,19 +3,22 @@ import { Action, api, command, Field, Form, monthLabel, useDate, type D } from '
 
 /** Finance chooses a template and starts a month or whole-quarter pack. */
 export function PackStart({ closedMonths, month, refresh,scenario }: {scenario?:string; closedMonths: string[]; month: string; refresh: () => Promise<unknown> }) {
- const [templates, setTemplates] = useState<D[]>([]), [sections, setSections] = useState<D>({})
- const load = () => api('pack-templates').then(r => { setTemplates(r.templates); setSections(r.sections) })
- useEffect(() => { load() }, [])
+ const [catalogue, setCatalogue] = useState<{ templates: D[]; sections: D } | null>(null)
+ const [loadError, setLoadError] = useState('')
+ const load = () => api('pack-templates').then(setCatalogue)
+ useEffect(() => { load().catch(error => setLoadError(error.message)) }, [])
  return <details className="pack-tools">
   <summary>Quarter packs and templates</summary>
-  <Form key={`start-${templates.length}`} submit="Start the quarter pack" onSubmit={async v => { await command('pack-create', { scenario,period: 'quarter', month: v.month, template: v.template }); await refresh() }}>
-   <Field label="Month in the quarter" name="month" defaultValue={month} options={closedMonths.map(m => ({ value: m, label: monthLabel(m) }))} />
-   <Field label="Template" name="template" defaultValue="default" options={templates.map(t => ({ value: t.id, label: t.name }))} />
-  </Form>
-  <Form submit="Save template" onSubmit={async (v, form) => { await command('pack-template-save', { name: v.name, sections: Object.keys(sections).filter(k => v[k]) }); form.reset(); await load() }}>
-   <Field label="Template name" name="name" />
-   {Object.entries(sections).map(([key, label]) => <Field key={key} label={String(label)} name={key} type="checkbox" required={false} defaultValue={true} />)}
-  </Form>
+  {catalogue ? <>
+   <Form submit="Start the quarter pack" onSubmit={async v => { await command('pack-create', { scenario,period: 'quarter', month: v.month, template: v.template }); await refresh() }}>
+    <Field label="Month in the quarter" name="month" defaultValue={month} options={closedMonths.map(m => ({ value: m, label: monthLabel(m) }))} />
+    <Field label="Template" name="template" defaultValue="default" options={catalogue.templates.map(t => ({ value: t.id, label: t.name }))} />
+   </Form>
+   <Form submit="Save template" onSubmit={async (v, form) => { await command('pack-template-save', { name: v.name, sections: Object.keys(catalogue.sections).filter(k => v[k]) }); form.reset(); await load() }}>
+    <Field label="Template name" name="name" />
+    {Object.entries(catalogue.sections).map(([key, label]) => <Field key={key} label={String(label)} name={key} type="checkbox" required={false} defaultValue={true} />)}
+   </Form>
+  </> : loadError ? <p role="alert" className="error">{loadError}</p> : <p role="status">Loading pack templates…</p>}
  </details>
 }
 

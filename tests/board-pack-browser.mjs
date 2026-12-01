@@ -44,7 +44,12 @@ try {
   const packs = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Review packs', exact: true }) })
   await packs.getByText('Quarter packs and templates', { exact: true }).click()
   await packs.getByLabel('Month in the quarter', { exact: true }).selectOption('2026-02')
+  const creating = page.waitForResponse(response => response.url().endsWith('/api/easel/command/pack-create') && response.request().method() === 'POST')
   await packs.getByRole('button', { name: 'Start the quarter pack', exact: true }).click()
+  const created = await creating
+  assert.equal(created.status(), 200, await created.text())
+  assert.equal(created.request().postDataJSON().month, '2026-02')
+  const quarter = await created.json()
   const draft = packs.locator('.pack').filter({ has: page.getByRole('button', { name: 'Publish pack', exact: true }) })
   await draft.getByText('Quarter pack · FY2026 Q1', { exact: false }).waitFor()
   await draft.getByText('The numbers are current.', { exact: false }).waitFor()
@@ -62,7 +67,7 @@ try {
   await draft.getByRole('button', { name: 'Refresh pack', exact: true }).click()
   await draft.getByText('Refreshed; 1 explanation kept.', { exact: false }).waitFor()
   await draft.getByRole('button', { name: 'Publish pack', exact: true }).click()
-  const published = packs.locator('.pack').filter({ has: page.getByRole('link', { name: 'Download pack (PDF)' }) }).first()
+  const published = packs.locator('.pack').filter({ has: page.locator(`a[href="/api/easel/pack/${quarter.id}/document.pdf"]`) })
   await published.waitFor()
   for (const [name, magic, file] of [['Download pack (PDF)', '%PDF-', `quarter-${width}.pdf`], ['Download pack (PowerPoint)', 'PK', `quarter-${width}.pptx`], ['Download pack (Excel)', 'PK', `quarter-${width}.xlsx`]]) {
    const download = page.waitForEvent('download')
@@ -74,7 +79,8 @@ try {
   await noOverflow(page, `REPORT-003 published quarter pack ${width}`)
   await packs.screenshot({ path: join(evidence, `quarter-pack-published-${width}.png`) })
   const state = await call('state')
-  const pack = state.packs.filter(p => p.period === 'quarter' && p.status === 'published').at(-1)
+  const pack = state.packs.find(p => p.id === quarter.id)
+  assert.equal(pack.status, 'published')
   assert.equal(pack.refreshes.length, 1)
  }
  console.log('REPORT-003: quarter pack generate, late-adjustment refresh with commentary kept, publish and PDF/PowerPoint/Excel downloads at 1440/390 without overflow')

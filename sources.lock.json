@@ -6043,7 +6043,7 @@
       "executable": false
     },
     "src/ui/pack-tools.tsx": {
-      "sha256": "2e29b26a275b42fff932c76885d82575e151f56944da36644468715826539f57",
+      "sha256": "e422e3b73389bfb09df26907ca28ddb1e8b453f0ba0aa6b20564152345682622",
       "executable": false
     },
     "src/ui/pantry-cash.tsx": {
@@ -6371,7 +6371,7 @@
       "executable": false
     },
     "tests/board-pack-browser.mjs": {
-      "sha256": "ac301b03f71014cb6bb72c52da6c91193c4060477ed7e06b5c80125b1aa83091",
+      "sha256": "2e7b3ecf9fc0ffbf935b895ab9aa9ae18d18fe53e75dc7a02e0029d16a4bf4f1",
       "executable": false
     },
     "tests/board-pack.test.mjs": {
