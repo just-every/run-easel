@@ -420,10 +420,12 @@ resolves. `positionMap` explicitly maps source employee IDs to planned position
 serial days. Decimal money must be nonnegative and exact to cents.
 
 Read `GET /api/easel/payroll/:scenario` for four reconciliation buckets, latest
-roster headcount and monthly register-versus-ledger costs. Missing/blocked ledger
-values are null, differences remain visible, and hourly-versus-salary bases are
-listed for review. Current Pay detail and department grants filter every detail
-row; viewers and analysts without Pay detail receive totals only. Imports and
+roster headcount and monthly register-versus-ledger costs. Each reconciliation
+row pairs an accounting month, department and payroll line with `totalCents`,
+`ledgerCents`, `differenceCents` (payroll minus ledger) and `status`. Missing
+payroll and missing or incomplete ledger amounts are `null`, as is the difference
+when either side is unavailable. Current Pay detail and department grants filter
+employee rows, payroll components and run counts. Imports and
 original archives require finance and Pay detail; scenario read/edit shares remain binding and private imports stay out of unauthorized open exports. These are HTTP import/read
 doors; no provider connection or browser upload form is claimed.
 
@@ -437,6 +439,8 @@ travel through the existing import journal and complete owner export.
 ### Headcount plan against actual (PEOPLE-006)
 
 `GET /api/easel/headcount/:scenario` reads monthly department plan/actual headcount, hires, departures, payroll cents, explicit backfill counts and expected attrition in hundredths of a person. `observations` names each reviewed provider/date; missing actuals are `null`. `history` and `positions` require the reader's live Pay detail grant for that department; aggregates use the existing scenario read grant. `command/position` accepts optional `plannedStartDate` (ISO day in its `start` month), `backfillOrigin` (an earlier same-department position origin), and `attritionPercent` (monthly probability, displayed only). Day slippage is actual minus the planned date retained by roster acceptance; month-only plans return `null`. This door reads reviewed files, not a connected provider pull.
+
+`payrollReconciliation` on the same read powers Overview. It includes totals and status for permitted department buckets only, using accepted payroll observations and posted ledger rows. Dimension-scoped readers receive the comparison without the headcount projection. They need access to the whole department bucket because payroll registers lack a dimension split.
 
 ### Imported workbook drivers (SHEET-003)
 

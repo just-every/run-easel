@@ -192,7 +192,7 @@ async function open(c: HonoContext<Env>): Promise<Context & { revision: number; 
  const current = access(state, a)
  if (a.token || a.sheetAddon) requireMember(current)
  if (a.agent) requireAgent({ s: state }, 'mcp')
- if (scopedReader(current) && !a.sheetAddon && ['GET', 'HEAD'].includes(c.req.method)) requireThat(/^\/api\/easel\/(sheets-addon-confirm\/|approval-chains\/|notifications$|mobile\/devices$|calculation-jobs\/|entities$|variance\/|consolidation\/|state$|scenario\/|snapshot\/|compare(?:\.xlsx)?$|dimension-report\/|dashboards(?:\/|$)|dataset\/|reports$|department-statements(?:\/|$))/.test(c.req.path), 'This view is unavailable for dimension-scoped access', 403)
+ if (scopedReader(current) && !a.sheetAddon && ['GET', 'HEAD'].includes(c.req.method)) requireThat(/^\/api\/easel\/(sheets-addon-confirm\/|approval-chains\/|notifications$|mobile\/devices$|calculation-jobs\/|entities$|variance\/|consolidation\/|state$|scenario\/|headcount\/[^/]+$|snapshot\/|compare(?:\.xlsx)?$|dimension-report\/|dashboards(?:\/|$)|dataset\/|reports$|department-statements(?:\/|$))/.test(c.req.path), 'This view is unavailable for dimension-scoped access', 403)
  return { s: state, before: new Map(state), revision, x: access(state, a), db: c.env.DB, activity: [], snapshots: [], now: await currentTime(c.env) }
 }
 

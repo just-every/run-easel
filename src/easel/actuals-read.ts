@@ -29,12 +29,18 @@ const resolved = (s: State, g: Data) => {
 /** Only consumed periods must be complete; a later unresolved month does not
  * prevent an earlier review. Counts detect missing net-zero account groups. */
 export async function actualCells(db: D1Database, s: State, through?: string, entity?:string): Promise<ActualCell[]> {
+ return (await actualCellsWithCoverage(db, s, through, entity)).cells
+}
+
+export async function actualCellsWithCoverage(db: D1Database, s: State, through?: string, entity?: string) {
  const lineType = new Map(lines(s).map(l => [l.id, l.type]))
  const cells = new Map<string, ActualCell>()
+ const blockedMonths = new Set<string>(all(s, 'batch').filter(b => b.entity === entity && ['importing', 'undoing', 'failed'].includes(b.status)).flatMap(b => b.periods ?? []))
  for (const g of await grouped(db,s,entity)) {
   const r = resolved(s, g)
   if (through && g.period >= workspace(s).planStart && g.period <= through) requireThat(!r.blocked, `Actuals reconciliation blocked for ${g.period}; map account ${g.account} and department ${g.department}`, 409)
-  if (r.blocked || !r.target || !lineType.has(r.target)) continue
+  if (r.blocked) { blockedMonths.add(g.period); continue }
+  if (!r.target || !lineType.has(r.target)) continue
   const k = `${r.target}|${r.department}|${g.period}`
   const cell: ActualCell = cells.get(k) ?? { dimensionSources: [], line: r.target, department: r.department, month: g.period, amount: 0, rows: 0, batches: [] }
   const amount = lineType.get(r.target) === 'revenue' ? -g.amount : g.amount
@@ -48,7 +54,7 @@ export async function actualCells(db: D1Database, s: State, through?: string, en
  }
  // A reviewed NetSuite trial covers zero P&L cells too, even in a balance-only month.
  for(const receipt of entityReceipts(s,entity).filter(r=>r.ledgerRows===0||r.subsidiary!==undefined)){const owner=get(s,'entity',entity!);for(const line of lines(s))for(const department of all(s,'department')){const key=`${line.id}|${department.id}|${receipt.month}`;if(!cells.has(key))cells.set(key,{line:line.id,department:department.id,month:receipt.month,amount:0,rows:0,batches:[],dimensions:{[owner.dimension]:owner.member}})}}
- return [...cells.values()]
+ return { cells: [...cells.values()], blockedMonths }
 }
 
 export async function reconciliation(db: D1Database, s: State, entity?:string) {

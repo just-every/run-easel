@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "380c2fcbd9dc1d332e234a8051cbbea6bded7d97efb620b997aa86e164bf2290",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "8e6733781071dad47b7081fa046e7d52e0589431fb118cb7d691a484901c99da",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "53d395d2aa7d03ec9f31cd6693773df41faae2a3a4b03f9fce22e6b489cfb177",
       "executable": false
     },
     "DEMO.md": {
@@ -1971,7 +1971,7 @@
       "executable": false
     },
     "src/easel/actuals-read.ts": {
-      "sha256": "477f54bb013ee19e6613d4d8849bb65897396de70af44398384228edb02f068e",
+      "sha256": "9542abb9357f5d2b9188a7b5085b39c0344799111997ad3e2379a22847533988",
       "executable": false
     },
     "src/easel/actuals.ts": {
@@ -2107,7 +2107,7 @@
       "executable": false
     },
     "src/easel/api.ts": {
-      "sha256": "af7386911d123b53a382fd71b0572921afc736cece536b8ed6870671f009236a",
+      "sha256": "3d2c7537ba389c731210c46ce83338fc041ef79dc9528334e4b6e35b9d605834",
       "executable": false
     },
     "src/easel/approval-chains.ts": {
@@ -2587,7 +2587,7 @@
       "executable": false
     },
     "src/easel/headcount.ts": {
-      "sha256": "37c8ae32429788f39ca0f927217599f1e93495418eac4b00b0561094d09fe064",
+      "sha256": "2b8457d499e90ef206810e3a35b6fe1840e59fc11d98811a34d712e041d48fc1",
       "executable": false
     },
     "src/easel/history-budget.ts": {
@@ -2939,7 +2939,7 @@
       "executable": false
     },
     "src/easel/payroll-reconciliation.ts": {
-      "sha256": "f0d28f2367ca750c2f3890e099adf3168534a47454df4686315eb0bf386272a8",
+      "sha256": "ef8c36ba647bcf2022b8c2cebc813690ab3400c2a5269cdedf962e84b0584b27",
       "executable": false
     },
     "src/easel/payroll-taxes.ts": {
@@ -5895,7 +5895,7 @@
       "executable": false
     },
     "src/ui/headcount.tsx": {
-      "sha256": "c52761d6e4242b5c4521f792150df6574ff97c574425396f4f3fbb08197402f3",
+      "sha256": "371aa3b840d0a9bd9a371276df8d76e2705f251f2c483834452c1751c2e65c25",
       "executable": false
     },
     "src/ui/history.tsx": {
@@ -6895,7 +6895,11 @@
       "executable": false
     },
     "tests/payroll-files.test.mjs": {
-      "sha256": "cd522cda604abfa0efa2a39cfb26b047a32a28412c28b2c5d918d7d1b3eeaaac",
+      "sha256": "765e012ab2f71913cd1682862ce3e79ad0e36263e099642b09ee22c604c2a82c",
+      "executable": false
+    },
+    "tests/payroll-reconciliation-browser.mjs": {
+      "sha256": "3ae176e39564796f2d359b39758a634fbaceee9ed13fca37086d67bd3b42fb7c",
       "executable": false
     },
     "tests/people-comp-browser.mjs": {
@@ -7131,7 +7135,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "7dfb33a476991c19d766f497d9900c0ef3222d89d6366572e032399401011b52",
       "executable": false
     },
     "vite.config.ts": {

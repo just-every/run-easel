@@ -75,7 +75,7 @@ test('PEOPLE-007 CSV roster and XLSX payroll register keep provider mappings, re
  assert.equal(view.reconciliation[0].employerTaxesCents,191250)
  assert.equal(view.reconciliation[0].benefitsCents,240000)
  assert.equal(view.reconciliation[0].feesCents,15000)
- const safe=result=>{const body=JSON.stringify(result);assert.doesNotMatch(body,/Private Alice|Private Bob|Private Carol|12000000|10800000/);assert.deepEqual(result.roster,[]);assert.deepEqual(result.runs,[]);assert.equal(result.reconciliation[0].totalCents,2946250);assert.equal(result.departments.find(d=>d.department===engineering.id).headcount,3)}
+ const safe=result=>{const body=JSON.stringify(result);assert.doesNotMatch(body,/Private Alice|Private Bob|Private Carol|12000000|10800000/);assert.deepEqual(result.roster,[]);assert.deepEqual(result.runs,[]);assert.equal(result.reconciliation[0].totalCents,2946250);assert.doesNotMatch(JSON.stringify(result.reconciliation),/grossWagesCents|employerTaxesCents|benefitsCents|feesCents|"runs"/);assert.equal(result.departments.find(d=>d.department===engineering.id).headcount,3)}
  for(const cookie of[board,analyst,salesHead])safe(await query(cookie))
  assert.equal((await query(head)).roster.length,3)
  await h.command('pay-detail',{email:'head@example.test',granted:false})
@@ -85,6 +85,14 @@ test('PEOPLE-007 CSV roster and XLSX payroll register keep provider mappings, re
  const token=(await h.send('/api/easel/tokens/issue',{label:'Payroll totals',kind:'personal',scope:'read'},analyst)).value.token
  const tokenView=await h.mf.dispatchFetch(h.origin+`/api/easel/payroll/${scenario}`,{headers:{authorization:`Bearer ${token}`}})
  assert.equal(tokenView.status,200);safe(await tokenView.json())
+ // An unresolved accepted group blocks the month's ledger conclusions even at net zero.
+ const rule=await h.command('account-rule',{match:'prefix',from:'59',target:'excluded'})
+ const excluded={...gl,filename:'excluded.csv',csv:'Date,Account,Department,Amount\n2026-01-31,5900,Engineering,1\n2026-01-31,5900,Engineering,-1\n'}
+ await h.kit('actuals','commit',{...excluded,fingerprint:(await h.kit('actuals','preview',excluded)).fingerprint})
+ await h.command('account-rule-delete',{id:rule.id})
+ const incomplete=(await h.get(`/api/easel/headcount/${scenario}`,board)).payrollReconciliation[0]
+ assert.deepEqual([incomplete.totalCents,incomplete.ledgerCents,incomplete.differenceCents,incomplete.status],[2946250,null,null,'blocked-ledger'])
+ await h.command('account-map',{account:'5900',target:'excluded'})
  // Saved register mapping needs no choices on the next pay run.
  sheet.getCell('C2').value=new Date('2026-02-15T00:00:00Z');sheet.getCell('C3').value=new Date('2026-02-15T00:00:00Z');sheet.getCell('C4').value=new Date('2026-02-15T00:00:00Z')
  const following={kind:'register',provider:'Justworks',scenario,filename:'february-register.xlsx',base64:Buffer.from(await book.xlsx.writeBuffer()).toString('base64')}
@@ -117,7 +125,8 @@ test('PEOPLE-007 CSV roster and XLSX payroll register keep provider mappings, re
  assert.deepEqual(await query(),stable)
  // Undo register removes just its pay runs; ledger and roster remain.
  await h.kit('payroll','undo',{id:imported.import.id})
- view=await query();assert.deepEqual(view.runs,[]);assert.deepEqual(view.reconciliation,[]);assert.equal(view.roster.length,3)
+ view=await query();assert.deepEqual(view.runs,[]);assert.equal(view.roster.length,3)
+ assert.deepEqual(view.reconciliation.map(r=>[r.month,r.totalCents,r.ledgerCents,r.differenceCents,r.status]),[['2026-01',null,2946250,null,'missing-payroll']])
  assert.equal((await h.get('/api/easel/actuals')).months[0].costs,2946250)
  const status=await h.kit('payroll','status',{id:imported.import.id})
  assert.equal(status.job.state,'undone')

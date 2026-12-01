@@ -1,9 +1,11 @@
-import { ledgerEntity } from './ledger-scope'
 // Payroll files remain observations, separate from editable planned positions.
 // Explicit source employee -> position links avoid guessing a person's identity.
 import { requireMember, seesPayDetail } from './access'
+import { hasFullScope } from './access-grants'
 import type { Context } from './context'
-import { actualCells, reconciliation as ledgerReconciliation } from './actuals-read'
+import { actualCellsWithCoverage } from './actuals-read'
+import { ledgerEntity } from './ledger-scope'
+import { scopedReader } from './group-projections'
 import { canSeeScenario } from './scenario-access'
 import { datePeriod } from './fiscal-calendar'
 import { workspace } from './model'
@@ -24,6 +26,62 @@ export function rosterBuckets(s: State, scenario: string, roster: Data[]) {
  return { matched, unplanned, changedSalary, plannedNotHired: positions.filter(p => !linked.has(p.originId)) }
 }
 
+type PayrollStatus = 'reconciled' | 'difference' | 'missing-ledger' | 'missing-payroll' | 'blocked-ledger'
+export type PayrollComparison = {
+ month: string; department: string; line: string; departmentName: string; lineName: string
+ totalCents: number | null; ledgerCents: number | null; differenceCents: number | null; status: PayrollStatus
+}
+type PayrollGroup = Omit<PayrollComparison, 'differenceCents' | 'status'> & {
+ grossWagesCents: number; employerTaxesCents: number; benefitsCents: number; feesCents: number; runs: number
+}
+
+// Department totals use the existing planning audience. A dimension-limited
+// grant must cover the whole bucket: payroll registers have no dimension split.
+function payrollDepartmentScope(c: Context, scenario: string) {
+ if (!scopedReader(c.x)) return (_department: string) => true
+ const tags = c.x.scenarioDimensions?.[scenario] ?? {}
+ const permitted = new Set(['', ...all(c.s, 'department').map(d => d.id)].filter(department => hasFullScope(c.s, c.x, tags, department)))
+ return (department: string) => permitted.has(department)
+}
+
+export async function reconcilePayroll(c: Context, scenario: string, runs: Data[], includePayDetail = false) {
+ const eligible = payrollDepartmentScope(c, scenario)
+ const departments = new Map(all(c.s, 'department').map(d => [d.id, d.name]))
+ const lines = new Map(all(c.s, 'line').filter(l => l.payroll).map(l => [l.id, l.name]))
+ const calendar = workspace(c.s)
+ const { cells, blockedMonths } = await actualCellsWithCoverage(c.db, c.s, undefined, ledgerEntity(c.s, scenario))
+ const groups = new Map<string, PayrollGroup>()
+ const group = (month: string, department: string, line: string) => {
+  const key = JSON.stringify([month, department, line])
+  const existing = groups.get(key)
+  if (existing) return existing
+  const row: PayrollGroup = { month, department, line, departmentName: departments.get(department) ?? 'No department', lineName: lines.get(line)!,
+   totalCents: null, ledgerCents: null, grossWagesCents: 0, employerTaxesCents: 0, benefitsCents: 0, feesCents: 0, runs: 0 }
+  groups.set(key, row)
+  return row
+ }
+ for (const run of runs) {
+  if (!lines.has(run.line) || !eligible(run.department)) continue
+  const row = group(datePeriod(calendar, run.payDate), run.department, run.line)
+  row.totalCents = (row.totalCents ?? 0) + run.totalCents
+  for (const field of ['grossWagesCents', 'employerTaxesCents', 'benefitsCents', 'feesCents'] as const) row[field] += run[field]
+  row.runs++
+ }
+ for (const cell of cells) {
+  // Some reviewed ledgers supply synthetic zero cells for forecast closes.
+  // Reconciliation uses posted rows, including entries that net to zero.
+  if (cell.rows > 0 && lines.has(cell.line) && eligible(cell.department)) group(cell.month, cell.department, cell.line).ledgerCents = cell.amount
+ }
+ return [...groups.values()].sort((a,b) => a.month.localeCompare(b.month) || a.departmentName.localeCompare(b.departmentName) || a.lineName.localeCompare(b.lineName))
+  .map(({ grossWagesCents, employerTaxesCents, benefitsCents, feesCents, runs, ...row }) => {
+   const blocked = blockedMonths.has(row.month), ledgerCents = blocked ? null : row.ledgerCents
+   const differenceCents = row.totalCents === null || ledgerCents === null ? null : row.totalCents - ledgerCents
+   const status: PayrollStatus = blocked ? 'blocked-ledger' : ledgerCents === null ? 'missing-ledger' : row.totalCents === null ? 'missing-payroll' : differenceCents === 0 ? 'reconciled' : 'difference'
+   return { ...row, ledgerCents, differenceCents, status,
+    ...(includePayDetail && runs > 0 && seesPayDetail(c.x, row.department) ? { grossWagesCents, employerTaxesCents, benefitsCents, feesCents, runs } : {}) }
+  })
+}
+
 /** A scenario's latest dated roster for each provider, plus reconciled pay runs. */
 export async function payrollView(c: Context, scenario: string) {
  requireMember(c.x)
@@ -31,7 +89,8 @@ export async function payrollView(c: Context, scenario: string) {
  // Reuse the same scenario door as the rest of the app (including sandboxes).
  requireThat(canSeeScenario(c.x, sc), 'Scenario not found', 404)
  const imports = all(c.s, 'payroll-import').filter(i => i.status === 'imported' && i.scenario === scenario)
- const rosters = all(c.s, 'roster-actual').filter(r => imports.some(i => i.destination === r.batch))
+ const batches = new Set(imports.map(i => i.destination))
+ const rosters = all(c.s, 'roster-actual').filter(r => batches.has(r.batch))
  const latest = new Map<string, string>()
  for (const r of imports.filter(i => i.kind === 'roster')) if (!latest.has(r.provider) || r.asOf > latest.get(r.provider)!) latest.set(r.provider, r.asOf)
  const current = rosters.filter(r => r.asOf === latest.get(r.provider))
@@ -41,21 +100,8 @@ export async function payrollView(c: Context, scenario: string) {
   const people = current.filter(r => r.department === d.id && r.start <= r.asOf && (!r.termination || r.termination > r.asOf))
   return { department: d.id, name: d.name, headcount: people.length }
  })
- const payroll = all(c.s, 'payroll-run').filter(r => imports.some(i => i.destination === r.batch))
- const cells = await actualCells(c.db,c.s,undefined,ledgerEntity(c.s,scenario)), ledger = await ledgerReconciliation(c.db,c.s,ledgerEntity(c.s,scenario))
- const groups = new Map<string, Data>()
- for (const run of payroll) {
-  const month = datePeriod(workspace(c.s), run.payDate), key = `${month}|${run.department}|${run.line}`
-  const row = groups.get(key) ?? { month, department: run.department, line: run.line, grossWagesCents: 0, employerTaxesCents: 0, benefitsCents: 0, feesCents: 0, totalCents: 0, runs: 0 }
-  for (const field of ['grossWagesCents','employerTaxesCents','benefitsCents','feesCents','totalCents']) row[field] += run[field]
-  row.runs++
-  groups.set(key, row)
- }
- const reconciliation = [...groups.values()].map(r => {
-  const blocked = (ledger.months as Data[]).find(m => m.period === r.month)?.blocked
-  const actual = blocked ? undefined : cells.find(a => a.month === r.month && a.department === r.department && a.line === r.line)
-  return { ...r, ledgerCents: actual?.amount ?? null, differenceCents: actual ? r.totalCents - actual.amount : null, status: blocked ? 'blocked-ledger' : actual ? (r.totalCents === actual.amount ? 'reconciled' : 'difference') : 'missing-ledger' }
- })
+ const payroll = all(c.s, 'payroll-run').filter(r => batches.has(r.batch))
+ const reconciliation = await reconcilePayroll(c, scenario, payroll, true)
  const detail = (r: Data) => seesPayDetail(c.x, r.department)
  return { scenario, departments, counts, reconciliation,
   buckets: Object.fromEntries(Object.entries(buckets).map(([k, rows]) => [k, rows.filter(detail)])),

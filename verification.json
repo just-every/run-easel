@@ -44,6 +44,7 @@
       "browser": true,
       "commands": [
         "pnpm exec rer build",
+        "node tests/payroll-reconciliation-browser.mjs --existing-build",
         "node tests/approval-chains-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",
@@ -200,6 +201,7 @@
     "tests/parallel-month.test.mjs": [],
     "tests/payroll-erasure.test.mjs": [],
     "tests/payroll-files.test.mjs": [],
+    "tests/payroll-reconciliation-browser.mjs": [],
     "tests/people-comp.test.mjs": [],
     "tests/plaid-cash.test.mjs": [],
     "tests/qbo.test.mjs": [],

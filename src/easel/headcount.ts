@@ -5,8 +5,10 @@ import { requireMember, seesPayDetail } from './access'
 import type { Context } from './context'
 import { calculate } from './engine'
 import { datePeriod } from './fiscal-calendar'
-import { model } from './model'
+import { scopedReader } from './group-projections'
+import { model, workspace } from './model'
 import { addMonths } from './months'
+import { reconcilePayroll } from './payroll-reconciliation'
 import { frozenModel } from './reforecasts'
 import { canSeeScenario } from './scenario-access'
 import { all, get, requireThat, type Data } from './types'
@@ -19,14 +21,19 @@ export async function headcountView(c: Context, scenario: string) {
  requireMember(c.x)
  const sc = get(c.s,'scenario',scenario)
  requireThat(canSeeScenario(c.x,sc), 'Scenario not found',404)
+ const imports = all(c.s,'payroll-import').filter(i => i.scenario === scenario && i.status === 'imported')
+ const batches = new Set(imports.map(i => i.destination))
+ const runs = all(c.s,'payroll-run').filter(r => batches.has(r.batch))
+ const payrollReconciliation = await reconcilePayroll(c, scenario, runs)
+ // The scoped Overview reads authorized comparison totals. The existing
+ // headcount projection still requires the unrestricted planning audience.
+ if (scopedReader(c.x)) return {scenario,currency:workspace(c.s).currency,source:null,months:[],history:[],positions:[],payrollReconciliation}
  const sourceHold=sourceGuardBlock(c,sc)
  const m = sc.status === 'frozen' ? await frozenModel(c,sc) : model(c.s,scenario)
  // Compare planned cost, even where the working forecast now uses closed actuals.
  const calculation = calculate({...m,inputs:{...m.inputs,formula:[]},scenario:{...m.scenario,actualsThrough:null}})
  const positions = m.inputs.position
- const imports = all(c.s,'payroll-import').filter(i => i.scenario === scenario && i.status === 'imported')
- const roster = all(c.s,'roster-actual').filter(r => imports.some(i => i.destination === r.batch))
- const runs = all(c.s,'payroll-run').filter(r => imports.some(i => i.destination === r.batch))
+ const roster = all(c.s,'roster-actual').filter(r => batches.has(r.batch))
  const history = roster.flatMap(r => {
   const p = positions.find(p => p.originId === r.positionOrigin)
   if (!r.positionOrigin || !seesPayDetail(c.x,r.department)) return []
@@ -59,5 +66,6 @@ export async function headcountView(c: Context, scenario: string) {
   })
  })
  return {scenario,currency:m.workspace.currency,source:imports.some(i => i.source?.startsWith('hris:')) ? 'Reviewed files and accepted connected HRIS roster observations; payroll cost requires accepted registers' : imports.some(i => i.source === 'gusto') ? 'Reviewed files and accepted connected Gusto roster and payroll observations' : 'Reviewed roster and payroll-register files',months,history,
+  payrollReconciliation,
   positions:positions.filter(p => seesPayDetail(c.x,p.department)).map(p => ({id:p.id,originId:p.originId,title:p.title,department:p.department,plannedStartDate:p.plannedStartDate || null,backfillOrigin:p.backfillOrigin || null,attritionBps:p.attritionBps ?? 0}))}
 }
