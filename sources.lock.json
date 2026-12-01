@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "49e3bae4e38a6f39b57e675b6402eacffbc4257f6f75e280ea91645480dab708",
+      "sha256": "9162e89af7b78260d7baf0f36141077da8cdfac15f4b33eb8a35e0baa9c4d2ba",
       "executable": false
     },
     "DEMO.md": {
@@ -2199,7 +2199,7 @@
       "executable": false
     },
     "src/easel/calendar.ts": {
-      "sha256": "f00f4135b36a660d052714da5cb39445e1040cff23cb4eca19e29449242dae2a",
+      "sha256": "52dc37af4870924ec5a47e47fb94831bc706a8e9a5faca6c1550d6e15cf8f5a7",
       "executable": false
     },
     "src/easel/cash-alert-check.ts": {
@@ -2823,7 +2823,7 @@
       "executable": false
     },
     "src/easel/notify.ts": {
-      "sha256": "718e4a7c96b682793af3b2eebd3ed728cf33debf1bdb444bb99fd6d3c55a3b2f",
+      "sha256": "d0a190e812bafbdbeb49674ddbc57c4bda974bede58bc87e7229b04d827058fd",
       "executable": false
     },
     "src/easel/office-manifest.ts": {
@@ -5755,7 +5755,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "8661d571c9ae84b9945bad0698a4d668e29685fc8f95e39e10b549507c8d5fe9",
+      "sha256": "0e2b8abefd88318efc327c832e3be963f0cc62bcef733bbd28936644a710be95",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -5791,7 +5791,7 @@
       "executable": false
     },
     "src/ui/calendar.tsx": {
-      "sha256": "69c5ba3a9dfc6f3979469972117ecdc76554e9884304a6f709dc42e254720098",
+      "sha256": "0c8fd5fba511ac45ad5a7aa62b854cf90f188ed5d2dda635054ecc0985380a4d",
       "executable": false
     },
     "src/ui/cash-alerts.tsx": {
@@ -5919,7 +5919,7 @@
       "executable": false
     },
     "src/ui/metric-tasks.tsx": {
-      "sha256": "60143f881401743865f039be5a7401a6c05579ecba0226f8e977ce6f90d40d98",
+      "sha256": "ad41f8f9be60f87abe1da30b26728908009ac60fa81a9da0cab5f2239a0b772f",
       "executable": false
     },
     "src/ui/modeler.tsx": {
@@ -6339,7 +6339,7 @@
       "executable": false
     },
     "tests/calendar-browser.mjs": {
-      "sha256": "caa3dc6dbd5849af3a2543f975b519f735ccba94be490e0e60a0a9b5e21125c5",
+      "sha256": "fd93260a43b53dea7e9dfa5404b825a5580cb997febe5ec963f6a0120808039c",
       "executable": false
     },
     "tests/calendar.test.mjs": {
@@ -6827,7 +6827,7 @@
       "executable": false
     },
     "tests/notifications.test.mjs": {
-      "sha256": "c85ad9d0245bcb877d9ff10e2f85844e556a64ae9b41341a063025dd498f1aa4",
+      "sha256": "f975d2f07a830fd1911c20eccbe4dc3c7e8b8af6921e6b99842a7b87f1758199",
       "executable": false
     },
     "tests/office-browser-host.mjs": {

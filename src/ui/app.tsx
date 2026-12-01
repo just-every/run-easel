@@ -90,7 +90,7 @@ export function App() {
  const role = state.me.role
  const header = (nav?: ReactNode) => <TopBar state={state} nav={nav} />
  if (!role) return <main className="shell">{header()}<section className="card solo"><h2 className="lead">Waiting for finance</h2>{cycleRecord && <CycleRecordUnavailable />}<p className="muted">You are signed in, but finance has not added you to this plan yet. Ask them to add you under Settings → People.</p><EmptyYear start={state.workspace?.planStart} /></section></main>
- if (!state.workspace) return <main className="shell">{header()}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
+ if (!state.workspace) return <main className="shell">{header()}{cycleRecord && <CycleRecordUnavailable />}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
  const shared: Shared = { state, refresh, go }
  const tabs = TABS.filter(t => t.roles.includes(role))
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>

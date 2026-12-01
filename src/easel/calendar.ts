@@ -45,14 +45,14 @@ export async function eligibleOwner(c: Context, task: { department: string; sour
  return !!m?.active && m.role === 'contributor' && m.departments?.includes(task.department)
 }
 
-const sees = (c: Context, task: CalendarTask) => c.x.role === 'finance' || (c.x.role === 'contributor' && task.owners.includes(c.x.actor.email) && (!task.department || c.x.departments.includes(task.department)))
+export const seesPlanningTask = (c: Context, department: string, owners: string[]) => c.x.role === 'finance' || (c.x.role === 'contributor' && owners.includes(c.x.actor.email) && (!department || c.x.departments.includes(department)))
 
 export async function calendarView(c: Context, env: Bindings) {
  requireMember(c.x)
  const finance = c.x.role === 'finance', zone = workspace(c.s).timeZone ?? 'America/New_York'
  const schedule = find(c.s, 'calendar-schedule', 'main') ?? null
  const operator = schedule?.configuredBy ? await c.db.prepare("SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')").bind(schedule.configuredBy.id).first() : null
- const tasks = calendarTasks(c).filter(t => sees(c, t)).map(t => ({ ...t, record: undefined, reminderAt: reminderAt(t.due, zone), reminderLabel: zonedLabel(reminderAt(t.due, zone), zone), escalationAt: escalationAt(t.due, zone), escalationLabel: zonedLabel(escalationAt(t.due, zone), zone), completedBy: t.record.completedBy ?? t.record.submittedBy ?? null, completedAt: t.record.completedAt ?? t.record.submittedAt ?? null }))
+ const tasks = calendarTasks(c).filter(t => seesPlanningTask(c, t.department, t.owners)).map(t => ({ ...t, record: undefined, reminderAt: reminderAt(t.due, zone), reminderLabel: zonedLabel(reminderAt(t.due, zone), zone), escalationAt: escalationAt(t.due, zone), escalationLabel: zonedLabel(escalationAt(t.due, zone), zone), completedBy: t.record.completedBy ?? t.record.submittedBy ?? null, completedAt: t.record.completedAt ?? t.record.submittedAt ?? null }))
  const visible = new Set(tasks.map(t => t.id))
  const deliveries = all(c.s, 'calendar-delivery').filter(d => finance || (visible.has(d.task) && d.channel === 'email' && d.recipient === c.x.actor.email))
   .map((d): Data => ({ ...d, message: undefined, scheduledLabel: zonedLabel(d.scheduledAt, d.zone), dispatchedLabel: d.dispatchedAt ? zonedLabel(d.dispatchedAt, d.zone) : null }))

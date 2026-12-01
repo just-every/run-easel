@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Action, api, command, Field, Form, linkedRecord, Person, Table, useDate, type D } from './shared'
+import { Action, ApiError, api, command, Field, Form, linkedRecord, Person, Table, useDate, type D } from './shared'
 import { Dots, DotText } from './dots'
 
 const STATUS: Record<string, string> = { pending: 'Pending', sending: 'Sending', accepted: 'Accepted', suppressed: 'Suppressed', uncertain: 'Outcome unknown', blocked: 'Blocked', canceled: 'Canceled' }
 const CHANNEL: Record<string, string> = { email: 'Email', slack: 'Slack', teams: 'Microsoft Teams', nook: 'Nook', none: '—' }
 
 /** Planning calendar: dated tasks, reminders and escalations in the company zone. */
-export function PlanningCalendar({ state, record, onRecordChecked }: { state: D; record?: string; onRecordChecked: (found: boolean) => void }) {
+export function PlanningCalendar({ state, record, onRecordChecked }: { state: D; record?: string; onRecordChecked: (found: boolean | null) => void }) {
  const displayDate = useDate()
- const [view, setView] = useState<D | null>(null), [error, setError] = useState('')
+ const [view, setView] = useState<D | null>(null), [error, setError] = useState<Error | null>(null)
  const finance = state.me.role === 'finance'
- const reload = async () => { try { setView(await api('calendar')); setError('') } catch (e) { setError((e as Error).message) } }
+ const reload = async () => { try { setView(await api('calendar')); setError(null) } catch (e) { setView(null); setError(e as Error) } }
  useEffect(() => { void reload() }, [state])
  useEffect(() => {
-  if (record && (view || error)) onRecordChecked(!error && view?.tasks.some((task: D) => task.id === record))
+  if (record) onRecordChecked(error instanceof ApiError && error.status === 403 ? false : view?.tasks.some((task: D) => task.id === record) ?? null)
  }, [record, view, error, onRecordChecked])
  const deptName = (id: string) => id ? state.departments.find((d: D) => d.id === id)?.name ?? id : 'Company-wide'
  return <section className="card" id="planning-calendar">
   <h2>Planning calendar</h2>
-  {error && <p role="alert" className="error">{error}</p>}
+  {error && <p role="alert" className="error">{error.message}</p>}
   {!view && !error && <p role="status">Loading the planning calendar…</p>}
   {view && <>
    <p className="muted">Times are in the company zone, {view.zone}. Owners get a reminder at 09:00 the day before a task is due; an open task escalates to finance at 09:00 on the first weekday after its due date. Shared chat channels get only a generic reminder and a sign-in link.</p>

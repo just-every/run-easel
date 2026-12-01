@@ -17,6 +17,7 @@ let server, browser
 const cycle = page => page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Budget cycle', exact: true }).click()
 const calendar = page => page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Planning calendar', exact: true }) })
 const notifications = page => page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Notifications', exact: true }) })
+const unavailable = page => page.getByRole('alert').filter({ hasText: 'This notification’s record is unavailable' }).and(page.locator(':focus'))
 async function followRecord(page, id, target) {
  const href = `/app?tab=cycle&record=${encodeURIComponent(id)}`
  await notifications(page).locator(`a[href="${href}"]`).first().click()
@@ -34,6 +35,8 @@ try {
  server = await start(root, port)
  browser = await chromium.launch({ headless: true, ...(process.env.EASEL_CHROMIUM_PATH ? { executablePath: process.env.EASEL_CHROMIUM_PATH } : {}), args: ['--use-mock-keychain', '--password-store=basic'] })
  const setup = await session(browser, root, server.origin, 'owner', 1440)
+ await setup.page.goto(server.origin + '/app?tab=cycle&record=missing')
+ await unavailable(setup.page).waitFor()
  const call = (p, b) => api(setup.context, server.origin, p, b)
  const kit = (op, b) => call(`import/actuals/${op}`, b)
  const member = department => call('command/member', { email: 'sales@dev.localhost', name: 'Delivery planner', role: 'contributor', departments: [department] })
@@ -91,7 +94,7 @@ try {
    const task = (await api(owner.context, server.origin, 'calendar')).tasks.find(task => task.name === taskName)
    assert.ok(task)
    const row = card.getByRole('row').filter({ hasText: taskName })
-   await followRecord(page, task.id, row)
+   const calendarHref = await followRecord(page, task.id, row)
    await row.getByRole('button', { name: 'Mark complete', exact: true }).click()
    await row.getByText('Completed', { exact: true }).waitFor()
    assert.equal(await card.getByRole('heading', { name: 'New planning task', exact: true }).count(), 0)
@@ -117,14 +120,14 @@ try {
    await notes.screenshot({ path: join(evidence, `notifications-${width}.png`) })
    await api(owner.context, server.origin, 'notifications/preference', { mode: 'email' })
    await member(otherDepartment.id)
-   for (const href of [commentHref, returnHref, metricHref]) {
+   for (const href of [commentHref, returnHref, metricHref, calendarHref]) {
     await page.goto(server.origin + href)
-    const unavailable = page.getByRole('alert').filter({ hasText: 'This notification’s record is unavailable' })
-    await unavailable.and(page.locator(':focus')).waitFor()
+    await unavailable(page).waitFor()
     await notifications(page).getByRole('link', { name: 'Open notification record', exact: true }).and(page.locator(`a[href="${href}"]`)).first().waitFor()
     assert.equal(await page.getByText(commentText, { exact: false }).count(), 0)
     assert.equal(await page.getByText(reason, { exact: false }).count(), 0)
     assert.equal(await page.getByText(metricName, { exact: false }).count(), 0)
+    assert.equal(await page.getByText(taskName, { exact: false }).count(), 0)
    }
    await noOverflow(page, `CYCLE-003 unavailable notification ${width}`)
    await member(department.id)
