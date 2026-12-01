@@ -8,7 +8,7 @@ import { easelPolicy } from '../scripts/installer/easel-policy.mjs'
 
 test('CYCLE-007 ordered department reviews bind live authority, exact content, versions, history, notifications and portable records', async t => {
  const h = await harness(); t.after(() => h.close())
- await h.command('workspace', { name: 'Synthetic Easel review', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ await h.command('workspace', { name: 'Synthetic Easel review', currency: 'CAD', fiscalYearStart: 1, planStart: '2026-01', locale: 'en-CA', timeZone: 'America/Toronto', dateFormat: 'YYYY-MM-DD' })
  const sales = await h.command('department', { name: 'Sales' }), eng = await h.command('department', { name: 'Engineering' })
  const line = await h.command('line', { name: 'Services', type: 'revenue' })
  const budget = (await h.get('/api/easel/state')).scenarios[0]
@@ -137,7 +137,7 @@ test('CYCLE-007 ordered department reviews bind live authority, exact content, v
  assert.deepEqual(restoredView.departments.find(d => d.department === sales.id).submission, completed)
  assert.deepEqual(restoredView.departments.find(d => d.department === sales.id).configuration, chain)
  assert.deepEqual((await restored.get(`/api/easel/snapshot/${approved.snapshot}`)).body, snapshot.body)
- await restoreModelRecords(h, ['approval-chain', 'approval-chain-version', 'approval-content', 'submission'])
+ await restoreModelRecords(h, ['workspace', 'dimension', 'dimension-member', 'revenue', 'approval-chain', 'approval-chain-version', 'approval-content', 'submission'])
 })
 
 test('CYCLE-007 grid undo, proposal promotion, chain deletion and live reviewer removal preserve exact review boundaries', async t => {

@@ -73,12 +73,13 @@ Add **Professional fees** as a revenue planning line.
    **Configure Disputes approval chain** and name step 1 **Practice lead
    review**. Select the lead under **Step 1 people** and choose
    **Save Disputes chain**.
-3. Request the **Disputes** submission. As the preparer, select **Submit
-   Disputes**. Finance's attempt to approve and freeze now identifies the
-   pending practice lead review.
+3. As finance, select **Disputes** under **Departments**, then choose
+   **Request submissions**. As the preparer, open **Budget cycle** and select
+   **Submit Disputes**. Reload the finance session to see the pending practice
+   lead review. Trying to approve and freeze identifies that pending step.
 4. As the lead, review the Disputes inputs, then choose **Approve Disputes:
-   Practice lead review**. Finance can now **Approve and freeze** the
-   reviewed budget revision.
+   Practice lead review**. Reload the finance session and choose **Approve
+   and freeze revision …** for the reviewed budget.
 
 See [Adapt Easel](../../ADAPTING.md) for how the same settings apply to other
 businesses.

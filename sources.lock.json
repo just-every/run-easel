@@ -135,7 +135,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "48af2660cdfe37615ee7d25dd6757145d84d1128a70801bf8d87617dba72575b",
+      "sha256": "9a278c6d965dc9cc3ef02cce4e65ac074778e0ba088c08d6c4480e629daabd88",
       "executable": false
     },
     "agent-surface.json": {
@@ -291,7 +291,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "5e0c7d2b18927481271d0251efe27ddfa6f667b8ac4d897fb25433c51e9231ce",
+      "sha256": "e481114f4856ba07f1108064da613d4791f614998655d62f78d4e3d59db658f0",
       "executable": false
     },
     "fixtures/adaptive-planning/exportAccounts.xml": {
@@ -5855,7 +5855,7 @@
       "executable": false
     },
     "src/ui/dimensions.tsx": {
-      "sha256": "270ab53df3131f0f2ca9ca96bbba1992988a33af2a752bbc55497c6b6cd8bb95",
+      "sha256": "c64fb36d7102fef5fba40d6ac4ab44bd1fa48f14f7047b41d22b3614e94d4407",
       "executable": false
     },
     "src/ui/dots.tsx": {
@@ -6263,7 +6263,7 @@
       "executable": false
     },
     "tests/approval-chains.test.mjs": {
-      "sha256": "b14cd9548084019705131cf16431330b8bd0bb7c5d070f0d3dc886d90935d3c9",
+      "sha256": "d471da2dc192ee7f88c3dd57bcf32ba950eb56aa767d30b09a2051600813f4d5",
       "executable": false
     },
     "tests/assets-browser-journey.mjs": {
@@ -6455,7 +6455,7 @@
       "executable": false
     },
     "tests/dimensions-browser.mjs": {
-      "sha256": "3b94be22169e969624fb8d0882921eb4cc95f0f03e027ef1bb6eb929c96049f2",
+      "sha256": "d51822fb4ed261ffee573421334591c9a26ebe72d58d7d97c3718c4850ddaefc",
       "executable": false
     },
     "tests/dimensions.test.mjs": {
@@ -6979,7 +6979,7 @@
       "executable": false
     },
     "tests/restore-flow.mjs": {
-      "sha256": "d9ba0ab8a2d59a94ba8bee6ea9a42273748e3df45ccbabc5d58f4ec0c1908374",
+      "sha256": "47795880587b3cbbd00859898eed06d46f9b65a76c8cc2933fe6baacff3cfdc5",
       "executable": false
     },
     "tests/revenue-drivers-browser.mjs": {

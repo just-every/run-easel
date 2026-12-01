@@ -189,8 +189,8 @@ export async function restoreModelRecords(h, kinds) {
   try {
    const actual = (await proxy.env.DB.prepare("SELECT 'e_records' AS source,* FROM e_records UNION ALL SELECT 'e_approval_captures' AS source,'main' AS destination,kind,id,revision,value FROM e_approval_captures ORDER BY kind,id").all()).results.filter(r => kinds.includes(r.kind)).map(({ source, ...row }) => source === 'e_approval_captures' ? { source, kind: row.kind, id: row.id, revision: row.revision, value: row.value } : { source, ...row })
    const expected = original.filter(r => r.kind === 'part').flatMap(p => p.items).filter(i => i.kind === 'row' && ['e_records', 'e_approval_captures'].includes(i.table) && kinds.includes(i.row.kind)).map(i => ({ source: i.table, ...i.row })).sort((a,b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id))
-   assert.ok(expected.length > 0)
-   assert.deepEqual(actual, expected, 'Real rer import preserves chain versions, exact captures and complete submission history')
+   assert.deepEqual(new Set(expected.map(row => row.kind)), new Set(kinds), 'The fixture exports every requested record kind')
+   assert.deepEqual(actual, expected, 'Real rer import preserves every selected record and capture')
   } finally { await proxy.dispose() }
   const exported = await transfer(destination, ['export', '--output', 'exports/roundtrip.rer'])
   assert.equal(exported.code, 0, exported.log)
@@ -198,6 +198,6 @@ export async function restoreModelRecords(h, kinds) {
   for await (const record of fileRecords(join(destination, 'exports/roundtrip.rer'))) if (record.kind === 'part') again.push(...record.items.filter(i => i.kind === 'row' && ['e_records', 'e_approval_captures'].includes(i.table) && kinds.includes(i.row.kind)))
   const originalRows = original.filter(r => r.kind === 'part').flatMap(p => p.items).filter(i => i.kind === 'row' && ['e_records', 'e_approval_captures'].includes(i.table) && kinds.includes(i.row.kind))
   const order = rows => rows.sort((a,b) => a.row.kind.localeCompare(b.row.kind) || a.row.id.localeCompare(b.row.id))
-  assert.deepEqual(order(again), order(originalRows), 'Real rer re-export retains the reviewed chain and history')
+  assert.deepEqual(order(again), order(originalRows), 'Real rer re-export retains every selected record and capture')
  } finally { await rm(destination, { recursive: true, force: true }) }
 }

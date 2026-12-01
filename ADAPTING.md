@@ -24,6 +24,9 @@ installer reuses previously saved answers when those fields are omitted.
 Setup saves the supplied name and colour to the branding file and preserves
 the introduction. Existing plan data stays with the checkout. The catalogue
 site and the installed Lobby identify Easel as the underlying seed.
+Keep the branding file with your adapted source. The installation archive
+carries planning records, including company settings, dimensions and approval
+history. Restore it from the same adapted release to retain the app branding.
 
 ## Add a reporting category
 
@@ -35,9 +38,13 @@ position or expense. Use the planning grid to list tagged rows.
 
 In **Plan → Dimension planning and reports**, choose the dimension, type
 part of a name in **Search report members**, then select the matching
-**Report member**. The selection scopes the amounts on screen and in
+**Report member**. Editing the search keeps the current selection until you
+choose a different member or **All members**. The selection scopes the amounts on screen and in
 **Download dimension report Excel**. The workbook names the dimension and
-members and includes the underlying filtered cells.
+members and includes the underlying filtered cells. For a round trip, use
+the [installation archive](docs/backup-and-restore.md). The dimension report
+workbook is for analysis. It contains filtered totals and cells in minor
+units and omits editable schedules, dimension definitions and approval history.
 
 For a signed-in agent, `dimension` and `dimension-member` create the
 definitions. Include `dimensions: { [dimensionId]: memberId }` when creating
