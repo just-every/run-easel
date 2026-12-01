@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "4b38fc41e1fedd485ae367142c87e903fada25191032ffbd23542ba3f03a73d9",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "7a721d3687641701744fc6f0fffd7f61207bf289f694206ef9d66252ff075c29",
       "executable": false
     },
     "DEMO.md": {
@@ -2279,7 +2279,7 @@
       "executable": false
     },
     "src/easel/dashboard-metrics.ts": {
-      "sha256": "7b414d1d0ce96bf32ec36cfe6cb9b94290d2b7246d5886ea0459b9f7625299c0",
+      "sha256": "10db86645af4b1fcf1899d9f3bf959bca29b04b80ad3c2f464a5d9db5a7a0a52",
       "executable": false
     },
     "src/easel/dashboard-workbook.ts": {
@@ -2287,7 +2287,7 @@
       "executable": false
     },
     "src/easel/dashboards.ts": {
-      "sha256": "1d216f4e1c0c5e16b6168c37555910c80163f01e5e3c24aa7527ace15027e3a0",
+      "sha256": "8b35def04fa23f132e5d5038aa21ef0647f483e393f74771b802ad8b27e6e882",
       "executable": false
     },
     "src/easel/dataset.ts": {
@@ -5827,7 +5827,7 @@
       "executable": false
     },
     "src/ui/dashboards.tsx": {
-      "sha256": "f81946cb97143f2b9de3caa8c8beb5519155b749fa90c6347f3a9d068c8756a1",
+      "sha256": "719f46352e22b24b46548d9034694079d90549e1ef51d1c0484402356196efa4",
       "executable": false
     },
     "src/ui/decision-followup.tsx": {
@@ -6359,7 +6359,7 @@
       "executable": false
     },
     "tests/cash-health-browser-journey.mjs": {
-      "sha256": "332bba73ef0143caae01c2cbfe4c04df9d1624c2388f449751fbe8ad01890756",
+      "sha256": "be5af1e3babd822c0f2844c9347b9386cdf6552459facab853fd1e03f44ba94a",
       "executable": false
     },
     "tests/cash-health-browser.mjs": {
@@ -6367,7 +6367,7 @@
       "executable": false
     },
     "tests/cash-health.test.mjs": {
-      "sha256": "71c085340ee2875344717f88c4ba3a08c25253a9789f93d778e3d4543c28b057",
+      "sha256": "97f3a6aa23025b66514f58b101d286a6ba0595c49f9277172a33411742111d55",
       "executable": false
     },
     "tests/commentary-model-browser.mjs": {
@@ -6419,7 +6419,7 @@
       "executable": false
     },
     "tests/dashboards.test.mjs": {
-      "sha256": "58248cf63fd26a0e948e09524d264b1200199e2cd99fbb4004132ad1a9846e85",
+      "sha256": "da41eb09b7a6788c17eef478566caa243de10a8a0d75d536ef64b410eb6611c1",
       "executable": false
     },
     "tests/decision-followup-browser.mjs": {

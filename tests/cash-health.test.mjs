@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 import { readWorkbook, proveFormulas } from './spreadsheet-proof.mjs'
 
-test('FIN-005 finance agrees constraints; every scenario, proposal, comparison and Excel projection checks hand-computed burn and runway without changing saved cash', async t => {
+test('FIN-005 scenarios, proposals, comparisons, shared dashboards and Excel check finance-agreed thresholds without changing saved cash', async t => {
  const h = await harness(); t.after(() => h.close())
  await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const dept = await h.command('department', { name: 'Operations' })
@@ -19,6 +19,9 @@ test('FIN-005 finance agrees constraints; every scenario, proposal, comparison a
  const approved = await h.command('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
  const snapshot = await h.get(`/api/easel/snapshot/${approved.snapshot}`)
  const frozen = (await h.get(`/api/easel/scenario/${budget.id}`)).calculation
+ const frozenDashboard = await h.command('dashboard-save', { name: 'Approved cash outlook', scenario: budget.id, audience: 'board', widgets: [{ metric: 'revenue', display: 'tile' }] })
+ const readDashboard = (dashboard, who = viewer) => h.get(`/api/easel/dashboards/${dashboard.id}`, who)
+ assert.equal((await readDashboard(frozenDashboard)).cashWarnings.agreementStatus, 'not-agreed')
  const agreement = { floor: '500000', runwayMinimum: '3.25' }
  await h.command('cash-constraints', agreement, sales, 403)
  await h.command('cash-constraints', agreement, viewer, 403)
@@ -51,6 +54,16 @@ test('FIN-005 finance agrees constraints; every scenario, proposal, comparison a
  assert.equal(health.firstRunwayBreach, '2026-03')
  assert.equal(health.cashZeroMonth, '2026-07')
  assert.deepEqual(health.lowestCash, { month: '2026-12', closing: -78000000 })
+ const dashboard = await h.command('dashboard-save', { name: 'Downside cash outlook', scenario: downside.id, audience: 'board', widgets: [{ metric: 'revenue', display: 'tile' }] })
+ const shared = (await readDashboard(dashboard)).cashWarnings
+ assert.equal(shared.firstFloorBreach, health.firstFloorBreach)
+ assert.equal(shared.firstRunwayBreach, health.firstRunwayBreach)
+ assert.deepEqual(shared.agreement, { floorCents: 50000000, runwayMinimumHundredths: 325, currency: 'USD' })
+ assert.deepEqual(shared.checks, Object.fromEntries(health.months.map(m => [m.month, { floorBreached: m.floorBreached, runwayBreached: m.runwayBreached }])))
+ const departmentDashboard = await h.command('dashboard-save', { name: 'Operations outlook', scenario: downside.id, audience: 'department', department: dept.id, widgets: [{ metric: 'closingCash', display: 'tile' }] })
+ const departmentView = await readDashboard(departmentDashboard, sales)
+ assert.equal(departmentView.cashWarnings, null)
+ assert.ok(departmentView.rows.every(row => row.closingCash === null && row.burn === null && row.runway === null))
  const proposal = await h.command('proposal-create', { from: downside.id, name: 'Expansion proposal', request: 'Review expansion cash floor' }, sales)
  assert.deepEqual((await h.get(`/api/easel/scenario/${proposal.id}`, sales)).cashHealth, health)
  const comparison = await h.get(`/api/easel/compare?a=${approved.forecast.id}&b=${downside.id}`, viewer)
@@ -76,10 +89,14 @@ test('FIN-005 finance agrees constraints; every scenario, proposal, comparison a
  assert.deepEqual((await h.get(`/api/easel/scenario/${budget.id}`)).calculation, frozen)
  assert.deepEqual(await h.get(`/api/easel/snapshot/${approved.snapshot}`), snapshot)
  assert.equal((await h.get(`/api/easel/scenario/${budget.id}`)).cashHealth.agreement.floorCents, 86000000)
+ const updatedWarnings = (await readDashboard(frozenDashboard)).cashWarnings
+ assert.equal(updatedWarnings.agreement.floorCents, 86000000)
+ assert.equal(updatedWarnings.firstFloorBreach, '2026-04')
  await h.command('scenario-cash', { scenario: downside.id, basis: 'estimate', opening: '999599.99', collectionLag: 0, paymentLag: 0 })
  const boundary = (await h.get(`/api/easel/scenario/${downside.id}`)).cashHealth.months[0]
  assert.equal(boundary.runwayHundredths, 614)
  assert.equal(boundary.runwayBreached, true, 'An exact ratio below 6.14 breaches even when displayed as 6.14')
+ assert.equal((await readDashboard(dashboard)).cashWarnings.checks['2026-01'].runwayBreached, true)
  const activity = await h.get('/api/easel/activity')
  assert.match(JSON.stringify(activity), /cash-constraints/)
  // A late closed actual cash deficit is excluded from the forecast cash-zero date.
@@ -95,5 +112,8 @@ test('FIN-005 finance agrees constraints; every scenario, proposal, comparison a
  const mismatched = (await h.get(`/api/easel/scenario/${budget.id}`)).cashHealth
  assert.equal(mismatched.agreementStatus, 'different-currency')
  assert.ok(mismatched.months.every(m => m.floorBreached === null && m.runwayBreached === null))
+ const mismatchedWarnings = (await readDashboard(frozenDashboard)).cashWarnings
+ assert.equal(mismatchedWarnings.agreementStatus, 'different-currency')
+ assert.ok(Object.values(mismatchedWarnings.checks).every(m => m.floorBreached === null && m.runwayBreached === null))
  assert.deepEqual(await h.get(`/api/easel/snapshot/${approved.snapshot}`), snapshot)
 })

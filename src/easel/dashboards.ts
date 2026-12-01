@@ -4,11 +4,12 @@ import { scopedCalculation, scopedReader } from './group-projections'
 import { reportDefinition, savedReport } from './saved-reports'
 import { workingCalculation } from './calculation'
 import { requireFinance, requireMember, visibleInput } from './access'
+import { cashHealth } from './cash-health'
 import { canSeeDashboard } from './dashboard-access'
 import { dashboardMetrics } from './dashboard-metrics'
 import { pipelineCoverage } from './pipeline-coverage'
 import type { Context } from './context'
-import { model } from './model'
+import { model, workspace } from './model'
 import { frozenModel } from './reforecasts'
 import { scenarioAccess } from './scenario-access'
 import { all, choice, find, get, put, remove, requireThat, text, uid, type Data } from './types'
@@ -43,7 +44,10 @@ export async function dashboardView(c: Context, id: unknown) {
  // this view. Reading frozen versions uses their original sources and values.
  const pending = sc.status !== 'frozen' && !!sc.actualsThrough && all(c.s, 'batch').some(b => ['importing', 'undoing'].includes(b.status))
  const calculation: Calculation = 'calculation' in m ? m.calculation as Calculation : await workingCalculation(c, sc.id)
- const rows = dashboardMetrics({ lines: m.lines, calculation: scopedCalculation(c.s, c.x, calculation, m.lines) }, m.inputs.revenue.filter(input => !scopedReader(c.x) || visibleInput(c.x, 'revenue', input)), dashboard.department)
+ const health = !dashboard.department && !scopedReader(c.x) && !pending
+  ? cashHealth(calculation.cash, calculation.actualsThrough, calculation.currency, workspace(c.s).cashAgreement)
+  : null
+ const rows = dashboardMetrics({ lines: m.lines, calculation: scopedCalculation(c.s, c.x, calculation, m.lines) }, m.inputs.revenue.filter(input => !scopedReader(c.x) || visibleInput(c.x, 'revenue', input)), dashboard.department, health?.months ?? [])
  if (scopedReader(c.x)) for (const row of rows) row.headcount = null
  for(const row of rows){
   const pipeline=pipelineCoverage(m.inputs.revenue.filter(input=>!scopedReader(c.x)||visibleInput(c.x,'revenue',input)),row.month,m.workspace.fiscalYearStart ?? 1,m.scenario.pipelineCoverageTargetCents ?? 0,dashboard.department,m.scenario.pipelineSources,m.workspace.currency)
@@ -55,12 +59,25 @@ export async function dashboardView(c: Context, id: unknown) {
   for (const metric of METRICS) if (metric !== 'headcount') row[metric] = null
   row.arrBasis = blocked; row.runwayBasis = blocked
  }
+ // Use the same availability as the dashboard cash metrics. A missing month
+ // can hide an earlier crossing, so only summarize first breaches with complete cash.
+ const cashMonths = new Set(rows.filter(row => row.closingCash !== null).map(row => row.month))
+ const completeCash = rows.length > 0 && cashMonths.size === rows.length
+ const agreement = health?.agreement
+ const cashWarnings = health && {
+  agreementStatus: health.agreementStatus,
+  agreement: agreement && { floorCents: agreement.floorCents, runwayMinimumHundredths: agreement.runwayMinimumHundredths, currency: agreement.currency },
+  completeCash,
+  firstFloorBreach: completeCash ? health.firstFloorBreach : null,
+  firstRunwayBreach: completeCash ? health.firstRunwayBreach : null,
+  checks: Object.fromEntries(health.months.filter(row => cashMonths.has(row.month)).map(row => [row.month, { floorBreached: row.floorBreached, runwayBreached: row.runwayBreached }])),
+ }
  const layout = find(c.s, 'dashboard-layout', `${dashboard.id}|${c.x.actor.email}`)
  // A revised definition changes the available widgets. A stale personal
  // layout is not silently rewritten and cannot supply removed widgets.
  const personal = layout && layout.definitionRevision === dashboard.revision
  return { gaugeFreshness: await gaugeFreshness(c, m.inputs.revenue, { department: dashboard.department, months: calculation.months.filter(month => !calculation.actualsThrough || month > calculation.actualsThrough) }), dashboard, widgets: personal ? layout.widgets : dashboard.widgets, layoutRevision: layout?.revision ?? 0,
-  currency: m.workspace.currency, scenarioName: sc.name, departmentName: m.departments.find(d => d.id === dashboard.department)?.name ?? '', rows, blocked }
+  currency: m.workspace.currency, scenarioName: sc.name, departmentName: m.departments.find(d => d.id === dashboard.department)?.name ?? '', rows, cashWarnings, blocked }
 }
 
 export async function dashboards(c: Context, op: string, b: Data): Promise<Data | undefined> {

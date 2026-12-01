@@ -52,6 +52,22 @@ function MetricTable({ rows, metric, currency }: { rows: D[]; metric: Metric; cu
  return <Table caption={`${metrics[metric]} by month`} heads={['Month', metrics[metric], ...(metric === 'arr' || metric === 'pipelineCoverage' || ['runway', 'burn', 'closingCash'].includes(metric) ? ['Basis'] : [])]}>{rows.map(row => <tr key={row.month}><th scope="row">{monthLabel(row.month)}</th><td className="num">{valueText(row, metric, currency)}</td>{(metric === 'arr' || metric === 'pipelineCoverage' || ['runway', 'burn', 'closingCash'].includes(metric)) && <td className="wrap">{basis(row, metric)}</td>}</tr>)}</Table>
 }
 
+function CashWarnings({ warnings, rows, currency }: { warnings: D; rows: D[]; currency: string }) {
+ const title = 'Cash floor and runway warnings'
+ const first = (month: string | null) => !warnings.completeCash ? 'Not assessed: incomplete cash' : month ? monthLabel(month) : 'None'
+ const check = (breached?: boolean | null) => <td className={breached ? 'error' : ''}>{breached == null ? 'Not assessed' : breached ? 'Below minimum' : 'Meets minimum'}</td>
+ return <section className="card" aria-label={title}>
+  <h2>{title}</h2>
+  {warnings.agreementStatus === 'not-agreed' ? <p>No finance-agreed cash floor or runway minimum yet.</p> : warnings.agreementStatus === 'different-currency' ? <p className="error">The agreement is in {warnings.agreement.currency}; these {currency} amounts cannot be checked against it.</p> : <>
+   <p>Current agreed cash floor: {money(warnings.agreement.floorCents, currency)}. Runway minimum: {decimalText(warnings.agreement.runwayMinimumHundredths)} months.</p>
+   <p>First below cash floor: {first(warnings.firstFloorBreach)}. First below runway minimum: {first(warnings.firstRunwayBreach)}.</p>
+   <Table caption="Cash floor and runway checks by month" heads={['Month', 'Closing cash', 'Runway', 'Cash floor', 'Runway minimum']}>
+    {rows.map(row => <tr key={row.month}><th scope="row">{monthLabel(row.month)}</th><td className="num">{row.closingCash === null ? 'Unavailable' : valueText(row, 'closingCash', currency)}</td><td className="num">{row.closingCash === null ? 'Unavailable' : valueText(row, 'runway', currency)}</td>{check(warnings.checks[row.month]?.floorBreached)}{check(warnings.checks[row.month]?.runwayBreached)}</tr>)}
+   </Table>
+  </>}
+ </section>
+}
+
 function WidgetControls({ widgets, setWidgets, remove = false }: { widgets: Widget[]; setWidgets: (widgets: Widget[]) => void; remove?: boolean }) {
  const move = (index: number, step: number) => { const next = [...widgets]; [next[index], next[index + step]] = [next[index + step], next[index]]; setWidgets(next) }
  return <div className="wide"><Table caption={remove ? 'Configured dashboard widgets' : 'My widget layout'} heads={['Metric', 'Display', 'Order', ...(remove ? [''] : [])]}>{widgets.map((widget, index) => <tr key={widget.metric}><th scope="row">{metrics[widget.metric]}</th><td><select aria-label={`${metrics[widget.metric]} display`} value={widget.display} onChange={e => setWidgets(widgets.map((w, i) => i === index ? { ...w, display: e.target.value as Display } : w))}>{displays.map(display => <option key={display} value={display}>{display[0].toUpperCase() + display.slice(1)}</option>)}</select></td><td><button type="button" className="quiet" disabled={index === 0} aria-label={`Move ${metrics[widget.metric]} up`} onClick={() => move(index, -1)}>Up</button> <button type="button" className="quiet" disabled={index === widgets.length - 1} aria-label={`Move ${metrics[widget.metric]} down`} onClick={() => move(index, 1)}>Down</button></td>{remove && <td><button type="button" className="quiet" aria-label={`Remove ${metrics[widget.metric]}`} onClick={() => setWidgets(widgets.filter((_, i) => i !== index))}>Remove</button></td>}</tr>)}</Table></div>
@@ -115,6 +131,7 @@ export function Dashboards({ state, refresh }: Shared) {
     {definition.department && <p>Company cash, burn and runway are unavailable in this department view.</p>}
     <details><summary>Arrange my dashboard</summary><p>Choose the order and display for your own view. The shared definition stays available to every reader.</p><WidgetControls widgets={widgets} setWidgets={setWidgets} /><Action label="Save my layout" run={async () => { await command('dashboard-layout', { dashboard: definition.id, revision: view.layoutRevision, definitionRevision: definition.revision, widgets }); await changed(definition.id) }} />{dirty && <p role="status">You have unsaved layout changes.</p>}</details>
    </section>
+   {view.cashWarnings && <CashWarnings warnings={view.cashWarnings} rows={view.rows} currency={view.currency} />}
    {definition.report && <section className="card"><h2>Saved report</h2><SavedReportPanel key={`${definition.id}:${definition.revision}`} id={definition.id} /></section>}
    {!view.blocked && widgets.map(widget => <section className="card" key={widget.metric}><h2>{metrics[widget.metric]}</h2>
     {widget.metric === 'arr' && <p className="muted">Accepted billing uses the end-month recurring run rate × 12. Other open months use planned recurring revenue; a closed month needs a classified billing observation.</p>}
