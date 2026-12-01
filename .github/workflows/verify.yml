@@ -56,7 +56,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [types-site, domain-1, domain-2, domain-3-1, domain-3-2, domain-3-3, domain-4, runtime]
+        shard: [types-site, domain-1, domain-2, domain-3, domain-4, domain-5, domain-6, runtime]
+    outputs:
+      domain-1: ${{ steps.domain.outputs.domain-1 }}
+      domain-2: ${{ steps.domain.outputs.domain-2 }}
+      domain-3: ${{ steps.domain.outputs.domain-3 }}
+      domain-4: ${{ steps.domain.outputs.domain-4 }}
+      domain-5: ${{ steps.domain.outputs.domain-5 }}
+      domain-6: ${{ steps.domain.outputs.domain-6 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,20 +87,17 @@ jobs:
         if: matrix.shard == 'types-site'
         run: pnpm typecheck && pnpm exec rer build --site
       - name: Domain flows
-        if: startsWith(matrix.shard, 'domain-') && !startsWith(matrix.shard, 'domain-3-')
+        id: domain
+        if: startsWith(matrix.shard, 'domain-')
         env:
           TEST_SHARD: ${{ matrix.shard }}
-        # Keep every flow while leaving room for the full-history provider journeys.
-        run: node --test --test-concurrency=1 --test-shard="${TEST_SHARD#domain-}/4" tests/*.test.mjs
-      - name: Domain flows (part of domain 3)
-        if: startsWith(matrix.shard, 'domain-3-')
-        env:
-          TEST_SHARD: ${{ matrix.shard }}
-        # Shard 3 of 4 holds the slowest provider and import suites, so three jobs split its files by measured time.
-        run: node scripts/ci/test-shard.mjs 3/4 "${TEST_SHARD#domain-3-}/3"
-      - name: Built runtime
-        if: matrix.shard == 'runtime'
-        run: pnpm exec rer build
+        run: |
+          set -euo pipefail
+          tap="$RUNNER_TEMP/easel-domain.tap"
+          node scripts/ci/test-shard.mjs 1/1 "${TEST_SHARD#domain-}/6" | tee "$tap"
+          count=$(awk '/^# tests [0-9]+$/ { print $3 }' "$tap")
+          [[ $count =~ ^[1-9][0-9]*$ ]]
+          printf '%s=%s\n' "$TEST_SHARD" "$count" >> "$GITHUB_OUTPUT"
       - name: Install browser test dependencies
         if: matrix.shard == 'runtime'
         run: npm install --prefix "$RUNNER_TEMP/easel-browser" --no-save @playwright/test@1.64.1
@@ -113,7 +117,7 @@ jobs:
         if: matrix.shard == 'runtime'
         env:
           NODE_OPTIONS: --import file://${{ github.workspace }}/scripts/ci/playwright-register.mjs?playwright=file://${{ runner.temp }}/easel-browser/node_modules/@playwright/test/index.mjs
-          SEED_VERIFY_SHARD: agent-door
+          SEED_VERIFY_SHARD: agent-door-runtime
         run: pnpm exec rer verify
       - name: Native approvals and connected actuals
         if: matrix.shard == 'runtime'
@@ -149,3 +153,24 @@ jobs:
           test "$PLAN" = success
           if [ "$SKIP" = true ]; then exit 0; fi
           for result in $RESULTS; do test "$result" = success; done
+      - uses: actions/checkout@v4
+        if: needs.plan.outputs.skip != 'true'
+        with:
+          persist-credentials: false
+      - name: Check the counted test budget
+        if: needs.plan.outputs.skip != 'true'
+        env:
+          DOMAIN_COUNTS: ${{ join(needs.shards.outputs.*, ' ') }}
+        run: |
+          set -euo pipefail
+          read -r -a counts <<< "$DOMAIN_COUNTS"
+          [[ ${#counts[@]} -eq 6 ]]
+          total=0
+          for count in "${counts[@]}"; do
+            [[ $count =~ ^[1-9][0-9]*$ ]]
+            total=$((total + count))
+          done
+          jq -r --argjson total "$total" \
+            '"Counted \($total) Node tests (recorded \(.count), cap \(.cap))"' test-budget.json
+          jq -e --argjson total "$total" \
+            '$total == .count and (.cap | type == "number") and $total <= .cap' test-budget.json >/dev/null
