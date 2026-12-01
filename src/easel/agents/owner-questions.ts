@@ -13,7 +13,7 @@ import { bump, plan } from '../plan'
 import { workingCalculation } from '../calculation'
 import { pipelineBlock } from '../pipeline'
 import { all, choice, Fault, find, get, integer, put, requireThat, text, uid, type Data } from '../types'
-import { changedDate, crmDealInputs, datedInputs, linkedInput, questionOwner } from './owner-question-input'
+import { changedDate, crmDealInputs, crmOwnershipCurrent, datedInputs, linkedInput, questionOwner } from './owner-question-input'
 import { privateSlackCapture, privateSlackReady } from './private-slack'
 
 const native = (c: Context) => requireThat(!c.x.actor.token && !c.x.actor.scheduler, 'Use a signed-in session for owner assumptions', 403)
@@ -53,14 +53,23 @@ const CRM_REPLY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
 /** Ask once per observed close-date change, using the last reviewed deal ownership. */
 export async function observeDealQuestions(c: Context, env: Bindings, forecast: Data, provider: string, deals: Data[], sourceDigest: string) {
  if (!officialForecast(forecast) || !questionsEnabled(c) || !agentEnabled(c.s, 'questions')) return []
+ const connectionRevision = forecast.pipelineSources?.[provider]?.connectionRevision
+ if (!crmOwnershipCurrent(c, forecast, provider, connectionRevision)) return []
+ const reviewedDeals = new Map<string, Data[]>()
+ for (const input of scenarioInputs(c.s, forecast.id, 'revenue')) {
+  if (input.pipeline?.provider !== provider) continue
+  const dealInputs = reviewedDeals.get(input.pipeline.deal) ?? []
+  dealInputs.push(input)
+  reviewedDeals.set(input.pipeline.deal, dealInputs)
+ }
  const pending = new Map(all(c.s, 'notification').filter(n => n.event === 'owner-question' && n.status === 'new').map(n => [n.record, n.id]))
  const ids: string[] = []
  for (const deal of deals) {
-  if (deal.closed || !deal.owner) continue
-  const inputs = crmDealInputs(c, forecast.id, provider, deal.id)
-  const first = inputs[0], owner = first?.pipeline.member, previousDate = first?.pipeline.sourceCloseDate
+  const inputs = reviewedDeals.get(deal.id)
+  if (deal.closed || !deal.owner || !inputs) continue
+  const [first] = inputs, { member: owner, sourceCloseDate: previousDate } = first.pipeline
   if (!owner || !previousDate || deal.closeDate === previousDate || inputs.some(r => r.pipeline.closed || r.pipeline.owner !== deal.owner || r.pipeline.member !== owner || r.pipeline.sourceCloseDate !== previousDate)) continue
-  const id = `crm-${sha256(canonicalJson([forecast.id, provider, deal.id, deal.owner, owner, previousDate, deal.closeDate]))}`
+  const id = `crm-${sha256(canonicalJson([forecast.id, provider, connectionRevision ?? null, deal.id, deal.owner, owner, previousDate, deal.closeDate]))}`
   const existing = find(c.s, 'owner-question', id)
   if (existing) {
    // A replay can finish an intent whose dispatch never started.
@@ -69,10 +78,14 @@ export async function observeDealQuestions(c: Context, env: Bindings, forecast: 
    continue
   }
   const expectedDate = deal.closeDate
-  const crmObservation = { provider, deal: deal.id, owner: deal.owner, previousDate, closeDate: expectedDate, sourceDigest, observedAt: c.now }
-  const q = { id, revision: 1, scenario: forecast.id, scenarioRevision: forecast.revision, inputKind: 'revenue', field: 'startDate', originId: first.originId, inputName: deal.name, department: first.department, owner, expectedDate, crmObservation,
+  const crmObservation = { provider, deal: deal.id, owner: deal.owner, previousDate, closeDate: expectedDate, sourceDigest, connectionRevision, observedAt: c.now }
+  const q = {
+   id, revision: 1, scenario: forecast.id, scenarioRevision: forecast.revision, inputKind: 'revenue', field: 'startDate',
+   originId: first.originId, inputName: deal.name, department: first.department, owner, expectedDate, crmObservation,
    source: `${provider} deal ${deal.id}, CRM owner ${deal.owner}; finance-reviewed owner map; observed ${c.now} (close date moved from ${previousDate})`,
-   question: `Can you confirm ${deal.name} will close on ${expectedDate}?`, dueAt: new Date(Date.parse(c.now) + CRM_REPLY_WINDOW_MS).toISOString(), status: 'open', askedBy: c.x.actor.email, askedAt: c.now, history: [] }
+   question: `Can you confirm ${deal.name} will close on ${expectedDate}?`, dueAt: new Date(Date.parse(c.now) + CRM_REPLY_WINDOW_MS).toISOString(),
+   status: 'open', askedBy: c.x.actor.email, askedAt: c.now, history: [],
+  }
   try { for (const input of inputs) changedDate(c, q, input, expectedDate) }
   catch (error) { if (error instanceof Fault && [400, 409].includes(error.status)) continue; throw error }
   const slack = privateSlackCapture(c, owner)
@@ -87,6 +100,7 @@ function proposalInputs(c: Context, q: Data, forecast: Data) {
  if (crm) {
   const blocked = pipelineBlock(c, forecast)
   requireThat(officialForecast(forecast) && !blocked, blocked ?? 'Choose the official working company forecast', 409)
+  requireThat(crmOwnershipCurrent(c, forecast, crm.provider, crm.connectionRevision), 'The CRM connection changed; review a current question', 409)
   const inputs = crmDealInputs(c, q.scenario, crm.provider, crm.deal)
   requireThat(inputs.length && inputs.every(r => !r.pipeline.closed && r.pipeline.owner === crm.owner && r.pipeline.member === q.owner && r.pipeline.sourceCloseDate === crm.closeDate && !r.pipeline.ownerDate && !r.pipeline.dateRevision && (!forecast.actualsThrough || r.start > forecast.actualsThrough)), 'The reviewed CRM date, owner or forecast input changed; review a current question', 409)
   return inputs

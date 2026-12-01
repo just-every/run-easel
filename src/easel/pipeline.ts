@@ -228,7 +228,8 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   const target=cents(b.coverageTarget,'Quarterly pipeline bookings target')
   requireThat(target>0,'Quarterly pipeline target must be positive')
   const current=get(c.s,'scenario',sc.id)
-  put(c.s,'scenario',sc.id,{...current,pipelineCoverageTargetCents:target,pipelineSources:{...current.pipelineSources,[provider]:{sourceDigest,observedAt:c.now,nextExpectedAt,rows:source.deals.length}}})
+  const connectionRevision=get(c.s,'connection',pipelineId(provider)).revision
+  put(c.s,'scenario',sc.id,{...current,pipelineCoverageTargetCents:target,pipelineSources:{...current.pipelineSources,[provider]:{sourceDigest,connectionRevision,observedAt:c.now,nextExpectedAt,rows:source.deals.length}}})
   if(!changes.length && current.pipelineCoverageTargetCents!==target)bump(c,get(c.s,'scenario',sc.id),'pipeline-target-saved',id,{targetCents:target})
  }
  put(c.s,'pipeline-review',id,boundedReview({...metadata,status:'accepted',acceptedSource:source,acceptedBy:c.x.actor.email,acceptedAt:c.now,resultingRevision:get(c.s,'scenario',sc.id).revision,history:prior?.status==='accepted'?reviewHistory(prior):prior?.history??[]}))

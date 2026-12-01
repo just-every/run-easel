@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "17699872c65855e515669bb0a36f32b73c0f95da8949a7a3299433d7a6e35f60",
+      "sha256": "93cde89f9446c0062b27c2f8b2644dad58848e859104680f99b5e07b91d1cf13",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "20101b3359b2e401adf2f5caa807bee5070fb22a960108eed5bd43cf010e551e",
+      "sha256": "375d50e361d58f3185d3cf27331e5b05018630d039fc600b26aca4e6d47eb021",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f5e77cbe95a3ed7e6d12d9924e24a7d83a52d9eb9e1af5aacbabcf2346d5513d",
+      "sha256": "cbe25776552f459faf1deaa8ac000db3bb95444903a56480510a388a87ac3b81",
       "executable": false
     },
     "DEMO.md": {
@@ -2071,7 +2071,7 @@
       "executable": false
     },
     "src/easel/agents/owner-question-input.ts": {
-      "sha256": "617319a1942264d09b2fac2b5e924bcd9e408ec73d9de5e33e247dcb5483f9ac",
+      "sha256": "92682d5aff6d67f739af6e4bb6c753fd40acc00aa67b7428415641872529878c",
       "executable": false
     },
     "src/easel/agents/owner-question-schedule.ts": {
@@ -2079,7 +2079,7 @@
       "executable": false
     },
     "src/easel/agents/owner-questions.ts": {
-      "sha256": "9189e2773a05ff34748a35bcc717a009ecdd5ba2fa9afcc829e0326076e58d2b",
+      "sha256": "c93fa7c0a79d32d9e9ef619b879958ba7a830fe9fd917a9c867c39030b12c72c",
       "executable": false
     },
     "src/easel/agents/private-slack-binding.ts": {
@@ -2107,7 +2107,7 @@
       "executable": false
     },
     "src/easel/api.ts": {
-      "sha256": "3cbfc30d6140ef2d09388a1c3833f847f7d45437b070b9eb565a8dee1c3c2bd3",
+      "sha256": "0986bc26ba3976e0eec2cd9a299e5801264687cbc20d32e27be5862bfd6916b7",
       "executable": false
     },
     "src/easel/approval-chains.ts": {
@@ -2947,7 +2947,7 @@
       "executable": false
     },
     "src/easel/pipeline-connection.ts": {
-      "sha256": "7349a061ff23a5d806b5d931469fc5bc39b0cf2f01c6bff459cd7d6e00fe1688",
+      "sha256": "c5743056faf08583aac992be244a8f012946b65cf37536f66da1153ee3da5797",
       "executable": false
     },
     "src/easel/pipeline-coverage.ts": {
@@ -2967,7 +2967,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "4b6484b985710a58a80fee2d8dc5e6a8e7fe728c5f35ef7089990c7c13841d85",
+      "sha256": "245a72e266a659b4e078fb80ff610422d0aec3bada30e761193daad8803dc2fb",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -6915,7 +6915,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "4fa2d1fa61c2e409c27467017925952782e9b81cac279ec98b2714af2dc33da6",
+      "sha256": "b9cdfd9f549da2a17a1cb5c95946bee8f24b7602918e36961840a1a82044098b",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {
@@ -6927,7 +6927,7 @@
       "executable": false
     },
     "tests/private-slack-browser.mjs": {
-      "sha256": "11df6704c41d463355447c2cee7d466139aecb2d30158fcafbe2c6db864e5712",
+      "sha256": "8a74681034ee5dadb2e1d1833f5b35beed05833d425578c57d77ca661e7b75a1",
       "executable": false
     },
     "tests/private-slack-runtime.mjs": {

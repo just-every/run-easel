@@ -94,6 +94,20 @@ test('AGENT-003 a changed CRM close date asks the mapped owner once in private S
  assert.equal(deal(proposed).start, '2026-08')
  assert.equal(proposed.calculation.cells.find(cell => cell.line === f.revenue.id && cell.department === f.department.id && cell.month === '2026-08').amount, 50000)
  assert.equal(deal(await view()).startDate, '2026-07-01')
+
+ await post('connections/pipeline/hubspot/disconnect', {})
+ await post('connections/pipeline/hubspot/connect', hubspotGrant)
+ crm.moved = false
+ await read('observe')
+ assert.equal(slack.posts.length, 1, 'A reconnected CRM needs a new reviewed owner map')
+ crm.moved = true
+ await accept(await read('sources'))
+ const currentBinding = (await h.get('/api/easel/slack-private', sales)).bindings[0]
+ await post('slack-private/revoke', { email: currentBinding.email, revision: currentBinding.revision }, sales)
+ crm.moved = false
+ await read('observe')
+ assert.equal((await questions()).length, 1, 'Revocation leaves the new date without an automatic question')
+ assert.equal(slack.posts.length, 1)
 })
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
