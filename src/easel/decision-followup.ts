@@ -23,7 +23,7 @@ import { mulDiv } from './units'
 
 /** Chases start this many company-zone calendar days before the due date. */
 export const CHASE_DAYS = 3
-const FLOWS = ['payroll', 'revenue', 'headcount', 'capacityHundredths'] as const
+const MEASURES = ['payroll', 'revenue', 'cash', 'headcount', 'capacityHundredths'] as const
 const OPS = ['action-revise', 'action-stop', 'decision-change', 'decision-change-decide']
 
 type Metrics = { payroll: number; revenue: number; cash: number | null; headcount: number; capacityHundredths: number | null }
@@ -43,11 +43,11 @@ export function monthMetrics(m: Model, calc: Calculation, month: string): Metric
  }
 }
 
-/** Captured inside promotion: every month whose payroll, revenue, headcount or capacity moved. */
+/** Captured inside promotion for every month whose follow-up measures changed. */
 export function promotionEffect(beforeModel: Model, before: Calculation, afterModel: Model, after: Calculation) {
  return { months: after.months.flatMap(month => {
   const b = monthMetrics(beforeModel, before, month), a = monthMetrics(afterModel, after, month)
-  return FLOWS.some(k => b[k] !== a[k]) ? [{ month, before: b, approved: a }] : []
+  return MEASURES.some(k => b[k] !== a[k]) ? [{ month, before: b, approved: a }] : []
  }) }
 }
 

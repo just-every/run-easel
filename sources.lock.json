@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "c0576386baab9427636388ab36bdb4ce15e3c3989848aea70b149026e957e391",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "6d3bebbe914d6642de1353f110b9165c0d3d3c5af6506640062001bd76d05344",
       "executable": false
     },
     "DEMO.md": {
@@ -2299,7 +2299,7 @@
       "executable": false
     },
     "src/easel/decision-followup.ts": {
-      "sha256": "e0070bc63af1526e299ea6ea5eb22fb400a9690436b60452b6fa0f509495aafb",
+      "sha256": "b0d943d61e4885e1a4db54bda4d151be2620a911e5621006d9727f36f39a56ff",
       "executable": false
     },
     "src/easel/department-statement-documents.ts": {
@@ -5831,7 +5831,7 @@
       "executable": false
     },
     "src/ui/decision-followup.tsx": {
-      "sha256": "55ac08e8ac79a2e3157061891222373b80cfabc307e11ec70542d44c03ab1414",
+      "sha256": "05672b29c862149a58e31bb28fd18c1c0ae0737e79368bc3a49e8729534b75b1",
       "executable": false
     },
     "src/ui/department-statements.tsx": {
@@ -6423,11 +6423,11 @@
       "executable": false
     },
     "tests/decision-followup-browser.mjs": {
-      "sha256": "17fd5b6ef7340b15106163cbba3a0ba8f1e847e0d44edd52b2ace521bda95f6e",
+      "sha256": "0bdc7120a637a117c52b57e4ca09c66993255da10105b0d76a3639f68263dceb",
       "executable": false
     },
     "tests/decision-followup.test.mjs": {
-      "sha256": "e8bdd812429781492744625c5567ebda784b249709c2c440300d21912fea305e",
+      "sha256": "30fed8d99a2a9ffef198ee7ab75713515a485353e361b572ea20cf540793dbc9",
       "executable": false
     },
     "tests/department-statements-browser.mjs": {

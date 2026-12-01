@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Action, api, command, decimalText, Field, Form, money, monthLabel, Person, Table, useDate, type D } from './shared'
 import { Dots } from './dots'
 
-const MEASURES: [string, string][] = [['payroll', 'Payroll'], ['revenue', 'Revenue'], ['cash', 'Closing cash'], ['headcount', 'Headcount'], ['capacityHundredths', 'Capacity (hours)']]
+const CASH = ['cash', 'Closing cash'] as const
+const MEASURES = [['payroll', 'Payroll'], ['revenue', 'Revenue'], CASH, ['headcount', 'Headcount'], ['capacityHundredths', 'Capacity (hours)']] as const
 const HISTORY: Record<string, string> = { revised: 'Due date revised', stopped: 'Stopped', 'change-proposed': 'Change proposed', 'change-approved': 'Change approved', 'change-rejected': 'Change rejected' }
 
 /** AGENT-006: published decisions followed through to results, beside the unchanged packs. */
@@ -43,10 +44,13 @@ export function DecisionFollowup({ state }: { state: D }) {
      {finance && <Action kind="quiet" label="Reject change" run={() => run('decision-change-decide', { pack: d.pack, decision: d.decision, change: ch.id, approve: false })} />}
     </div>)}
     {d.outcome?.unavailable && <p className="muted">{d.outcome.unavailable}</p>}
-    {saving && <>
-     <p>Payroll saving: <strong>{money(saving.approved, currency)}</strong> approved{saving.realized === null ? ', not yet realized' : <>; <strong>{money(saving.realized, currency)}</strong> realized against {money(saving.approvedThroughClose, currency)} approved through {monthLabel(d.outcome.actualsThrough)}{saving.complete ? '' : ' (more months to close)'}</>}.</p>
+    {saving?.months.length > 0 && <p>Payroll saving: <strong>{money(saving.approved, currency)}</strong> approved{saving.realized === null ? ', not yet realized' : <>; <strong>{money(saving.realized, currency)}</strong> realized against {money(saving.approvedThroughClose, currency)} approved through {monthLabel(d.outcome.actualsThrough)}{saving.complete ? '' : ' (more months to close)'}</>}.</p>}
+    {d.outcome?.months?.length > 0 && <>
      <Table caption={`Forecast effect: ${d.text}`} heads={['Month', 'Measure', 'Before', 'Approved', 'Realized']}>
-      {d.outcome.months.flatMap((e: D) => MEASURES.map(([measure, label]) => <tr key={`${e.month}-${measure}`}><td>{monthLabel(e.month)}</td><td>{label}</td><td className="num">{value(measure, e.before)}</td><td className="num">{value(measure, e.approved)}</td><td className="num">{value(measure, e.closed ? e.realized : null)}</td></tr>))}
+      {d.outcome.months.flatMap((e: D) => {
+       const otherMeasuresMoved = MEASURES.some(([measure]) => measure !== 'cash' && e.before[measure] !== e.approved[measure])
+       return (otherMeasuresMoved ? MEASURES : [CASH]).map(([measure, label]) => <tr key={`${e.month}-${measure}`}><td>{monthLabel(e.month)}</td><td>{label}</td><td className="num">{value(measure, e.before)}</td><td className="num">{value(measure, e.approved)}</td><td className="num">{value(measure, e.closed ? e.realized : null)}</td></tr>)
+      })}
      </Table>
      <p className="muted">{d.outcome.basis}</p>
     </>}
