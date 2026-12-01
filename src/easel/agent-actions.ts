@@ -39,7 +39,7 @@ export const nativeTools = [
  tool('scenarios', 'List scenarios visible to you, plus planning lines and departments.', [], [], true),
  tool('scenario', 'Read a scenario and its role-filtered inputs, cells and traces.', ['scenario'], [], true),
  tool('compare', 'Compare two visible scenarios, including changed inputs and cells.', ['a', 'b'], [], true),
- tool('variance', 'Read role-filtered variance and evidence for a closed month.', ['month'], [], true),
+ tool('variance', 'Read role-filtered variance and evidence for a closed month. Select an explicit forecast with scenario. Follow resource links to reread individual rows.', ['month'], ['scenario'], true),
  tool('metrics', 'Read monthly profit, cash and department headcount for a visible scenario.', ['scenario'], [], true),
  tool('forecast-window', 'Set the working forecast window through the current company-wide planning grant, at its exact native revision.', ['scenario','revision','months']),
  tool('proposal-create', 'Create your proposal from a visible working scenario.', ['from', 'name', 'request']),
@@ -84,7 +84,7 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
  }
  if (name === 'scenario') return scenarioView(c, b.scenario)
  if (name === 'compare') return compareView(c, b.a, b.b)
- if (name === 'variance') return variance(c, month(b.month))
+ if (name === 'variance') return variance(c, month(b.month), b.scenario)
  if (name === 'metrics') {
   const view = await scenarioView(c, b.scenario)
   const calc = view.calculation

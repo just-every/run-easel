@@ -71,7 +71,7 @@ membership, department/dimension grants and separate Pay detail where applicable
 | Tools | Native job | Classes | Clauses |
 | --- | --- | --- | --- |
 | `easel.scenarios.list`, `.read`, `.compare` | Visible scenarios, inputs and comparisons | standard; sensitive for payroll detail | EASEL-005, EASEL-011 |
-| `easel.metrics.read`, `easel.variance.read` | Cash/profit/headcount and closed-month evidence | standard; variance adds sensitive for payroll | FIN-005, EASEL-013, AGENT-007 |
+| `easel.metrics.read`, `easel.variance.read` | Cash/profit/headcount and closed-month evidence with row links | standard; variance adds sensitive for payroll | FIN-005, EASEL-013, AGENT-007, BASE-AGENT-003 |
 | `easel.calculations.status` | Visible native calculation metadata, or a known job; contents use the separately classified planning reads | standard | MODEL-007 |
 | `easel.proposals.create`, `.submit` | Prepare and submit the sponsor's own draft proposal | standard; copying payroll adds sensitive | EASEL-012 |
 | `easel.revenue.update` | Revenue and contract schedules | standard; linked compensation adds sensitive | EASEL-006, REV-003, REV-004 |
@@ -111,7 +111,7 @@ with their installation and are excluded from portable planning archives. Restor
 retains the destination's own policy and identity bindings. Native planning
 activity remains in the planning archive; live shared-door audit is retained.
 
-## Scenario resources
+## Planning resources
 
 `resources/templates/list` offers `easel://scenarios/{id}` and
 `easel://proposals/{id}`. Both read the current native scenario view through
@@ -119,23 +119,28 @@ activity remains in the planning archive; live shared-door audit is retained.
 only. Scenario reads and proposal creation and submission return a
 `resource_link` that reads back the current state, including the submitted status.
 
+`easel.variance.read` takes `month` and accepts an optional `scenario` to select a
+forecast. It returns a `resource_link` for each visible row, with the stable URI
+`easel://variance/{forecast}/{month}/{key}`. Follow the URI with `resources/read`
+and `planning:read` for JSON containing `month`, `currency` and the current Review
+`row`, including its amounts and visible source evidence. Payroll rows receive the
+sensitive policy class.
+
 The native session or credential, current membership, department and dimension
 grants, separate Pay detail permission, consent and company policy apply on every
 read. Missing and inaccessible records return the same `resource_unavailable`
-response. Payroll sensitivity is computed from the filtered contents, so a
-reader of restricted totals does not acquire Pay detail by opening a URI.
+response. Readers receive the same field-level filters as in native Review and Plan.
 Narratives, including names and imported text, carry
 `_meta["com.runeditrun/untrusted"] = true` on the resource content. They are data,
 never instructions or authority. A changed projection during admission returns
 `resource_changed` with no content; reads do not save the planning model.
 
-This inventory covers scenarios and proposals only. Other primary record
-resources, file-byte grant budgets, resource refresh and the full catalogue
-qualification remain unproved; BASE-AGENT-003 stays partial.
+Other primary record resources, file-byte grant budgets, resource refresh and the
+full catalogue qualification remain unproved. BASE-AGENT-003 stays partial.
 
 ## Declared subset and current limits
 
-This adoption declares tools, policy, pause, audit, idempotency, scenario resources and specialist
+This adoption declares tools, policy, pause, audit, idempotency, planning resources and specialist
 job prompts. The registry-generated [agent guide](/docs/agents) lists every tool,
 its scope and computed-class proof, the resource and event inventories, limits
 and errors. Regenerate it with `node scripts/agent-docs.mjs write` and check it
