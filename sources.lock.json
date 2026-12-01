@@ -6175,7 +6175,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "a434c8438c9b39dd5872eed3285a655081f4ada50593b36d17be7f59ab556edb",
+      "sha256": "cad2cb383c32cf5f731ce09a8de6b6093ff6021a044f34e51db1a954fe07eb25",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
@@ -7107,7 +7107,7 @@
       "executable": false
     },
     "tests/workbook-undo.test.mjs": {
-      "sha256": "6283ef762c7ae904612613773b36986b9f962ebb6c9e4e73781a259481fdb2fa",
+      "sha256": "df16750ebfdfe978877b134985ae993175a7950d338e3a6f9c7e81004c84bc98",
       "executable": false
     },
     "tests/working-capital-browser.mjs": {
