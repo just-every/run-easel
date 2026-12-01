@@ -107,8 +107,15 @@ export function packWorkbook(sn: Data): Uint8Array {
  ]
 
  const has = (section: string) => !b.sections || b.sections.includes(section)
- const kpis: Cell[][] = [['Key figures · money in integer minor units, headcount in people'], ['KPI', 'Actual', 'Budget', 'Difference']]
- for (const k of b.kpis ?? []) { const row = kpis.length + 1; kpis.push([k.label, k.actual === null ? null : amount(k.actual), k.budget === null ? null : amount(k.budget), k.actual === null || k.budget === null ? null : formula(`=B${row}-C${row}`, amount(k.actual) - amount(k.budget))]) }
+ const runwayUnit = b.kpis?.some((k: Data) => k.unit === 'months') ? ', runway in hundredths of a month' : ''
+ const kpis: Cell[][] = [[`Key figures · money in integer minor units, headcount in people${runwayUnit}`], ['KPI', 'Actual', 'Budget', 'Difference']]
+ for (const k of b.kpis ?? []) {
+  const row = kpis.length + 1
+  const actual = k.actual == null ? (k.budget === undefined ? 'Unavailable' : null) : amount(k.actual)
+  const budget = k.budget == null ? null : amount(k.budget)
+  const difference = typeof actual === 'number' && budget !== null ? formula(`=B${row}-C${row}`, actual - budget) : null
+  kpis.push([k.label, actual, budget, difference])
+ }
  const charts: Cell[][] = [['Chart data · integer minor units']]
  for (const chart of b.charts ?? []) { charts.push([chart.title], ['Month', ...chart.series.map((x: Data) => x.name)]); chart.months.forEach((m: string, i: number) => charts.push([m, ...chart.series.map((x: Data) => amount(x.values[i]))])); charts.push(['']) }
  const sheets: Sheet[] = [

@@ -4,6 +4,8 @@ import { ledgerEntity } from './ledger-scope'
 // draft shows them live and records their fingerprint; publication freezes
 // exactly the fingerprinted numbers into an immutable snapshot.
 import { workingCalculation } from './calculation'
+import { acceptedBillingArr } from './billing-metrics'
+import { cashHealth } from './cash-health'
 import { fiscalSummary } from './fiscal-summary'
 import { aggregateFinancing } from './financing-view'
 import type { Context } from './context'
@@ -57,7 +59,7 @@ function periodRows(parts: Rows[], months: string[]): Rows {
 
 /** Everything a pack states about its numbers; decisions and publication details are added at publication. */
 export async function packNumbers(c: Context, pack: Data) {
- const s = c.s, w:Data = {...workspace(s),currency:model(s,pack.forecast).workspace.currency}, months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
+ const s = c.s, w = workspace(s), forecastModel = model(s, pack.forecast), months: string[] = pack.months ?? [pack.month], last = months.at(-1)!
  const parts = await monthRows(c,months,pack.forecast), v = periodRows(parts, months)
  for (const mv of parts) {
   for (const row of mv.rows) {
@@ -80,6 +82,11 @@ export async function packNumbers(c: Context, pack: Data) {
  const budgetCash = (m: string) => budget.body.calculation.cash.find((b: Data) => b.month === m)?.closing ?? null
  const headcount = (calc: Data, m: string) => sum(Object.values(calc.headcount as Record<string, Record<string, number>>).map(byMonth => byMonth[m] ?? 0))
  const revenueIds = reportLines.filter(l => l.type === 'revenue').map(l => l.id)
+ const subscriptions = forecastModel.inputs.revenue.filter(r => ['customers', 'seats'].includes(r.kind) && revenueIds.includes(r.line))
+ const arr = forecastCalc.currency === w.currency ? acceptedBillingArr(subscriptions, last) : null
+ const missingActuals = forecastCalc.months.some(m => m <= last && forecastCalc.warnings.includes(`${monthLabel(m)} is closed but has no accepted actuals`))
+ const cash = missingActuals || cashRow(last)?.incompleteReasons?.length ? undefined
+  : cashHealth(forecastCalc.cash, forecastCalc.actualsThrough, forecastCalc.currency).months.find(m => m.month === last)
  const chartMonths = ytd
  const numbers = {
   currency: forecastCalc.currency,
@@ -93,6 +100,9 @@ export async function packNumbers(c: Context, pack: Data) {
    { key: 'profit', label: 'Profit', actual: profitOf(forecastCalc).profit, budget: profitOf(budget.body.calculation).profit, unit: 'money' },
    { key: 'closingCash', label: 'Closing cash', actual: cashRow(last)?.closing ?? null, budget: budgetCash(last), unit: 'money' },
    { key: 'headcount', label: 'Planned headcount', actual: headcount(forecastCalc, last), budget: headcount(budget.body.calculation, last), unit: 'count' },
+   { key: 'arr', label: 'ARR', actual: arr, unit: 'money' },
+   { key: 'burn', label: 'Net burn', actual: cash?.netBurnCents ?? null, unit: 'money' },
+   { key: 'runway', label: 'Runway', actual: cash?.runwayBasis === 'cash-exhausted' ? 0 : cash?.runwayHundredths ?? null, unit: 'months' },
   ],
   charts: [
    { id: 'revenue', title: 'Revenue by month, actual against budget', kind: 'bars', months: chartMonths, series: [

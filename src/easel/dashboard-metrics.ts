@@ -1,4 +1,5 @@
 import { cashHealth } from './cash-health'
+import { acceptedBillingArr } from './billing-metrics'
 import type { Calculation } from './engine'
 import { monthLabel } from './months'
 import { requireThat, type Data } from './types'
@@ -31,9 +32,9 @@ export function dashboardMetrics(view: Data, subscriptions: Data[], department: 
   const headcount = sum(Object.entries(calc.headcount).filter(([id]) => !department || id === department).map(([, months]) => months[month] ?? 0))
   let arr: number | null = null
   let arrBasis = 'No subscription driver'
-  const observed = recurring.filter(r => r.start <= month && r.billingActuals?.[month])
-  if (observed.length && observed.length === recurring.filter(r => r.start <= month).length) {
-   arr = sum(observed.map(r => r.billingActuals[month].arrCents))
+  const acceptedArr = acceptedBillingArr(recurring, month)
+  if (acceptedArr !== null) {
+   arr = acceptedArr
    arrBasis = 'Accepted billing end-month recurring run rate × 12'
   } else if (calc.actualsThrough && month <= calc.actualsThrough) {
    arrBasis = missing.has(month) ? 'Missing accepted actuals' : 'Actuals have no subscription classification'

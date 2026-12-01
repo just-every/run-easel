@@ -3,7 +3,7 @@
 // was published.
 import { monthLabel } from './months'
 import { formatHundredths, formatMoney } from './units'
-import { packChartMonth, packDate } from './pack-presentation'
+import { packChartMonth, packDate, packKpiValue } from './pack-presentation'
 import type { Data } from './types'
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -25,7 +25,9 @@ export function packHtml(sn: Data): string {
 <h1>${esc(b.title)} · ${esc(b.company)}</h1>
 <p class="meta">Published by ${esc(b.publishedBy.name)} (${esc(b.publishedBy.email)}) on ${esc(date(b.publishedAt))}.</p>
 <p class="meta">Approved budget: revision ${esc(b.budget.revision)}, approved by ${esc(b.budget.approvedBy?.name)} on ${esc(date(b.budget.approvedAt))}. Forecast: ${esc(b.forecast.name)} revision ${esc(b.forecast.revision)}, actuals through ${esc(monthLabel(b.forecast.actualsThrough))}.</p>
-${has(b, 'kpis') ? `<h2>Key figures</h2><table><thead><tr><th>KPI</th><th>Actual</th><th>Budget</th></tr></thead><tbody>${b.kpis.map((k: Data) => row([k.label, k.unit === 'count' ? k.actual : money(k.actual), k.unit === 'count' ? k.budget : money(k.budget)])).join('')}</tbody></table>` : ''}
+${has(b, 'kpis') ? `<h2>Key figures</h2><table><thead><tr><th>KPI</th><th>Actual</th><th>Budget</th></tr></thead><tbody>${b.kpis.map((k: Data) => row([
+ k.label, packKpiValue(k.actual, k.unit, b.currency, k.budget === undefined ? 'Unavailable' : '—'), packKpiValue(k.budget, k.unit, b.currency),
+ ])).join('')}</tbody></table>` : ''}
 ${has(b, 'statements') ? `<h2>Profit and loss, ${esc(b.label ?? monthLabel(b.month))}</h2>
 <table><thead><tr><th>Line</th><th>Actual</th><th>Budget</th><th>Year to date actual</th><th>Year to date budget</th></tr></thead><tbody>
 ${b.lines.map((l: Data) => row([l.line, money(l.actual), money(l.budget), money(l.ytdActual), money(l.ytdBudget)])).join('')}
