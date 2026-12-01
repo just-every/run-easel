@@ -74,18 +74,39 @@ export function Review({ state, refresh }: Shared) {
    </aside>}
    <p className="muted">Against the approved budget (revision {v.budget.revision}, approved by <span title={v.budget.approvedBy?.email}>{v.budget.approvedBy?.name ?? <Person state={state} email={v.budget.approvedBy?.email} />}</span>) and the forecast kept before the month closed. Drafts cite accepted rows; anything else is marked as a hypothesis.</p>
    <div className="variance-head" aria-hidden="true"><span>Line</span><span>Actual</span><span>Budget</span><span>Variance</span><span className="variance-prior">Prior forecast</span><span>Explanation</span></div>
-   {v.rows.map((r: D) => <details key={r.key} className="card-row">
-    <summary className="variance-summary"><strong className="variance-line"><Dots>{r.lineName}{r.departmentName}</Dots></strong><span className="variance-number"><small>Actual</small>{money(r.actual, currency)}</span><span className="variance-number"><small>Budget</small>{money(r.budget, currency)}</span><span className={`variance-number${r.favourable === false ? ' variance-unfavourable' : ''}`} aria-label={`Variance ${money(r.variance, currency)}${r.favourable === null ? '' : r.favourable ? ', favourable' : ', unfavourable'}`}><small>Variance</small>{money(r.variance, currency)}</span><span className="variance-number variance-prior">{money(r.priorForecast, currency)}</span><span className="variance-status">{r.explanation ? <span className="pill">explanation {r.explanation.status}</span> : <span className="muted">No explanation</span>}</span></summary>
-    <p className="trace">{r.draft}</p>
-    {r.citations.length > 0 && <Table caption="Accepted rows" heads={['File', 'Line', 'Date', 'Description', 'Reference', 'Amount']}>{r.citations.map((c: D, i: number) => <tr key={i}><td>{c.file}</td><td className="num">{c.line}</td><td><span className="date-token">{displayDate(c.date)}</span></td><td>{c.description}</td><td>{c.providerUrl ? <a href={c.providerUrl} target="_blank" rel="noreferrer">{c.reference}</a> : c.reference}</td><td className="num">{money(c.amount, currency)}</td></tr>)}</Table>}
-    {r.explanation && <p><strong>Explanation ({r.explanation.status}{r.explanation.confirmedBy && <> by <Person state={reviewState} email={r.explanation.confirmedBy} /></>}):</strong> {r.explanation.text}</p>}
-    {(me.role === 'finance' || me.departments.includes(r.department)) && <>
-     <Form key={`${r.key}-${r.explanation?.at ?? ''}`} submit="Save explanation" onSubmit={async x => { await command('explanation', { scenario:forecast.id,month: v.month, line: r.line, department: r.department, text: x.text }); await refresh() }}>
-      <Field label={`Explanation for ${r.lineName} · ${r.departmentName}`} name="text" type="textarea" defaultValue={r.explanation?.text ?? ''} />
-     </Form>
-     {r.explanation && r.explanation.status !== 'confirmed' && <Action label="Confirm explanation" run={async () => { await command('explanation-confirm', { scenario:forecast.id,month: v.month, line: r.line, department: r.department }); await refresh() }} />}
-    </>}
-   </details>)}
+   {v.rows.map((r: D) => {
+    const target = { scenario: v.forecast.id, month: v.month, line: r.line, department: r.department, expectedRevision: r.explanationRevision }
+    const editable = r.explanation ?? r.suggestedExplanation
+    const citationIds: string[] = editable?.citationIds ?? []
+    const sourceLabel = `${citationIds.length} accepted ledger ${citationIds.length === 1 ? 'row' : 'rows'}`
+    return <details key={`${target.scenario}|${target.month}|${r.key}`} className="card-row">
+     <summary className="variance-summary">
+      <strong className="variance-line"><Dots>{r.lineName}{r.departmentName}</Dots></strong>
+      <span className="variance-number"><small>Actual</small>{money(r.actual, currency)}</span>
+      <span className="variance-number"><small>Budget</small>{money(r.budget, currency)}</span>
+      <span className={`variance-number${r.favourable === false ? ' variance-unfavourable' : ''}`} aria-label={`Variance ${money(r.variance, currency)}${r.favourable === null ? '' : r.favourable ? ', favourable' : ', unfavourable'}`}><small>Variance</small>{money(r.variance, currency)}</span>
+      <span className="variance-number variance-prior">{money(r.priorForecast, currency)}</span>
+      <span className="variance-status">
+       {r.explanation ? <span className="pill">explanation {r.explanation.status}</span>
+        : r.suggestedExplanation ? <span className="pill">Draft ready to review</span>
+         : <span className="muted">No explanation</span>}
+      </span>
+     </summary>
+     <p className="trace">{r.draft}</p>
+     {r.citations.length > 0 && <Table caption="Accepted rows" heads={['File', 'Line', 'Date', 'Description', 'Reference', 'Amount']}>{r.citations.map((c: D, i: number) => <tr key={i}><td>{c.file}</td><td className="num">{c.line}</td><td><span className="date-token">{displayDate(c.date)}</span></td><td>{c.description}</td><td>{c.providerUrl ? <a href={c.providerUrl} target="_blank" rel="noreferrer">{c.reference}</a> : c.reference}</td><td className="num">{money(c.amount, currency)}</td></tr>)}</Table>}
+     {r.explanation && <p><strong>Explanation ({r.explanation.status}{r.explanation.confirmedBy && <> by <Person state={reviewState} email={r.explanation.confirmedBy} /></>}):</strong> {r.explanation.text}</p>}
+     {r.canWriteExplanation && (me.role === 'finance' || r.explanation?.status !== 'confirmed') && <>
+      <Form key={r.explanationRevision} submit="Save explanation" onSubmit={async x => {
+       await command('explanation', { ...target, text: x.text, citationIds: x.attachCitations ? citationIds : undefined })
+       await refresh()
+      }}>
+       <Field label={`Explanation for ${r.lineName} · ${r.departmentName}`} name="text" type="textarea" defaultValue={editable?.text ?? ''} />
+       {citationIds.length > 0 && <Field label={`${r.explanation ? 'Keep' : 'Attach'} citations to ${sourceLabel}`} name="attachCitations" type="checkbox" defaultValue={true} />}
+      </Form>
+      {r.explanation && r.explanation.status !== 'confirmed' && <Action label="Confirm explanation" run={async () => { await command('explanation-confirm', target); await refresh() }} />}
+     </>}
+    </details>
+   })}
   </section>}
   {v && me.role !== 'viewer' && <CommentaryModel state={state} month={month} refresh={refresh} />}
   {v && <ConstantCurrency month={month} />}

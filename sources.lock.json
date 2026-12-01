@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7a387c0a9c455c9da72a249aae37be57d95c1b492cbdc129afb6cb2732951149",
+      "sha256": "8bb68dea880c4f5c41c6b6323db2de0e6571aba33632ec081a1f786f433c1b51",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "84b499c83665d8a29e3234d1dfe7ae3076e3c69cd5b2c19edf40f378663f41c8",
+      "sha256": "32447861c51c84f1c69b617776f8b1e2e5c714e067c8516588f239822b26e91c",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6c91f159d5ed26f440b3defb4c5908c262212072707e8d0c83bc6df2b976a6e1",
+      "sha256": "60dc4678e69354a5481d224f9194e59b1cde7ebe277fc4820b70862042cc7a81",
       "executable": false
     },
     "DEMO.md": {
@@ -2035,7 +2035,7 @@
       "executable": false
     },
     "src/easel/agents/forecast-learning.ts": {
-      "sha256": "c6d62c6fe8530feb55ffbc78294cdb3dcae50a30561ba987058f44572c776807",
+      "sha256": "1352377a29f8740adf321e19a486c37075189cf47f152284b7ac5926f3ad4088",
       "executable": false
     },
     "src/easel/agents/governance.ts": {
@@ -2871,7 +2871,7 @@
       "executable": false
     },
     "src/easel/pack-body.ts": {
-      "sha256": "b852d95ee71f0a798861d14d9330e9b1bb37c945340bed23472faf5cee33403e",
+      "sha256": "3009c450c5563c3961a4ba3e230dabb5cdb594ea48558d806f0fa3585d95cafc",
       "executable": false
     },
     "src/easel/pack-documents.ts": {
@@ -3067,7 +3067,7 @@
       "executable": false
     },
     "src/easel/review.ts": {
-      "sha256": "38707e84db2b26eac1e2bf654c15229d4c0347d9d54ed76e703c29cf6dc37805",
+      "sha256": "c10a74b5b8d6e2db290a47473c32320a4339c4852805826a3f9a3569df0347c4",
       "executable": false
     },
     "src/easel/sandboxes.ts": {
@@ -6079,7 +6079,7 @@
       "executable": false
     },
     "src/ui/review.tsx": {
-      "sha256": "082ee72ba24025be775d72b3273aea76ca6bec125fe18bb199dfac5e58c16d26",
+      "sha256": "3353d0a90e00a27ee997b99101524e30f68737ae576cdc79b67e37ea47477b4e",
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
@@ -6863,7 +6863,7 @@
       "executable": false
     },
     "tests/netsuite.test.mjs": {
-      "sha256": "0c2c4976f5eef61c8be81ebe53e981a46d4c0a219801d6b01924c2b7ddcc99a6",
+      "sha256": "96305ddd2ab2a6af1dd90654059addd76688a3f381a70854e3a97addd3560055",
       "executable": false
     },
     "tests/notifications.test.mjs": {
@@ -7015,7 +7015,7 @@
       "executable": false
     },
     "tests/restore-flow.mjs": {
-      "sha256": "7d9f0af767926cd861bcf6d5cb04b214454d5c93808df501bd10b0a20efd2767",
+      "sha256": "43eb85ada6163c3707054e4d0b1814059b29f24834a805a9032a441c735d4e6a",
       "executable": false
     },
     "tests/revenue-drivers-browser.mjs": {
@@ -7151,11 +7151,11 @@
       "executable": false
     },
     "tests/variance-commentary-browser.mjs": {
-      "sha256": "dc7c704fa7a7532025f33eb967d311930673ef03c704a6616846bf89cf20482e",
+      "sha256": "a3f418e4832b0ac1b49f9fd5011d12fcc5b64cb72a86647494016d118e2be59a",
       "executable": false
     },
     "tests/variance-commentary.test.mjs": {
-      "sha256": "10d0799abcf2ec26b3e33b91ca578d1e1ebac452e76da97b9545dc0e215cd8f5",
+      "sha256": "830d77f691eabafd401eb0bc2bf83e10d2df857013dae939abbbf1f2bba323de",
       "executable": false
     },
     "tests/weekly-cash-browser.mjs": {
