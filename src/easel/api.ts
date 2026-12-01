@@ -127,7 +127,6 @@ import { parallelMonth, parallelList, parallelView, parallelTemplate } from './p
 import { scenarioWorkbook, scenarioCsv, comparisonWorkbook, varianceWorkbook } from './report-workbooks'
 import { actualsWorkbook, activityWorkbook } from './operational-workbooks'
 import { review, variance } from './review'
-import { closedActualRows } from './actuals-read'
 import { reforecasts } from './reforecasts'
 import { driversView } from './drivers-view'
 import { setup } from './setup'
@@ -138,7 +137,7 @@ import { openExport } from './open-export'
 import { tokenAdmin } from './token-admin'
 import { tokenRate, tokenUse } from './token-auth'
 import { all, choice, Fault, get, requireThat, type Actor, type Data } from './types'
-import { actualsView, compareView, scenarioView, snapshotView, stateView, paySafePack } from './views'
+import { actualsView, closedActualRows, compareView, scenarioView, snapshotView, stateView, paySafePack } from './views'
 import { workbookCommand } from './workbook'
 import { moveImport } from './move-import'
 
@@ -211,7 +210,7 @@ async function body(c: HonoContext<Env>, limit = 1_600_000): Promise<Data> {
  return value
 }
 
-async function read<T>(c: HonoContext<Env>, view: (ctx: Context) => Promise<T>) {
+async function read<T>(c: HonoContext<Env>, view: (ctx: Awaited<ReturnType<typeof open>>) => Promise<T>) {
  const ctx = await open(c)
  const result = await view(ctx)
  await readFence(ctx.db, ctx.x.actor, ctx.revision)
@@ -651,7 +650,7 @@ api.get('/api/easel/consolidation/:id/workbook', async c => { const ctx = await 
 api.get('/api/easel/access-report', c => read(c, accessReport))
 api.get('/api/easel/state', c => read(c, stateView))
 api.get('/api/easel/calculation-jobs/:id', c => read(c, ctx => readCalculationJob(ctx, c.req.param('id'))))
-api.get('/api/easel/scenario/:id/actual-rows', c => read(c, ctx => closedActualRows(ctx, c.req.param('id'), c.req.query('month'), c.req.query('line'), c.req.query('department'))))
+api.get('/api/easel/scenario/:id/actual-rows', c => read(c, ctx => closedActualRows(ctx, c.req.param('id'), c.req.query('month'), c.req.query('line'), c.req.query('department'), c.req.query('revision'))))
 api.get('/api/easel/scenario/:id', async c => {
  const ctx = await open(c), id = c.req.param('id')
  requireMember(ctx.x)
@@ -659,7 +658,7 @@ api.get('/api/easel/scenario/:id', async c => {
  const job = await activeCalculationJob(ctx, id)
  if (job) { await readFence(ctx.db, ctx.x.actor, ctx.revision); return c.json({ calculationJob: job }, 202) }
  const value = await scenarioView(ctx, id); await readFence(ctx.db, ctx.x.actor, ctx.revision)
- return c.json(publicLedger(await erasedView(ctx.db, value)))
+ return c.json(publicLedger(await erasedView(ctx.db, c.req.query('includeModelRevision') === '1' ? { ...value, modelRevision: ctx.revision } : value)))
 })
 api.get('/api/easel/weekly-cash/:id/document.xlsx', async c => {
  const ctx = await open(c), view = await weeklyCash(ctx, c.req.param('id'), c.req.query('start'), c.req.query('basis'))

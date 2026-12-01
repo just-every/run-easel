@@ -9,7 +9,7 @@ import { CashAgreement, CashHealth } from './cash-health'
 import { CashAlerts } from './cash-alerts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Shared } from './app'
-import type { rowsFor } from '../easel/actuals-read'
+import type { closedActualRows } from '../easel/views'
 import { revealHorizontally } from './scroll'
 import { AssetSchedule } from './assets'
 import { Statements } from './statements'
@@ -34,7 +34,7 @@ export function Overview({ state, refresh }: Shared) {
  const [trace, setTrace] = useState<{ line: D; month: string } | null>(null)
  const [error, setError] = useState('')
  const comparison = comparisonFor(state.scenarios, id)
- useEffect(() => { if (!id) return; let live = true; setView(null); api(`scenario/${id}`).then(v => { if (live) setView(v) }, e => setError(e.message)); return () => { live = false } }, [id, state])
+ useEffect(() => { if (!id) return; let live = true; setView(null); api(`scenario/${id}?includeModelRevision=1`).then(v => { if (live) setView(v) }, e => { if (live) setError(e.message) }); return () => { live = false } }, [id, state])
  useEffect(() => { let live = true; setOther(null); if (comparison) api(`scenario/${comparison.id}`).then(v => { if (live) setOther(v) }, e => setError(e.message)); return () => { live = false } }, [comparison?.id, state])
  if (!id) return <section className="card"><p>No scenario yet.</p></section>
  const currency = view?.workspace.currency ?? state.workspace.currency
@@ -59,7 +59,7 @@ export function Overview({ state, refresh }: Shared) {
  const last = series[0]?.values.at(-1)
  const traceCells = trace ? cell(trace.line.id, trace.month) : []
  const traceActual = trace && sc?.status === 'working' && traceCells.some(c => c.basis === 'actual')
- const tracePath = traceActual ? `scenario/${encodeURIComponent(id)}/actual-rows?${new URLSearchParams({ month: trace.month, line: trace.line.id, ...(department ? { department } : {}) })}` : ''
+ const tracePath = traceActual ? `scenario/${encodeURIComponent(id)}/actual-rows?${new URLSearchParams({ month: trace.month, line: trace.line.id, revision: String(view?.modelRevision), ...(department ? { department } : {}) })}` : ''
  return <>
   <div className="row spread controls">
    <div className="row">
@@ -126,7 +126,7 @@ export function Overview({ state, refresh }: Shared) {
     {view && <ActualHistoryOverlay view={view} department={department} />}
     {calc && <AssetSchedule calculation={{ ...calc, assets: (calc.assets ?? []).filter((a: D) => !department || a.department === department) }} currency={currency} />}
    </div>
-   {trace && <TracePanel heading={`${trace.line.name}, ${monthLabel(trace.month)}`} onClose={() => setTrace(null)}>
+   {trace && calc && <TracePanel heading={`${trace.line.name}, ${monthLabel(trace.month)}`} onClose={() => setTrace(null)}>
     {tracePath ? <ActualTrace key={tracePath} path={tracePath} total={sum(trace.line.id, trace.month)} currency={currency} /> :
      <CalculationTrace sources={traceCells.flatMap(c => c.sources.map((s: D) => ({ ...s, department: deptName(c.department) })))} currency={currency} />}
    </TracePanel>}
@@ -151,25 +151,37 @@ function CalculationTrace({ sources, currency }: { sources: D[]; currency: strin
  </li> })}</ul>
 }
 
-type LedgerRow = Awaited<ReturnType<typeof rowsFor>>[number]
+type ActualDetail = Awaited<ReturnType<typeof closedActualRows>>
+type LedgerRow = ActualDetail['rows'][number]
 
 function ActualTrace({ path, total, currency }: { path: string; total: number; currency: string }) {
- const displayDate = useDate()
- const [rows, setRows] = useState<LedgerRow[] | null>(null)
+ const [detail, setDetail] = useState<ActualDetail | null>(null)
  const [error, setError] = useState('')
  useEffect(() => {
   let live = true
-  api(path).then(result => { if (live) setRows(result.rows) }, e => { if (live) setError(e.message) })
+  api(path).then(result => { if (live) setDetail(result) }, e => { if (live) setError(e.message) })
   return () => { live = false }
  }, [path])
  return <>
   <p className="trace-from"><span>Actual total</span><span>{money(total, currency)}</span></p>
-  {error ? <p role="alert" className="error">{error}</p> : rows === null ? <p className="muted">Loading ledger rows…</p> : rows.length > 0 &&
-   <ul aria-label="Accepted ledger rows">{rows.map(row => <li key={row.id}>
+  {error ? <p role="alert" className="error">{error}</p> : detail === null ? <p className="muted">Loading ledger rows…</p> : <>
+   {detail.rows.length > 0 && <LedgerRows rows={detail.rows} currency={currency} label="Accepted ledger rows" />}
+   {detail.allocations?.length ? <><h3>Allocation adjustments</h3><CalculationTrace sources={detail.allocations} currency={currency} /></> : null}
+   {detail.sharedRows?.length ? <>
+    <h3>Ledger rows behind shared costs</h3>
+    <p className="muted">These original amounts are apportioned in the allocation adjustments above.</p>
+    <LedgerRows rows={detail.sharedRows} currency={currency} label="Shared cost ledger rows" />
+   </> : null}
+  </>}
+ </>
+}
+
+function LedgerRows({ rows, currency, label }: { rows: LedgerRow[]; currency: string; label: string }) {
+ const displayDate = useDate()
+ return <ul aria-label={label}>{rows.map(row => <li key={row.id}>
     <p className="trace-from"><span>{row.description || row.account}</span><span>{money(row.amount, currency)}</span></p>
     <p className="trace-math"><Dots>{displayDate(row.date)}{row.reference}</Dots></p>
     <p className="trace-math"><Dots>{row.file}{`Row ${row.line}`}</Dots></p>
     {row.providerUrl && <a href={row.providerUrl} target="_blank" rel="noreferrer">Open transaction</a>}
-   </li>)}</ul>}
- </>
+ </li>)}</ul>
 }

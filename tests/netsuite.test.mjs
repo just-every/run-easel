@@ -54,6 +54,9 @@ test('NetSuite native finance journey partitions two subsidiary books, reconcile
  for(let i=0;i<forecasts.length;i++){
   const v=await h.get('/api/easel/variance/2026-01?forecast='+forecasts[i].id),row=v.rows.find(r=>r.line===f.line.id&&r.department===f.department.id)
   assert.equal(v.currency,f.entities[i].currency);assert.equal(row.actual,i===0?10000:8000);assert.ok(row.citations.length);assert.ok(row.citations.every(c=>c.providerUrl==='https://1234567-sb1.app.netsuite.com/app/accounting/transactions/journal.nl?id=1026'))
+  const {rows:ledger}=await h.get(`/api/easel/scenario/${forecasts[i].id}/actual-rows?month=2026-01&line=${f.line.id}`)
+  assert.deepEqual(ledger,row.citations)
+  assert.equal(ledger.reduce((sum,item)=>sum+item.amount,0),row.actual)
   const viewer=await h.get('/api/easel/variance/2026-01?forecast='+forecasts[i].id,board);assert.equal(viewer.rows.find(r=>r.key===row.key).actual,row.actual);assert.deepEqual(viewer.rows.find(r=>r.key===row.key).citations,[])
   // Continue finance's local-currency review through publication and downloads.
   const pack=await h.command('pack-create',{forecast:forecasts[i].id,month:'2026-01'})
@@ -85,6 +88,7 @@ test('NetSuite native finance journey partitions two subsidiary books, reconcile
  assert.equal(scopedDownload.status,200);await scopedBook.xlsx.load(await scopedDownload.arrayBuffer())
  assert.ok(JSON.stringify(scopedBook.model).includes(f.line.name));assert.ok(!JSON.stringify(scopedBook.model).includes('Recorded accounting observation'))
  await h.get('/api/easel/scenario/'+forecasts[1].id,board,404);await h.get('/api/easel/scenario/'+descendant.id,board,404)
+ await h.get(`/api/easel/scenario/${forecasts[1].id}/actual-rows?month=2026-01&line=${f.line.id}`,board,404)
  await h.get('/api/easel/variance/2026-01?forecast='+forecasts[1].id,board,404)
  assert.equal((await h.get('/api/easel/consolidation/'+f.root.id,board)).consolidated[0].profit,null)
  assert.equal((await h.mf.dispatchFetch(h.origin+'/api/easel/variance/2026-01/document.xlsx?forecast='+forecasts[1].id,{headers:{cookie:board}})).status,404)

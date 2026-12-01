@@ -51,3 +51,55 @@ test('CONNECT-008 every accepted row behind a cell is available through the publ
  assert.deepEqual((await h.get(january, board)).rows, [])
  assert.equal((await h.send(`${actualRows}&month=2026-02`, undefined, h.owner)).status, 409)
 })
+
+test('CONNECT-008 closed department cells reconcile shared costs with permission-checked ledger sources', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Services', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const shared = await h.command('department', { name: 'Operations', shared: true })
+ const sales = await h.command('department', { name: 'Sales' })
+ const engineering = await h.command('department', { name: 'Engineering' })
+ const expense = await h.command('line', { name: 'Office', type: 'operating-expense' })
+ const contributor = await h.person('sales@example.test', 'contributor', [sales.id])
+ const viewer = await h.person('board@example.test', 'viewer')
+ await h.command('account-map', { account: '6000', target: expense.id })
+ await h.command('department-map', { source: 'Operations', department: shared.id })
+ await h.command('department-map', { source: 'Sales', department: sales.id })
+ const body = {
+  filename: 'office.csv', csv: 'Date,Account,Department,Amount,Description\n2026-01-15,6000,Operations,100,Private headquarters invoice\n2026-01-15,6000,Sales,10,Local office invoice\n',
+  columns: { date: 'Date', account: 'Account', department: 'Department', amount: 'Amount', description: 'Description' }, dateFormat: 'YYYY-MM-DD', amountMode: 'debit-positive',
+ }
+ const preview = await h.kit('actuals', 'preview', body)
+ await h.kit('actuals', 'commit', { ...body, fingerprint: preview.fingerprint })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ await h.command('allocation', { scenario: budget.id, name: 'Allocate headquarters', sourceDepartment: shared.id, basis: 'fixed', targets: [{ department: sales.id, percent: '60' }, { department: engineering.id, percent: '40' }] })
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: (await h.get(`/api/easel/scenario/${budget.id}`)).scenario.revision })
+ await h.command('close-month', { scenario: forecast.id, month: '2026-01' })
+ const overview = `/api/easel/scenario/${forecast.id}`
+ const view = await h.get(`${overview}?includeModelRevision=1`)
+ const trace = `${overview}/actual-rows?month=2026-01&line=${expense.id}`
+ const salesTrace = `${trace}&department=${sales.id}&revision=${view.modelRevision}`
+ const sum = items => items.reduce((total, item) => total + item.amount, 0)
+ const salesCell = view.calculation.cells.find(cell => cell.month === '2026-01' && cell.line === expense.id && cell.department === sales.id)
+ const finance = await h.get(salesTrace)
+ assert.equal(salesCell.amount, 7000)
+ assert.equal(sum(finance.rows) + sum(finance.allocations), salesCell.amount)
+ assert.deepEqual(finance.sharedRows.map(row => [row.department, row.amount, row.description]), [[shared.id, 10000, 'Private headquarters invoice']])
+ const company = await h.get(trace)
+ assert.equal(sum(company.rows), 11000)
+ assert.equal(sum(company.allocations), 0)
+ assert.equal(company.sharedRows, undefined)
+ const operations = await h.get(`${trace}&department=${shared.id}`)
+ assert.equal(sum(operations.rows) + sum(operations.allocations), 0)
+ const own = await h.get(salesTrace, contributor)
+ assert.deepEqual(own.rows, finance.rows)
+ assert.equal(sum(own.allocations), 6000)
+ assert.match(own.allocations[0].trace, /restricted/)
+ assert.doesNotMatch(JSON.stringify(own), /Private headquarters invoice|Allocate headquarters|Operations/)
+ assert.deepEqual(await h.get(salesTrace, viewer), { rows: [] })
+
+ const saved = await h.command('reforecast-save', { from: forecast.id, revision: view.scenario.revision, name: 'January reforecast' })
+ await h.get(salesTrace, h.owner, 409)
+ const frozen = `/api/easel/scenario/${saved.id}`
+ await h.get(`${frozen}/actual-rows?month=2026-01&line=${expense.id}`, h.owner, 409)
+ assert.deepEqual((await h.get(frozen)).calculation.cells.find(cell => cell.month === '2026-01' && cell.line === expense.id && cell.department === sales.id), salesCell)
+})

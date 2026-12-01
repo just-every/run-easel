@@ -10,8 +10,7 @@ import { workingCalculation } from './calculation'
 // else as an unconfirmed hypothesis; the department confirms the business
 // explanation and finance publishes the pack.
 import { requireCapability, requireDepartment, requireFinance, requireMember, seesPayDetail } from './access'
-import { rowsFor } from './actuals'
-import { seesActualDetail } from './actuals-read'
+import { rowsFor, seesActualDetail } from './actuals-read'
 import { actorNames } from './actor-names'
 import { linkedProposal } from './decision-followup'
 import { mentions } from './notify'
