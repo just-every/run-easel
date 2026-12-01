@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "55d84c27c3d2669d926e8611cc654142b16cff71b3f95478a069a7868bdc7019",
+      "sha256": "29d678c98e785ff22c37eb9134081b0de7f14fe70dc7449b13048775840c532f",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "77ac82b3c7e0beec5230cef59b733e63a6d941facd65e7432915efdac6878db6",
+      "sha256": "7c03dc6b189c7f116ff6cc7c1baba5f004a3f6748b4f273deeb1f51c9fc717f4",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "56d7325feaa024b8053fd63f548df60ce0b185712a9ec82206a4a1867bce6b54",
+      "sha256": "abd9a1fd1212dd1f1c7b5fefdd97ab966ef8c2beb8e84b31f283d62213f7c328",
       "executable": false
     },
     "DEMO.md": {
@@ -2575,7 +2575,7 @@
       "executable": false
     },
     "src/easel/gusto-import.ts": {
-      "sha256": "0eabcd5cdbae53ccf43f01d6319b80c638e47de5ceccdc124e622f41384235e7",
+      "sha256": "1610b3ea7b2114a3938f1d47b0bcbe3a06549646926f7b3065b4e827a96dda48",
       "executable": false
     },
     "src/easel/gusto-provider.ts": {
@@ -2587,7 +2587,7 @@
       "executable": false
     },
     "src/easel/headcount.ts": {
-      "sha256": "37f66e7919fba4c561303b97ada6cee1a513337cb67c8432fb562d749bb4d5d6",
+      "sha256": "217049bbc75ae2eaf81bd0f2885d87c109c7a4751181fbcf57bef42674ca3c76",
       "executable": false
     },
     "src/easel/history-budget.ts": {
@@ -2675,7 +2675,7 @@
       "executable": false
     },
     "src/easel/ledger-scope.ts": {
-      "sha256": "89bb87a8e2f38db4ae106ce0593ef0a47de17270a1efd1aee471e88e4b8a7a6a",
+      "sha256": "3529c05eff882fdd75106ff0bfd21b08cb8b70b2f9617c72973da98730182b5f",
       "executable": false
     },
     "src/easel/ledger-statements.ts": {
@@ -2939,7 +2939,7 @@
       "executable": false
     },
     "src/easel/payroll-reconciliation.ts": {
-      "sha256": "df587f5a7167cdffd7baf9fa6d9e7b6e0120acfe2176afbc734cd33bf31b3e73",
+      "sha256": "86646a83e8ecaf4ae81fa4540ff73b726b06aca71053d8f4eaa8aceefa6bef5e",
       "executable": false
     },
     "src/easel/payroll-taxes.ts": {
@@ -5895,7 +5895,7 @@
       "executable": false
     },
     "src/ui/headcount.tsx": {
-      "sha256": "2b61f6b6db2d962f429ce6f3031b0968390dccb2f8a0390ae8cf3b22b9306c86",
+      "sha256": "187ddcf135620e3b763c3603f35aba2e4990d3af32d742d897a38a0b0a7e977b",
       "executable": false
     },
     "src/ui/history.tsx": {
@@ -6519,7 +6519,7 @@
       "executable": false
     },
     "tests/fiscal-calendar.test.mjs": {
-      "sha256": "e90045ead1d6afa5744b352007c2ae83e94e3ca22cffacc963d35c95ad985463",
+      "sha256": "fdc25bb488a9969276c01142b5a53c41ef251db9ec477cefec43af74d36b4216",
       "executable": false
     },
     "tests/fixtures/intacct/entities.xml": {
@@ -6627,7 +6627,7 @@
       "executable": false
     },
     "tests/gusto-roster-journeys.mjs": {
-      "sha256": "4e7f5da9b2619572b56b4606cb068e343c42ebd759fbbeddd8c50161fe440267",
+      "sha256": "d94ee98004de8facb0acec4320eca51c4a99391b04afff14dfb534c669867f35",
       "executable": false
     },
     "tests/harness.mjs": {

@@ -2,6 +2,9 @@ import { boundEntity } from './entity-scope'
 import { all,get,requireThat,type State,type Data } from './types'
 /** An absent scope always means legacy, unbound actuals. Never infer ownership. */
 export function ledgerEntity(s:State,scenario?:string):string|undefined{return scenario?boundEntity(s,get(s,'scenario',scenario))?.id:undefined}
+export function ledgerCurrency(s: State, scenario: Data): string {
+ return boundEntity(s, scenario)?.currency ?? get(s, 'workspace', 'main').currency
+}
 export function ledgerWhere(entity?:string){return entity?{sql:"json_extract(value,'$.entity')=?",params:[entity]}:{sql:"json_extract(value,'$.entity') IS NULL",params:[] as string[]}}
 export function entityReceipts(s:State,entity?:string){return entity?[...all(s,'intacct-month'),...all(s,'netsuite-month')].filter(r=>r.entity===entity&&r.status==='accepted'):[]}
 export function requireIntacctHistory(s:State,through:string,entity?:string){

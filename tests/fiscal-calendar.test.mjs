@@ -155,6 +155,14 @@ test('MODEL-001: real 4-4-5 and 5-4-4 accounting dates drive imports, contract r
    assert.deepEqual(p.periods.map(p=>p.period),[periods[0].key,periods[1].key])
    await h.kit('actuals','commit',{...body,fingerprint:p.fingerprint})
    assert.deepEqual((await h.get('/api/easel/actuals')).months.map(m=>[m.period,m.revenue]),[[periods[0].key,1001],[periods[1].key,2002]])
+   await h.command('account-map',{account:'5000',target:payroll.id})
+   const payrollLedger={...body,filename:'retail-payroll-ledger.csv',csv:`Date,Account,Department,Amount\n${periods[0].throughDate},5000,Stores,100.01\n`}
+   await h.kit('actuals','commit',{...payrollLedger,fingerprint:(await h.kit('actuals','preview',payrollLedger)).fingerprint})
+   const register={scenario:budget.id,kind:'register',line:payroll.id,provider:'Reviewed payroll',filename:'store-register.csv',csv:`Employee ID,Department,Pay Date,Gross Wages,Employer Taxes,Benefits,Fees\nM,Stores,${periods[0].throughDate},100.01,0,0,0\n`}
+   await h.kit('payroll','commit',{...register,fingerprint:(await h.kit('payroll','preview',register)).fingerprint})
+   const {payrollReconciliation}=await h.get(`/api/easel/headcount/${budget.id}`)
+   assert.deepEqual(payrollReconciliation.map(r=>[r.month,r.periodLabel,r.differenceCents,r.status]),
+    [[periods[0].key,`FY2027 P01 · ${periods[0].fromDate}–${periods[0].throughDate}`,0,'reconciled']])
    const approved=await h.command('approve-budget',{scenario:budget.id,revision:(await view(h,budget.id)).scenario.revision})
    const frozen=await view(h,budget.id)
    await h.command('close-month',{scenario:approved.forecast.id,month:periods[0].key})

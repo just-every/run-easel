@@ -57,6 +57,13 @@ export async function gustoObservationFlow(t) {
  assert.deepEqual((await call(`payroll/${f.scenario}`)).roster,[],'A complete empty roster cannot resurrect the preceding roster')
  await call('import/gusto/undo',{id:empty.import.id})
  assert.equal((await call(`payroll/${f.scenario}`)).roster.length,3,'Undo restores the preceding dated source')
+ // Previously accepted USD observations stay stored but cannot form a CAD comparison.
+ await h.command('workspace',{name:'Synthetic payroll company',planStart:'2026-01',currency:'CAD'})
+ const cad = await call(`headcount/${f.scenario}`)
+ assert.equal(cad.payrollCurrency,'CAD')
+ assert.deepEqual(cad.payrollReconciliation.map(r=>[r.totalCents,r.differenceCents,r.status]),[[null,null,'currency-mismatch']])
+ assert.equal(cad.months.find(r=>r.month==='2026-01'&&r.department===f.department.id).actualCostCents,null)
+ assert.equal((await call(`payroll/${f.scenario}`)).runs[0].totalCents,1090000)
 }
 
 export async function gustoCompletenessFlow(t) {
@@ -64,6 +71,12 @@ export async function gustoCompletenessFlow(t) {
  const call=gustoCall(h),f=await gustoFixture(call)
  await h.send('/api/easel/connections/gusto/connect',{...gustoGrant,consent:false},h.owner).then(r=>assert.equal(r.status,400))
  await call('connections/gusto/connect',gustoGrant)
+ const cad = await h.command('branch',{from:f.scenario,name:'Canadian payroll plan'})
+ await h.command('entity-save',{name:'Canadian company',scenario:cad.id,currency:'CAD'})
+ const reads = provider.reads.length
+ const mismatch = await h.kit('gusto','preview',{...f.input,scenario:cad.id},h.owner,409)
+ assert.match(mismatch.error,/choose a scenario with a USD ledger/)
+ assert.equal(provider.reads.length,reads,'An incompatible ledger is refused before reading payroll')
  const stable=await call(`headcount/${f.scenario}`)
  for(const status of [401,403,429,302,500]){
   provider.status=status;const count=provider.reads.length

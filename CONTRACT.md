@@ -445,7 +445,9 @@ Overview reconciles accepted payroll-register and connected Gusto costs against 
 
 Accepted payroll costs remain visible if their line is removed or loses its payroll classification, with the ledger amount and difference unavailable. Entity binding refuses to move a plan with accepted or in-progress payroll imports to another ledger scope, including when the plan inherits the binding from a parent.
 
-*Acceptance evidence:* `tests/payroll-reconciliation-browser.mjs` exercises the Overview comparison at 1440 and 390 with synthetic accepted imports and native owner and viewer sessions. `tests/payroll-files.test.mjs` proves the corresponding HTTP totals, access, incomplete mapping and undo behavior.
+Retail accounting periods show their date ranges. The comparison uses the current ledger's local currency. Gusto supplies USD payroll and import requires a USD ledger. If previously accepted Gusto payroll is in a different currency from the current ledger, the view withholds the payroll amount and difference and flags the currency mismatch.
+
+*Acceptance evidence:* `tests/payroll-reconciliation-browser.mjs` exercises the Overview comparison at 1440 and 390 with synthetic accepted imports and native owner and viewer sessions. `tests/payroll-files.test.mjs` proves the corresponding HTTP totals, access, incomplete mapping and undo behavior. `tests/entities.test.mjs`, `tests/headcount.test.mjs` and `tests/fiscal-calendar.test.mjs` cover ledger scope, mismatched currencies and retail periods.
 
 *Status:* partial. The manual native-finance read-only Gusto company-token observation door supplies PEOPLE-006 through reviewed employee mappings and the payroll journal. OAuth, contractors, the roster reconciliation and accept-matches journey, and the recorded demo-provider receipt remain owed. Future PEOPLE-001 pulls inherit the shipped explicit history boundary, complete source/refetch fences, retained date/history, native Pay authority, excluded credential custody and erasure rules. Local disconnect deletes credential custody and reports provider revocation as an owner action.
 

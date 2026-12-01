@@ -26,7 +26,7 @@ export function Headcount({scenario,state,department}: {scenario:string;state:D;
    {history.map((r:D,i:number)=><tr key={i}><td>{r.name}</td><td>{r.title}</td><td>{date(r.asOf)}</td><td>{r.plannedStartDate?date(r.plannedStartDate):'Unavailable'}</td><td>{date(r.actualStartDate)}</td><td>{r.slippageDays===null?'Unavailable':`${r.slippageDays} days`}</td><td>{view.positions.find((p:D)=>p.originId===r.backfillOrigin)?.title ?? '—'}</td></tr>)}
   </Table>}
  </section>}
- <PayrollReconciliation rows={view.payrollReconciliation} department={department} currency={view.currency} />
+ <PayrollReconciliation rows={view.payrollReconciliation} department={department} currency={view.payrollCurrency} />
  </>
 }
 
@@ -34,20 +34,21 @@ const payrollStatus: Record<PayrollComparison['status'], string> = {
  reconciled: 'Match', difference: 'Mismatch', 'missing-ledger': 'Missing ledger posting',
  'missing-payroll': 'Missing payroll record', 'blocked-ledger': 'Ledger incomplete',
  'unclassified-line': 'Line no longer classified as payroll',
+ 'currency-mismatch': 'Payroll and ledger currencies differ',
 }
 
 function PayrollReconciliation({rows, department, currency}: {rows: PayrollComparison[]; department: string; currency: string}) {
  const [selectedMonth, setSelectedMonth] = useState('')
  const visible = rows.filter(row => !department || row.department === department)
- const months = [...new Set(visible.map(row => row.month))]
- const month = months.includes(selectedMonth) ? selectedMonth : months.at(-1)
+ const months = new Map(visible.map(row => [row.month, row.periodLabel]))
+ const month = months.has(selectedMonth) ? selectedMonth : [...months.keys()].at(-1)
  const cost = (cents: number | null) => cents === null ? 'Unavailable' : money(cents, currency)
  return <section className="card" aria-labelledby="payroll-reconciliation-heading">
   <h2 id="payroll-reconciliation-heading">Payroll reconciliation</h2>
-  {!month ? <p className="muted">No accepted payroll costs or ledger postings to compare.</p> : <>
-   <p className="muted">Compare accepted payroll costs by pay date with posted ledger costs by accounting month. Difference is payroll minus ledger.</p>
+  {!month ? <p className="muted">No payroll costs or ledger postings available for this selection.</p> : <>
+   <p className="muted">Compare accepted payroll costs by pay date with posted ledger costs by accounting period. Difference is payroll minus ledger.</p>
    <label className="inline">Payroll reconciliation month<select aria-label="Payroll reconciliation month" value={month} onChange={e => setSelectedMonth(e.target.value)}>
-    {months.map(value => <option key={value} value={value}>{monthLabel(value)}</option>)}
+    {[...months].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
    </select></label>
    <Table caption="Payroll costs against the ledger" heads={['Department', 'Payroll line', 'Accepted payroll', 'Posted ledger', 'Difference', 'Status']}>
     {visible.filter(row => row.month === month).map(row => <tr key={JSON.stringify([row.department, row.line])}>

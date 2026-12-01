@@ -8,7 +8,7 @@ import { datePeriod } from './fiscal-calendar'
 import { scopedReader } from './group-projections'
 import { model } from './model'
 import { addMonths } from './months'
-import { reconcilePayroll } from './payroll-reconciliation'
+import { payrollCurrencyMismatch, reconcilePayroll } from './payroll-reconciliation'
 import { frozenModel } from './reforecasts'
 import { canSeeScenario } from './scenario-access'
 import { all, get, requireThat, type Data } from './types'
@@ -24,11 +24,11 @@ export async function headcountView(c: Context, scenario: string) {
  const imports = all(c.s,'payroll-import').filter(i => i.scenario === scenario && i.status === 'imported')
  const batches = new Set(imports.map(i => i.destination))
  const runs = all(c.s,'payroll-run').filter(r => batches.has(r.batch))
- const payrollReconciliation = await reconcilePayroll(c, scenario, runs)
+ const { currency: payrollCurrency, rows: payrollReconciliation } = await reconcilePayroll(c, sc, runs)
  const m = sc.status === 'frozen' ? await frozenModel(c,sc) : model(c.s,scenario)
  // The scoped Overview reads authorized comparison totals. The existing
  // headcount projection still requires the unrestricted planning audience.
- if (scopedReader(c.x)) return {scenario,currency:m.workspace.currency,source:null,months:[],history:[],positions:[],payrollReconciliation}
+ if (scopedReader(c.x)) return {scenario,currency:m.workspace.currency,source:null,months:[],history:[],positions:[],payrollCurrency,payrollReconciliation}
  const sourceHold=sourceGuardBlock(c,sc)
  // Compare planned cost, even where the working forecast now uses closed actuals.
  const calculation = calculate({...m,inputs:{...m.inputs,formula:[]},scenario:{...m.scenario,actualsThrough:null}})
@@ -53,7 +53,7 @@ export async function headcountView(c: Context, scenario: string) {
    const available = latest.size > 0 && !ambiguous && !sourceHold
    const payrollLines = m.lines.filter(l => l.payroll).map(l => l.id)
    const plannedCostCents = calculation.cells.filter(cell => cell.month === month && cell.department === d.id).reduce((n,cell) => n+cell.sources.filter(source => payrollLines.includes(cell.line) || source.kind === 'position').reduce((v,source) => v+source.amount,0),0)
-   const actualCostCents = pay.length ? pay.reduce((n,r) => n+r.totalCents,0) : null
+   const actualCostCents = pay.length && !pay.some(run => payrollCurrencyMismatch(run, m.workspace.currency)) ? pay.reduce((n,r) => n+r.totalCents,0) : null
    const actualHeadcount = available ? actual.filter(r => r.start <= r.asOf && (!r.termination || r.termination > r.asOf)).length : null
    return {month,department:d.id,name:d.name,observations:[...latest.values()].map(i => ({provider:i.provider,asOf:i.asOf})),issue:sourceHold ? 'Source refresh requires review; current roster conclusions are unavailable' : ambiguous ? 'Multiple providers link employees to the same planned position' : null,
     plannedHeadcount:current.length,actualHeadcount,headcountDifference:actualHeadcount === null ? null : actualHeadcount-current.length,
@@ -66,6 +66,6 @@ export async function headcountView(c: Context, scenario: string) {
   })
  })
  return {scenario,currency:m.workspace.currency,source:imports.some(i => i.source?.startsWith('hris:')) ? 'Reviewed files and accepted connected HRIS roster observations; payroll cost requires accepted registers' : imports.some(i => i.source === 'gusto') ? 'Reviewed files and accepted connected Gusto roster and payroll observations' : 'Reviewed roster and payroll-register files',months,history,
-  payrollReconciliation,
+  payrollCurrency,payrollReconciliation,
   positions:positions.filter(p => seesPayDetail(c.x,p.department)).map(p => ({id:p.id,originId:p.originId,title:p.title,department:p.department,plannedStartDate:p.plannedStartDate || null,backfillOrigin:p.backfillOrigin || null,attritionBps:p.attritionBps ?? 0}))}
 }

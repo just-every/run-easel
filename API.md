@@ -435,6 +435,11 @@ and difference are unavailable. Finish and undo affected payroll imports before
 binding a plan to a different ledger entity. This also applies when a plan
 inherits its ledger entity from a parent.
 
+Rows include a `periodLabel` with the accounting date range for retail
+calendars. Amounts are in the current ledger currency. A retained USD Gusto
+run in a non-USD ledger yields `currency-mismatch` and withholds the payroll
+amount and difference.
+
 `POST /api/easel/import/payroll/status`, `resume` and `undo` take `{id}` from the
 commit result's `import.id`. Multi-batch imports require explicit continuation.
 Undo removes that import's observations without changing plans, ledger rows or
@@ -446,7 +451,7 @@ travel through the existing import journal and complete owner export.
 
 `GET /api/easel/headcount/:scenario` reads monthly department plan/actual headcount, hires, departures, payroll cents, explicit backfill counts and expected attrition in hundredths of a person. `observations` names each reviewed provider/date; missing actuals are `null`. `history` and `positions` require the reader's live Pay detail grant for that department; aggregates use the existing scenario read grant. `command/position` accepts optional `plannedStartDate` (ISO day in its `start` month), `backfillOrigin` (an earlier same-department position origin), and `attritionPercent` (monthly probability, displayed only). Day slippage is actual minus the planned date retained by roster acceptance; month-only plans return `null`. This door reads reviewed files, not a connected provider pull.
 
-`payrollReconciliation` on the same read powers Overview. It includes totals and status for permitted department buckets only, using accepted payroll observations and posted ledger rows. Dimension-scoped readers receive the comparison without the headcount projection. They need access to the whole department bucket because payroll registers lack a dimension split.
+`payrollReconciliation` on the same read powers Overview and uses `payrollCurrency` for the comparison amounts. It includes totals and status for permitted department buckets only, using accepted payroll observations and posted ledger rows. Dimension-scoped readers receive the comparison without the headcount projection. They need access to the whole department bucket because payroll registers lack a dimension split.
 
 ### Imported workbook drivers (SHEET-003)
 

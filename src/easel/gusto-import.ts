@@ -7,6 +7,7 @@ import { transformErased, type ErasureMap } from './erasure-map.mjs'
 import { gustoAuthority, gustoStoredCredentials } from './gusto-connection'
 import { gustoDate, readGusto } from './gusto-provider'
 import { base64 } from './kit'
+import { ledgerCurrency } from './ledger-scope'
 import { payrollImport } from './payroll-import'
 import { payrollJournalContext } from './payroll-journal'
 import { rosterBuckets } from './payroll-reconciliation'
@@ -20,8 +21,8 @@ const providerName=(environment:string,company:string)=>`Gusto:${environment}:${
 
 async function preview(c:Context,env:Bindings,b:Data) {
  gustoAuthority(c)
- requireThat(get(c.s,'workspace','main').currency==='USD','Gusto payroll is in USD; use a USD workspace instead of inferring an exchange rate',409)
  const scenario=get(c.s,'scenario',b.scenario); requireScenarioEdit(c.x,scenario)
+ requireThat(ledgerCurrency(c.s,scenario)==='USD','Gusto payroll is in USD; choose a scenario with a USD ledger',409)
  const line=get(c.s,'line',b.line,'payroll line'); requireThat(line.payroll,'Choose a payroll-classified ledger line')
  const asOf=gustoDate(b.asOf,'Roster observation date'),windowStart=gustoDate(b.windowStart,'Payroll window start'),windowEnd=gustoDate(b.windowEnd,'Payroll window end')
  const payrollHistoryStart=gustoDate(b.payrollHistoryStart,'Payroll history boundary')
