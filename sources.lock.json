@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0f71cc7bf3f5182be9aff7c20da66bfb5d9783bc375b4a029dbf4aefa6e9daab",
+      "sha256": "590028f44740ca6c0803f3302eba07e697628cc4d75e32a36a2db9d730240729",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "535a37d719cad684470b59b52201687bfd6a09da34315d98aa9d0733cb5f5175",
+      "sha256": "372bcee42ea81bcc48232f5efdd8d625ca229fac190b8d1d2de85bf06f9b84ef",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d6f46454c2226ddafc699d0255418addb9a5b84c1051758754d2395c0f5f86b9",
+      "sha256": "bbaf1b93235bbdd18c6f173b297ff5b325a6d5536f1a9da8511e1eb98d83a67e",
       "executable": false
     },
     "DEMO.md": {
@@ -2019,7 +2019,7 @@
       "executable": false
     },
     "src/easel/agents/forecast-learning.ts": {
-      "sha256": "c6d62c6fe8530feb55ffbc78294cdb3dcae50a30561ba987058f44572c776807",
+      "sha256": "2858cc44d2f121f2183ca1cc040492bbd122260d5f2a7e039ee98a3d94416092",
       "executable": false
     },
     "src/easel/agents/governance.ts": {
@@ -2259,7 +2259,7 @@
       "executable": false
     },
     "src/easel/csv.ts": {
-      "sha256": "7660753a22c2da2b125c191ebe0652555d480ebe135ca98015ff33e49859a678",
+      "sha256": "af81b942c2ee655fa1ec8a08a7ae30e2a2816345750c7aaf550892baf897bab0",
       "executable": false
     },
     "src/easel/currency-rates.ts": {
@@ -2955,11 +2955,11 @@
       "executable": false
     },
     "src/easel/pipeline-csv.ts": {
-      "sha256": "369c44dfcbb6e91706afc00a31991a96403e060527665aecc2d94940d73c65dc",
+      "sha256": "5f19004a8e1bce3e2942434665c545c3bbfebe7d956f1db07e7fe91502a27b52",
       "executable": false
     },
     "src/easel/pipeline-journal.ts": {
-      "sha256": "0c55cc222f4233cf676e19a143fb700cc775252ccd8ff3749f49cf9b8bc4cb15",
+      "sha256": "3bfbd7e23d322d646648b396292d6a84732b3f6a21aeb3f9ff66072394393842",
       "executable": false
     },
     "src/easel/pipeline-provider.ts": {
@@ -2971,7 +2971,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "f2ec9dc790a4e43c284c86b347aff126fa51f176792f432e04070f5be0305633",
+      "sha256": "cd652c6577e72245accb76bd2a81c5195547a026b8548a8ad6fb599c80863bb2",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -5995,7 +5995,7 @@
       "executable": false
     },
     "src/ui/pipeline.tsx": {
-      "sha256": "aee83db0b48b7445f5c5585bea97a3ec3567f530c107b0195f6517a83a87ee38",
+      "sha256": "7280fdf648fd935dc2e3cd3a9909ed0a86e28f91779b7bba38ff767a81863512",
       "executable": false
     },
     "src/ui/plaid-connection.tsx": {
@@ -6911,7 +6911,7 @@
       "executable": false
     },
     "tests/pipeline-browser.mjs": {
-      "sha256": "d6b8abf1064ff285035956f5765efdd35767859319de366cd20283b9c40007f1",
+      "sha256": "1c857de29fa4031fbb4285ab09ea61660a833abf7e4396e90a009da17a0c5f79",
       "executable": false
     },
     "tests/pipeline-fixture.mjs": {
@@ -6919,7 +6919,7 @@
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "b4ffb1f4deb9962ca77433d3d09f5c545b77d647c72ecee74358a170a20107c4",
+      "sha256": "a89eafd9c77cf43073082b12b4df644cb935b6862a4c2b2e32148a7f05381192",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

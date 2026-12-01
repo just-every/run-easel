@@ -1,12 +1,17 @@
 import { requireThat } from './types'
 
 /** RFC 4180 CSV with a header row. Returns the header and each data row with its file line number. */
-export function parseCsv(raw: string): { headers: string[]; rows: { line: number; cells: string[] }[] } {
+export function parseCsv(raw: string, { keepEmptyRecords = false } = {}): { headers: string[]; rows: { line: number; cells: string[] }[] } {
  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
  const rows: { line: number; cells: string[] }[] = []
  let row: string[] = [], field = '', quoted = false, closed = false, line = 1, rowLine = 1
  const endField = () => { row.push(field); field = ''; closed = false }
- const endRow = () => { endField(); if (row.some(c => c.trim() !== '')) rows.push({ line: rowLine, cells: row }); row = []; rowLine = line }
+ const endRow = () => {
+  const explicitRecord = closed || row.length > 0
+  endField()
+  if (row.some(c => c.trim() !== '') || keepEmptyRecords && explicitRecord) rows.push({ line: rowLine, cells: row })
+  row = []; rowLine = line
+ }
  for (let i = 0; i < text.length; i++) {
   const ch = text[i]
   if (quoted) {

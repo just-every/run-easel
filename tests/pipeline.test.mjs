@@ -17,8 +17,8 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
   assert.equal(response.status,status,response.text)
   return response.value
  }
- const header='Export key,Title,Phase,Net,Expected,SKU,Rep,ISO,Result\r\n'
- const deal=date=>`C-42,"Renewal, North",Review,"1,250.02",${date},Support,R-1,USD,open\r\n`
+ const header='Export key,Title,Phase,Net,Expected,SKU,Rep,ISO,Result,Internal note\r\n'
+ const deal=date=>`C-42,"Renewal, North",Review,"1,250.02",${date},Support,R-1,USD,open,Source-only note\r\n`
  const before=await view()
  const file={provider:'csv',scenario:forecast.id,revision:before.scenario.revision,csv:header+deal('2026-04-24'),
   columns:{id:'Export key',name:'Title',stage:'Phase',amount:'Net',closeDate:'Expected',product:'SKU',owner:'Rep',currency:'ISO',status:'Result'}}
@@ -27,15 +27,26 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
  await post('sources',{...file,csv:file.csv+deal('2026-07-25')},400)
  await post('sources',{...file,csv:file.csv.replace('USD','EUR')},400)
  await post('sources',{...file,csv:file.csv.replace('2026-04-24','2026-04-31')},400)
+ await post('sources',{...file,csv:header+',,,,,,,,,\r\n'},400)
  const inventory=await post('sources',file)
  assert.deepEqual(inventory.stages,[{id:'Review',name:'Review',probabilityBps:null}])
  assert.equal(inventory.deals[0].name,'Renewal, North')
+ assert.deepEqual(inventory.unmappedColumns,['Internal note'])
+ assert.doesNotMatch(JSON.stringify(inventory),/Source-only note/)
  const input={...file,coverageTarget:'1000',stages:[{stage:'Review',mode:'override',probability:'40',slippageDays:7}],
   products:[{product:'Support',line:f.revenue.id,department:f.department.id,rule:'one-time',dsoDays:31}],owners:[{owner:'R-1'}],periods:[]}
  const accept=(body,digest,status=200)=>post('accept',{...body,digest,reason:'Reviewed the complete CRM export'},status)
  const preview=await post('preview',input)
  assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['C-42','2026-05',50001]])
+ assert.deepEqual(preview.file.unmappedColumns,inventory.unmappedColumns)
  assert.deepEqual(await view(),before,'column mapping and weighted preview leave the forecast unchanged')
+ await accept(input,preview.digest,409)
+ await post('stage',input)
+ assert.match((await pipeline()).blocked,/await mapping/)
+ const discard={provider:'csv',scenario:forecast.id,revision:input.revision,digest:preview.digest}
+ await post('discard',{...discard,digest:'stale-preview'},409)
+ assert.equal((await post('discard',discard)).discarded,true)
+ assert.equal((await pipeline()).blocked,null)
  await accept(input,preview.digest,409)
  await post('stage',input)
  await accept({...input,csv:input.csv+'\r\n'},preview.digest,409)
@@ -66,13 +77,43 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
  assert.equal((await pipeline()).deals.length,1)
  assert.equal((await h.get(`/api/easel/scenario/${budget.id}`)).inputs.revenue.length,0)
 
+ const alternate=await h.command('branch',{from:budget.id,name:'Separate deal source'})
+ const won={...moved,scenario:alternate.id,revision:alternate.revision,csv:moved.csv.replace(',open,',',won,')}
+ const wonPreview=await post('preview',won)
+ assert.deepEqual(wonPreview.bookings.map(b=>[b.month,b.amountCents]),[['2026-07',125002]])
+ await post('stage',won)
+ await accept(won,wonPreview.digest)
+ assert.equal((await h.db.prepare("SELECT COUNT(*) AS count FROM e_records WHERE kind='pipeline-outcome'").first()).count,0,
+  'a won deal cannot complete another scenario’s open-stage observation')
+ assert.equal(verifyPeriods(await view(),'2026-08','2026-09'),origin)
+
  const replay={...moved,revision:refreshed.scenario.revision}
  const unchanged=await post('preview',replay)
  await post('stage',replay)
  assert.equal((await accept(replay,unchanged.digest)).unchanged,true)
  assert.equal((await view()).scenario.revision,refreshed.scenario.revision)
  assert.equal((await pipeline()).imports.length,2)
- await post('undo',{id:accepted.import.id,revision:refreshed.scenario.revision})
+
+ const remapped={...replay,csv:replay.csv.replace('Title,','Deal caption,').replace('Source-only note','New source-only note'),columns:{...file.columns,name:'Deal caption'}}
+ const remappedPreview=await post('preview',remapped)
+ assert.deepEqual(remappedPreview.changes,[])
+ await post('stage',remapped)
+ const remappedImport=await accept(remapped,remappedPreview.digest)
+ const remappedView=await pipeline()
+ assert.deepEqual(remappedView.reviews.find(r=>r.provider==='csv').file,remappedPreview.file)
+ assert.equal(verifyPeriods(await view(),'2026-08','2026-09'),origin)
+ await post('undo',{id:remappedImport.import.id,revision:remappedView.revision})
+ const revertedMapping=await pipeline()
+ assert.deepEqual(revertedMapping.reviews.find(r=>r.provider==='csv').file,correction.file)
+
+ const outcome={...replay,revision:revertedMapping.revision,csv:won.csv}
+ const outcomePreview=await post('preview',outcome)
+ await post('stage',outcome)
+ const outcomeImport=await accept(outcome,outcomePreview.digest)
+ assert.equal((await h.db.prepare("SELECT json_extract(value,'$.scenario') AS scenario FROM e_records WHERE kind='pipeline-outcome'").first()).scenario,forecast.id)
+ await post('undo',{id:outcomeImport.import.id,revision:(await pipeline()).revision})
+ assert.equal(await h.db.prepare("SELECT id FROM e_records WHERE kind='pipeline-outcome'").first(),null)
+ await post('undo',{id:accepted.import.id,revision:(await pipeline()).revision})
  const restored=await pipeline()
  assert.deepEqual(restored.deals.map(d=>[d.id,d.month,d.weightedCents]),[[origin,'2026-05',50001]])
  assert.equal(restored.blocked,null)
@@ -97,6 +138,12 @@ test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves
  const afterEmptyUndo=await pipeline()
  assert.equal(afterEmptyUndo.blocked,null)
  assert.equal(afterEmptyUndo.reviews.find(r=>r.provider==='csv'),undefined)
+ assert.deepEqual((await h.get(`/api/easel/pipeline/${alternate.id}`)).deals.map(d=>[d.deal,d.month,d.weightedCents]),[['C-42','2026-07',125002]])
+
+ const other=await harness();t.after(()=>other.close())
+ await pipelineFixture(other)
+ await other.get(`/api/easel/pipeline/${forecast.id}`,other.owner,404)
+ assert.equal((await other.send('/api/easel/pipeline/status',{id:firstImport.import.id,revision:afterEmptyUndo.revision},other.owner)).status,404)
 })
 
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{

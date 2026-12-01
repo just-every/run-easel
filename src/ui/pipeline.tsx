@@ -9,31 +9,31 @@ const providers=[{value:'hubspot',label:'HubSpot'},{value:'salesforce',label:'Sa
 const post=(path:string,body:D)=>api(path,body)
 
 function CsvSource({ request, currency, savedColumns, clear, read }: { request: D; currency: string; savedColumns?: D; clear: () => void; read: (inventory: D, input: D) => void }) {
- const current=useRef<File|null>(null)
+ const current=useRef(0)
  const [upload,setUpload]=useState<{file:File; csv:string; headers:string[]; version:number}|null>(null)
  const [error,setError]=useState('')
- const version=useRef(0)
  return <>
   <p>Upload a complete deal export for this scenario. Keep deal IDs stable when updating them. Deals omitted from a replacement file are removed from this scenario’s CSV pipeline.</p>
   <p className="muted">Use YYYY-MM-DD close dates and amounts in {currency}. Map a status column with open, won or lost values, or leave it unmapped to treat every deal as open.</p>
   <FilePicker label="CRM deal export" button="Choose a CRM CSV file" accept=".csv,text/csv" filename={upload?.file.name} onFile={async file=>{
-   current.current=file
+   const attempt=++current.current
    setUpload(null);setError('');clear()
    try {
     if(file.size>PIPELINE_CSV_LIMIT)throw new Error('CRM CSV exceeds 400 KB. Narrow the export.')
-    const csv=await file.text(), {headers}=parseCsv(csv)
-    if(current.current===file)setUpload({file,csv,headers,version:++version.current})
-   } catch(error) { if(current.current===file)setError((error as Error).message) }
+    const csv=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()), {headers}=parseCsv(csv)
+    if(current.current===attempt)setUpload({file,csv,headers,version:attempt})
+   } catch(error) { if(current.current===attempt)setError((error as Error).message) }
   }}/>
   {error&&<p role="alert" className="error">{error}</p>}
-  {upload&&<Form key={upload.version} submit="Review mapped CSV deals" onSubmit={async columns=>{
+  {upload&&<div onChange={()=>{current.current++;clear()}}><Form key={upload.version} submit="Review mapped CSV deals" onSubmit={async columns=>{
+   const attempt=++current.current
    clear()
    const input={...request,csv:upload.csv,columns}
    const inventory=await post('pipeline/sources',input)
-   if(current.current===upload.file)read(inventory,input)
+   if(current.current===attempt)read(inventory,input)
   }}>
    {PIPELINE_CSV_COLUMNS.map(([key,label,required,pattern])=><Field key={key} label={`${label} column`} name={key} required={required} options={upload.headers.map(h=>({value:h,label:h}))} defaultValue={upload.headers.includes(savedColumns?.[key])?savedColumns?.[key]:upload.headers.find(h=>pattern.test(h))}/>)}
-  </Form>}
+  </Form></div>}
  </>
 }
 
@@ -45,7 +45,12 @@ export function Pipeline({state,refresh}:Shared){
  const [oauth,setOauth]=useState(false)
  const [status,setStatus]=useState<D|null>(null),[view,setView]=useState<D|null>(null),[error,setError]=useState('')
  const sc=state.scenarios.find((s:D)=>s.id===scenario),name=providers.find(p=>p.value===provider)!.label
- const load=async()=>{if(provider!=='csv')setStatus(await api(`connections/pipeline/${provider}`));if(scenario)setView(await api(`pipeline/${scenario}`))}
+ const selection=useRef(''),selectionKey=`${provider}:${scenario}`
+ selection.current=selectionKey
+ const load=async()=>{
+  const [s,v]=await Promise.all([provider==='csv'?Promise.resolve(null):api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):Promise.resolve(null)])
+  if(selection.current===selectionKey){setStatus(s);setView(v)}
+ }
  useEffect(()=>{let live=true;setStatus(null);setView(null);setError('');Promise.all([provider==='csv'?Promise.resolve(null):api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):Promise.resolve(null)]).then(([s,v])=>{if(live){setStatus(s);setView(v)}},e=>{if(live)setError(e.message)});return()=>{live=false}},[provider,scenario,sc?.revision])
  return <>
   <section className="card">
@@ -87,11 +92,14 @@ function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'
  const csv=provider==='csv',previous=view?.reviews?.find((r:D)=>r.provider===provider)
  const request={provider,scenario:sc.id,revision:sc.revision}
  const source=read?.inventory
- const clear=()=>{reviewRequest.current++;setRead(null);setReview(null);setStaged(false)}
+ const clearPreview=()=>{reviewRequest.current++;setReview(null);setStaged(false)}
+ const clear=()=>{setRead(null);clearPreview()}
  return <>
-   {csv?<CsvSource request={request} currency={state.workspace.currency} savedColumns={previous?.file?.columns} clear={clear} read={(inventory,input)=>setRead({inventory,input})}/>:
+   {csv?<>{view?.stagedCsvDigest&&<Action label="Discard staged CSV review" run={async()=>{await post('pipeline/discard',{...request,digest:view.stagedCsvDigest});clear();await load()}}/>}
+    <CsvSource request={request} currency={state.workspace.currency} savedColumns={previous?.file?.columns} clear={clear} read={(inventory,input)=>setRead({inventory,input})}/></>:
     <Action label={`Read ${name} deals`} run={async()=>{clear();const inventory=await post('pipeline/observe',request);setRead({inventory,input:request});await load()}}/>}
-   {source&&<Form key={JSON.stringify(source)} submit="Preview weighted pipeline" onSubmit={async v=>{
+   {csv&&!!source?.unmappedColumns?.length&&<div><p>These CSV columns will be left out of the forecast and their values will be discarded.</p><ul>{source.unmappedColumns.map((column:string)=><li key={column}>{column}</li>)}</ul></div>}
+   {source&&<div onChange={clearPreview}><Form key={JSON.stringify(source)} submit="Preview weighted pipeline" onSubmit={async v=>{
     const attempt=++reviewRequest.current
     setReview(null);setStaged(false)
     const body={...read?.input,...(csv?{}:{nextExpectedAt:new Date(v.nextExpectedAt).toISOString()}),coverageTarget:v.coverageTarget,
@@ -125,8 +133,8 @@ function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'
     {source.periods.map((p:D,i:number)=><Field key={p.id} label={`Fiscal ${p.id} (${p.start}–${p.end}) Easel period`} name={`period-${i}`} type="month" defaultValue={previous?.assumptions?.periods.find((x:D)=>x.id===p.id)?.month}/>)}
     <Field label="Quarterly pipeline bookings target" name="coverageTarget" defaultValue={decimalText(sc.pipelineCoverageTargetCents??10000000)} hint="Coverage is weighted open next-fiscal-quarter bookings divided by this finance target."/>
     {!csv&&<Field label="Next expected CRM update" name="nextExpectedAt" type="datetime-local" defaultValue={new Date(Date.now()+86400000).toISOString().slice(0,16)}/>}
-   </Form>}
-   {review&&<div><h3>Weighted bookings preview</h3><p>{review.changes.length} source changes. No revenue changes until the exact review is accepted.</p>
+   </Form></div>}
+   {review&&<div><h3>Weighted bookings preview</h3><p>{review.changes.length} deal projection changes. No revenue changes until the exact review is accepted.</p>
     <Table caption="Weighted CRM bookings" heads={['Deal / product','Booking period','Weighted bookings','Source arithmetic']}>{review.bookings.map((r:D,i:number)=><tr key={i}><th scope="row">{r.deal} / {r.product}</th><td>{r.month}</td><td className="num">{money(r.amountCents,state.workspace.currency)}</td><td className="wrap">{r.trace}</td></tr>)}</Table>
     <details><summary>Source changes and affected records</summary><p>Working scenarios: {review.impacts.scenarios.map((r:D)=>r.name).join(', ')}. Reports: {review.impacts.reports.map((r:D)=>r.name).join(', ')||'None'}. {review.impacts.packs.length} packs retain their captures; {review.impacts.alerts.length} alert rules depend on the source.</p><ul>{review.changes.map((c:D)=><li key={c.origin}><strong>{c.after?.name??c.before?.name}</strong>: {c.before?`${c.before.start} · ${money(c.before.contractValueCents,state.workspace.currency)} · ${c.before.pipeline.stageName}`:'New source'} → {c.after?`${c.after.start} · ${money(c.after.contractValueCents,state.workspace.currency)} · ${c.after.pipeline.stageName}`:'removed from CRM'}</li>)}</ul></details>
     {review.closedChangeOrigins.length>0&&<p role="status">{review.closedChangeOrigins.length} changes touch closed booking periods. Review their future planning effects; accepted actuals and frozen captures keep their recorded values. Any receipt or recognition difference remains visible.</p>}

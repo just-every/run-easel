@@ -1,6 +1,7 @@
 // One native sanity journey. Assertions run at 1440; the same changed screens
 // are captured at 1440 and 390. Only the CRM and mail HTTP edges are faked.
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {mkdir} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {builtBrowserRuntime} from './built-browser-runtime.mjs'
@@ -132,22 +133,35 @@ try{
 
  await page.getByLabel('CRM provider',{exact:true}).selectOption('csv')
  const importCsv=async(date,month,first)=>{
-  await page.getByLabel('CRM deal export',{exact:true}).setInputFiles({name:'deals.csv',mimeType:'text/csv',
-   buffer:Buffer.from(`External key,Title,Phase,Value,Expected\nCSV-41,CSV renewal,Renewal review,1250.02,${date}\n`)})
+  const buffer=Buffer.from(`\ufeffExternal key,Title,Phase,Value,Expected,Internal note\nCSV-41,CSV renewal,Renewal review,1250.02,${date},Finance only\n`)
+  await page.getByLabel('CRM deal export',{exact:true}).setInputFiles({name:'deals.csv',mimeType:'text/csv',buffer})
   for(const[label,header]of[['Deal ID','External key'],['Deal name','Title'],['Stage','Phase'],['Close date','Expected']]){
-   await page.getByLabel(label+' column',{exact:true}).selectOption(header)
+   const field=page.getByLabel(label+' column',{exact:true})
+   if(first)await field.selectOption(header)
+   else assert.equal(await field.inputValue(),header)
   }
   if(first)await capture('pipeline-csv-columns')
   await action('/pipeline/sources',()=>page.getByRole('button',{name:'Review mapped CSV deals',exact:true}).click())
+  await page.getByText('These CSV columns will be left out of the forecast and their values will be discarded.',{exact:true}).waitFor()
+  await page.getByRole('listitem').filter({hasText:/^Internal note$/}).waitFor()
   if(first){
    await page.getByLabel('Renewal review probability percent',{exact:true}).fill('40')
    await page.getByLabel('Product * revenue line',{exact:true}).selectOption(f.revenue.id)
    await page.getByLabel('Product * department',{exact:true}).selectOption(f.department.id)
    await page.getByLabel('Product * collection days',{exact:true}).fill('20')
   }else assert.equal(await page.getByLabel('Renewal review probability percent',{exact:true}).inputValue(),'40.00')
-  const preview=await action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click())
+  const previewPipeline=()=>action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click())
+  const preview=await previewPipeline()
   assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['CSV-41',month,50001]])
-  if(first)await capture('pipeline-csv-preview')
+  assert.equal(preview.file.digest,createHash('sha256').update(buffer).digest('hex'))
+  if(first){
+   await capture('pipeline-csv-preview')
+   const collectionDays=page.getByLabel('Product * collection days',{exact:true})
+   await collectionDays.fill('21')
+   await page.getByRole('button',{name:'Stage source changes',exact:true}).waitFor({state:'detached'})
+   await collectionDays.fill('20')
+   assert.equal((await previewPipeline()).digest,preview.digest)
+  }
   await action('/pipeline/stage',()=>page.getByRole('button',{name:'Stage source changes',exact:true}).click())
   await page.getByLabel('Finance source-review reason',{exact:true}).fill('Reviewed the complete deal export')
   await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
@@ -156,6 +170,7 @@ try{
   assert.equal(await deal.count(),1)
  }
  await importCsv('2026-08-25','2026-08',true)
+ await page.setViewportSize({width:390,height:1000})
  await importCsv('2026-10-25','2026-10',false)
  await capture('pipeline-csv-reimported')
  const csvForecast=await h.get(`/api/easel/scenario/${f.scenario}`)

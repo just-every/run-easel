@@ -21,7 +21,7 @@ export function pipelineCsv(csv: unknown, mapping: unknown, currency: string) {
  requireThat(typeof csv === 'string', 'Choose a CRM CSV export')
  requireThat(new TextEncoder().encode(csv).byteLength <= PIPELINE_CSV_LIMIT, 'CRM CSV exceeds 400 KB; narrow the export', 413)
  requireThat(mapping && typeof mapping === 'object' && !Array.isArray(mapping), 'Map the CRM CSV columns')
- const { headers, rows } = parseCsv(csv)
+ const { headers, rows } = parseCsv(csv, { keepEmptyRecords: true })
  requireThat(rows.length <= 5000, 'CRM CSV exceeds 5,000 deals; narrow the export')
  const columns = Object.fromEntries(PIPELINE_CSV_COLUMNS.flatMap(([key, label, required]) => {
   const column = (mapping as Record<string, unknown>)[key]
@@ -29,7 +29,8 @@ export function pipelineCsv(csv: unknown, mapping: unknown, currency: string) {
   requireThat(typeof column === 'string' && headers.includes(column), `Choose a CSV column for ${label}`)
   return [[key, column]]
  }))
- requireThat(new Set(Object.values(columns)).size === Object.keys(columns).length, 'Map each CSV column to at most one deal field')
+ const mapped = new Set(Object.values(columns))
+ requireThat(mapped.size === Object.keys(columns).length, 'Map each CSV column to at most one deal field')
  const indexes = new Map(Object.entries(columns).map(([key, header]) => [key, headers.indexOf(header)]))
  const seen = new Set<string>(), stages = new Set<string>()
  const deals = rows.map(({ line, cells }) => {
@@ -58,5 +59,5 @@ export function pipelineCsv(csv: unknown, mapping: unknown, currency: string) {
   }
  })
  const source: PipelineSource = { stages: [...stages].map(id => ({ id, name: id, probabilityBps: null })), deals, periods: [], currency }
- return { source, columns }
+ return { source, columns, unmappedColumns: headers.filter(header => !mapped.has(header)) }
 }

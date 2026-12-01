@@ -20,7 +20,9 @@ function journalContext(c:Context,entry:Data,job?:Data){
  const ctx=kitContext(c.db,c.x.actor,entry.destination,NAMESPACE,job?.mapping_version??'pipeline-v1')
  if(job)ctx.authorization={...ctx.authorization!,principalId:job.principal_id}
  const native=ctx.storage.targets
+ const changesRows=entry.provider!=='csv'||entry.result.changes.length>0
  const projection=(rows:Row[])=>{
+  if(!changesRows)return []
   const originals=new Map<string,Row>([...entry.before,...entry.after].map((r:Row)=>[r.id,r]))
   const values=rows.map(r=>({...r,value:json(r.value)}))
   const events=[...originals.values()].map(old=>{
@@ -123,10 +125,12 @@ export async function pipelineJournal(c:Context,op:string,b:Data):Promise<KitSte
  requireThat(['accepted','undoing'].includes(entry.status),'Only an accepted pipeline import can be undone',409)
  const accepted=all(c.s,'pipeline-import').filter(i=>i.scenario===entry.scenario&&i.provider===entry.provider&&i.status==='accepted').sort((a,b)=>b.acceptedRevision-a.acceptedRevision)
  requireThat(entry.status==='undoing'||accepted[0]?.id===entry.id,'Undo the latest pipeline import first',409)
- requireThat(!sc.actualsThrough||![...entry.before,...entry.after].some((r:Row)=>r.value.start<=sc.actualsThrough),'This pipeline import touches a closed period; accept a reviewed correction instead of undoing',409)
+ requireThat(!sc.actualsThrough||entry.provider==='csv'&&entry.result.changes.length===0||![...entry.before,...entry.after].some((r:Row)=>r.value.start<=sc.actualsThrough),'This pipeline import touches a closed period; accept a reviewed correction instead of undoing',409)
  requireThat(sc.pipelineCoverageTargetCents===entry.result.assumptions.coverageTargetCents,'The pipeline target changed after import; undo cannot overwrite a later finance edit',409)
  const current=rawRows(c.s,sc.id,entry.provider)
  requireThat(entry.status==='undoing'&&job.state==='undone'||canonicalJson(current.map(strip).sort((a,b)=>a.id.localeCompare(b.id)))===canonicalJson([...entry.after].sort((a:Row,b:Row)=>a.id.localeCompare(b.id))),'Pipeline rows changed after import; undo cannot overwrite later edits',409)
+ const observations=entry.provider==='csv'?entry.patch.filter((p:Data)=>p.row.value.scenario===sc.id&&['pipeline-stage-visit','pipeline-outcome'].includes(p.row.kind)):[]
+ for(const observation of observations)requireThat(c.s.get(observation.key)?.revision===observation.row.revision,'CSV observations changed after import; undo cannot overwrite later edits',409)
  put(c.s,'pipeline-import',entry.id,{...entry,status:'undoing'})
  return {result:{},kit:()=>undoD1Import(job.id,ctx),record:(after,outcome)=>{
   requireThat(outcome.state==='undone','Pipeline undo retained conflicting effects; review the journal',409)
@@ -146,6 +150,10 @@ export async function pipelineJournal(c:Context,op:string,b:Data):Promise<KitSte
    if(restored)put(after.s,'pipeline-review',reviewId,restored)
    else remove(after.s,'pipeline-review',reviewId)
    remove(after.s,'pipeline-observation',reviewId)
+   for(const observation of observations){
+    if(observation.before)put(after.s,observation.row.kind,observation.row.id,observation.before.value)
+    else remove(after.s,observation.row.kind,observation.row.id)
+   }
   }else{
    put(after.s,'pipeline-review',reviewId,{...previousReview,scenario:sc.id,provider:entry.provider,status:'pending',departments:[...new Set(entry.before.map((r:Row)=>r.value.department))],reason:'Import undone; review the current CRM source before using this scenario'})
   }
