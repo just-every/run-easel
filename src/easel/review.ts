@@ -9,8 +9,9 @@ import { workingCalculation } from './calculation'
 // each difference. Drafts state what the evidence shows and mark anything
 // else as an unconfirmed hypothesis; the department confirms the business
 // explanation and finance publishes the pack.
-import { requireCapability, requireDepartment, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
+import { requireCapability, requireDepartment, requireFinance, requireMember, seesPayDetail } from './access'
 import { rowsFor } from './actuals'
+import { seesActualDetail } from './actuals-read'
 import { actorNames } from './actor-names'
 import { linkedProposal } from './decision-followup'
 import { mentions } from './notify'
@@ -71,7 +72,7 @@ export async function variance(c: Context, month: string,scenario?:string) {
   const v = a - bud
   const revenue = l?.type === 'revenue'
   const payroll = l?.payroll === true || (planned.get(k)?.sources ?? []).some(source => source.kind === 'position')
-  const detail = c.x.role!=='viewer' && seesDepartmentDetail(c.x, department) && (!payroll || seesPayDetail(c.x, department))
+  const detail = seesActualDetail(c.x, department, payroll)
   const citations = detail ? (await rowsFor(c.db,s,month,line,department,entity,c.x)) : []
   const planSources = detail ? (planned.get(k)?.sources ?? []).map(x => x.trace) : []
   // A budgeted item in the neighbouring month that matches the difference

@@ -127,6 +127,7 @@ import { parallelMonth, parallelList, parallelView, parallelTemplate } from './p
 import { scenarioWorkbook, scenarioCsv, comparisonWorkbook, varianceWorkbook } from './report-workbooks'
 import { actualsWorkbook, activityWorkbook } from './operational-workbooks'
 import { review, variance } from './review'
+import { closedActualRows } from './actuals-read'
 import { reforecasts } from './reforecasts'
 import { driversView } from './drivers-view'
 import { setup } from './setup'
@@ -650,6 +651,7 @@ api.get('/api/easel/consolidation/:id/workbook', async c => { const ctx = await 
 api.get('/api/easel/access-report', c => read(c, accessReport))
 api.get('/api/easel/state', c => read(c, stateView))
 api.get('/api/easel/calculation-jobs/:id', c => read(c, ctx => readCalculationJob(ctx, c.req.param('id'))))
+api.get('/api/easel/scenario/:id/actual-rows', c => read(c, ctx => closedActualRows(ctx, c.req.param('id'), c.req.query('month'), c.req.query('line'), c.req.query('department'))))
 api.get('/api/easel/scenario/:id', async c => {
  const ctx = await open(c), id = c.req.param('id')
  requireMember(ctx.x)

@@ -172,7 +172,7 @@ const overview = `
 .overview-main{min-width:0}
 .overview.has-trace{grid-template-columns:minmax(0,1fr) 340px}
 .overview-main>section.card:last-child{margin-bottom:0}
-.trace-panel{position:sticky;top:16px;margin:0;border-color:var(--magenta)}
+.trace-panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;overflow-wrap:anywhere;margin:0;border-color:var(--magenta)}
 .trace-panel h2{font-size:24px;letter-spacing:-.035em;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
 .trace-panel ul{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:10px}
 .trace-panel li{background:#f7f7f9;border-radius:var(--radius-field);padding:14px 16px}

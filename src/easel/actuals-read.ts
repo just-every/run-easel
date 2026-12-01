@@ -1,5 +1,5 @@
-import { dimensionAllowed } from './access'
-import { acceptedLedgerFilter,entityReceipts,ledgerWhere } from './ledger-scope'
+import { dimensionAllowed, requireMember, seesDepartmentDetail, seesPayDetail } from './access'
+import { acceptedLedgerFilter,entityReceipts,ledgerEntity,ledgerWhere } from './ledger-scope'
 import { intacctEntryUrl } from './intacct-links'
 import { ledgerPredicate, ledgerDimensions } from './ledger-scope'
 import { netsuiteTransactionUrl } from './netsuite-links'
@@ -10,9 +10,12 @@ import { balanceActuals } from './balance-actuals'
 import { balanceTarget } from './balance-targets'
 // Accepted-row projections share the same reusable mapping resolver as preview.
 import { resolveAccount } from './account-rules'
+import type { Context } from './context'
 import type { ActualCell } from './engine'
-import { lines, workspace } from './model'
-import { monthLabel } from './months'
+import { departments, lines, scenarioInputs, workspace } from './model'
+import { month, monthLabel, monthsBetween } from './months'
+import { scenarioAccess } from './scenario-access'
+import { snapshot } from './store'
 import { all, find, get, requireThat, type Data, type State, type Access } from './types'
 
 async function grouped(db: D1Database,s:State, entity?:string) {
@@ -95,16 +98,46 @@ export async function cashBalance(db: D1Database, s: State, before: string, enti
  return { cents, rows, batches: [...batches] }
 }
 
-export async function rowsFor(db: D1Database, s: State, month: string, line: string, department: string, entity?:string,x?:Access) {
+export const seesActualDetail = (x: Access, department: string, payroll: boolean) =>
+ x.role !== 'viewer' && seesDepartmentDetail(x, department) && (!payroll || seesPayDetail(x, department))
+
+/** The working scenario selects the ledger and the closed period. Frozen versions retain their captured traces. */
+export async function closedActualRows(c: Context, scenario: string, period: unknown, line: unknown, department?: string) {
+ const { s, x, db } = c
+ requireMember(x)
+ const sc = scenarioAccess(s, x, scenario)
+ const m = month(period), w = workspace(s)
+ const offset = monthsBetween(w.planStart, m)
+ requireThat(sc.status === 'working' && sc.actualsThrough && m <= sc.actualsThrough && offset >= 0 && offset < (sc.horizon ?? w.horizon), 'Choose a closed actual in a working scenario', 409)
+ const target = get(s, 'line', line)
+ if (department) get(s, 'department', department)
+ if (x.role === 'viewer') return { rows: [] }
+ const payDepartments = new Set<string>()
+ if (!x.payDetail && !target.payroll && target.type !== 'revenue') {
+  for (const p of scenarioInputs(s, scenario, 'position')) if (p.line === target.id) payDepartments.add(p.department)
+  if (sc.budgetSnapshot) {
+   const approved = await snapshot(db, sc.budgetSnapshot)
+   for (const cell of approved.body.calculation.cells) {
+    if (cell.line === target.id && cell.month === m && cell.sources.some((source: Data) => source.kind === 'position')) payDepartments.add(cell.department)
+   }
+  }
+ }
+ const candidates = department === undefined ? ['', ...departments(s).map(d => d.id)] : [department]
+ const visible = candidates.filter(d => seesActualDetail(x, d, target.payroll === true || payDepartments.has(d)))
+ return { rows: visible.length ? await rowsFor(db, s, m, target.id, visible, ledgerEntity(s, scenario), x) : [] }
+}
+
+export async function rowsFor(db: D1Database, s: State, month: string, line: string, department: string | string[], entity?:string,x?:Access) {
  const scope=ledgerWhere(entity),accepted=acceptedLedgerFilter(s)
  const { results } = await db.prepare(`SELECT id, value, amount FROM e_actuals WHERE period=? AND ${scope.sql} AND ${accepted.sql} ORDER BY ABS(amount) DESC, id`).bind(month,...scope.params,...accepted.params).all<any>()
  const type = lines(s).find(l => l.id === line)?.type
+ const visible = new Set(typeof department === 'string' ? [department] : department)
  return results.flatMap(r => {
   const v = JSON.parse(r.value), mapping = resolved(s, { ...v, accountType: v.accountType ?? '' })
-  if (mapping.blocked || mapping.target !== line || mapping.department !== department) return []
+  if (mapping.blocked || mapping.target !== line || !visible.has(mapping.department)) return []
   const owner=entity?get(s,'entity',entity):undefined
   const dimensions={...resolveDimensions(s,v.sourceDimensions).dimensions,...(owner?{[owner.dimension]:owner.member}:{})}
-  if(x&&!dimensionAllowed(s,x,dimensions,false,department))return []
+  if(x&&!dimensionAllowed(s,x,dimensions,false,mapping.department))return []
   let providerUrl: string | undefined
   if (v.pantryOrigin && /^[A-Za-z0-9_-]{1,120}$/.test(v.pantryEntry)) {
    try { const origin = new URL(v.pantryOrigin); if (!origin.username && !origin.password && origin.pathname === '/' && !origin.search && !origin.hash && (origin.protocol === 'https:' || origin.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(origin.hostname))) providerUrl = new URL('/app/search?' + new URLSearchParams({type:'journal',record:v.pantryEntry}), origin).href } catch {}

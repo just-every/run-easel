@@ -4,10 +4,10 @@ export const qboGrant={environment:'sandbox',realmId:'synthetic-easel-1',clientI
 const epoch='2024-01',index=m=>(Number(m.slice(0,4))-2024)*12+Number(m.slice(5))-1
 const account=(Id,AcctNum,Name,AccountType)=>({Id,AcctNum,Name,AccountType,...(AccountType==='Equity'?{AccountSubType:'RetainedEarnings'}:{})})
 export function qboProvider(){
- const state={status:200,change:false,extra:'',revocation:200,refreshes:0,reads:[],entries:null,transactionType:'Journal Entry'}
+ const state={status:200,change:false,extra:'',revocation:200,refreshes:0,reads:[],entries:null,transactionType:'Journal Entry',offsetMonth:''}
  const extras=()=>[...(['mapped','both'].includes(state.extra)?[account('synthetic-easel-401','4001','New recurring revenue','Income')]:[]),...(['unmapped','both'].includes(state.extra)?[account('synthetic-easel-402','9999','Uncovered revenue','Income')]:[])]
  const chart=()=>state.entries?[...new Set(state.entries.map(r=>r[1]))].map((code,i)=>account(`synthetic-easel-source-${i}`,code,code,code.startsWith('4')?'Income':code==='1000'?'Bank':'Other Asset')):[account('synthetic-easel-100','1000','Operating bank','Bank'),account('synthetic-easel-400','4000','Subscription revenue','Income'),account('synthetic-easel-300','3000','Equity','Equity'),...extras()]
- const amount=m=>m==='2024-06'?0:10000+(state.change&&m==='2026-02'?2500:0)
+ const amount=m=>m==='2024-06'||m===state.offsetMonth?0:10000+(state.change&&m==='2026-02'?2500:0)
  const movement=m=>m<epoch?0:amount(m)
  const total=m=>{let n=0;for(let i=0;i<=index(m);i++)n+=amount(`${2024+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`);return n}
  const money=n=>`${n<0?'-':''}${Math.floor(Math.abs(n)/100)}.${String(Math.abs(n)%100).padStart(2,'0')}`
@@ -47,7 +47,11 @@ export function qboProvider(){
     const a=chart().find(a=>a.AcctNum===row[1]),n=Math.round(Number(row[2])*100)
     rows.push({type:'Data',ColData:[cell(row[0]),cell('Journal Entry',`synthetic-easel-transaction-${row[0]}`),cell('Synthetic journal'),cell('Posted source allocation'),cell(a.Name,a.Id),cell(n>0?money(n):''),cell(n<0?money(-n):''),cell(''),cell('')]})
    }
-  }else if(month>=epoch){const tx=`synthetic-easel-transaction-${month}`;push('synthetic-easel-100',movement(month),tx);push('synthetic-easel-400',-movement(month),tx)}
+  }else if(month>=epoch){
+   const tx=`synthetic-easel-transaction-${month}`,n=month===state.offsetMonth?10000:movement(month)
+   push('synthetic-easel-100',n,tx);push('synthetic-easel-400',-n,tx)
+   if(month===state.offsetMonth){push('synthetic-easel-100',-n,`${tx}-reversal`);push('synthetic-easel-400',n,`${tx}-reversal`)}
+  }
   if(state.extra&&month==='2026-03')for(const a of extras()){push('synthetic-easel-100',2500,'synthetic-easel-new-'+a.Id);push(a.Id,-2500,'synthetic-easel-new-'+a.Id)}
   if(!state.entries&&month==='2026-02')rows.push({type:'Data',ColData:[cell(month+'-16'),cell('Payment','synthetic-easel-nonposting'),cell(''),cell(''),cell(''),cell('.00'),cell('.00'),cell(''),cell(''),cell(''),cell('')]})
   return Response.json({Header,Columns:cols(fields),Rows:{Row:rows}})

@@ -39,4 +39,15 @@ test('CONNECT-008 every accepted row behind a cell is available through the publ
  assert.deepEqual(viewer.rows.map(r => [r.department,r.actual]), finance.rows.map(r => [r.department,r.actual]))
  assert.ok(viewer.rows.every(r => r.citations.length === 0))
  assert.doesNotMatch(JSON.stringify(viewer), /INV-210|ENG-PRIVATE|Consulting invoice 210|Restricted engineering retainer/)
+
+ const actualRows = `/api/easel/scenario/${forecast.id}/actual-rows?line=${revenue.id}`
+ const january = `${actualRows}&month=2026-01`
+ const company = await h.get(january)
+ assert.equal(company.rows.length, 211)
+ assert.equal(company.rows.reduce((sum, row) => sum + row.amount, 0), 212000)
+ assert.deepEqual((await h.get(`${january}&department=${sales.id}`)).rows, salesRow.citations)
+ assert.deepEqual((await h.get(january, contributor)).rows, salesRow.citations)
+ assert.deepEqual((await h.get(`${january}&department=${engineering.id}`, contributor)).rows, [])
+ assert.deepEqual((await h.get(january, board)).rows, [])
+ assert.equal((await h.send(`${actualRows}&month=2026-02`, undefined, h.owner)).status, 409)
 })
