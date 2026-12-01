@@ -254,7 +254,7 @@ api.post('/api/easel/connections/pipeline/:provider/:op',async c=>{
  const ctx=await open(c),result=await pipelineConnection(ctx,runtimeBindings(c.env),c.req.param('provider'),c.req.param('op'),await body(c))
  ctx.extra=result.extra;await commit(ctx);return c.json({...await pipelineStatus(ctx,c.req.param('provider')),...(result.authorizationUrl?{authorizationUrl:result.authorizationUrl}:{})})
 })
-api.get('/api/easel/pipeline/:scenario',c=>read(c,async ctx=>pipelineView(ctx,c.req.param('scenario'))))
+api.get('/api/easel/pipeline/:scenario',c=>read(c,ctx=>pipelineView(ctx,c.req.param('scenario'))))
 api.post('/api/easel/pipeline/:op',async c=>{
  const ctx=await open(c),input=await body(c)
  if(['undo','resume','status'].includes(c.req.param('op')))return executeImport(c,ctx,await pipelineJournal(ctx,c.req.param('op'),input))

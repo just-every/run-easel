@@ -4,6 +4,60 @@ import JSZip from 'jszip'
 import {harness} from './harness.mjs'
 import {pipelineProvider,pipelineFixture,pipelineInput,pipelineSlipCash,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
+import {restoreModelRecords} from './restore-flow.mjs'
+
+test('REV-001 quarterly stage totals count accepted deals once and follow reviewed probabilities and fiscal close dates',async t=>{
+ const edge=pipelineProvider(),h=await harness({outbound:edge.outbound,now:()=> '2026-01-15T12:00:00.000Z'});t.after(()=>h.close())
+ const f=await pipelineFixture(h),path=`/api/easel/pipeline/${f.scenario}`
+ const post=async(op,body)=>{const r=await h.send(`/api/easel/${op}`,body,h.owner);assert.equal(r.status,200,r.text);return r.value}
+ const summary=async()=> (await h.get(path)).quarterly
+ const stages=(view,id)=>view.quarters.find(q=>q.id===id).stages
+ const update=async(mode,slippageDays)=>{
+  const revision=(await h.get(path)).revision
+  const source=await post('pipeline/sources',{provider:'salesforce',scenario:f.scenario,revision})
+  const body=pipelineInput(f,source,revision,'salesforce')
+  body.stages[0]={...body.stages[0],mode,slippageDays}
+  const preview=await post('pipeline/preview',body)
+  await post('pipeline/stage',body)
+  const held=await summary()
+  assert.match(held.unavailable,/await finance (?:review|acceptance)/)
+  assert.ok(held.quarters.every(q=>q.stages.length===0))
+  await post('pipeline/accept',{...body,digest:preview.digest,reason:'Reviewed stage probability and close-date assumption'})
+  return summary()
+ }
+ const initial=await summary()
+ assert.match(initial.unavailable,/Accept a reviewed CRM source/)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const crm=await update('crm',0)
+ assert.equal(crm.unavailable,null)
+ assert.equal((await h.get(path)).deals.length,2,'both products remain visible in accepted deal detail')
+ const expected={provider:'salesforce',stageId:'Custom commit',stage:'Custom commit',openDealCount:1,faceValueCents:130000,weightedCents:78000,probabilityBps:6000,mode:'crm'}
+ assert.deepEqual(stages(crm,'FY2026 Q2'),[expected])
+ const finance=await h.person('quarterly-finance@example.test','finance',[],false)
+ assert.deepEqual((await h.get(path,finance)).quarterly,crm)
+ const viewer=await h.person('quarterly-viewer@example.test','viewer')
+ assert.equal((await h.get(path,viewer)).quarterly,undefined)
+
+ const overridden={...expected,weightedCents:52000,probabilityBps:4000,mode:'override'}
+ assert.deepEqual(stages(await update('override',0),'FY2026 Q2'),[overridden])
+ const slipped=await update('override',31)
+ assert.deepEqual(stages(slipped,'FY2026 Q2'),[])
+ assert.deepEqual(stages(slipped,'FY2026 Q3'),[overridden],'June 25 maps to the reviewed July Salesforce period')
+
+ await restoreModelRecords(h,['connection','pipeline-import','pipeline-observation','pipeline-review','revenue','scenario'])
+ // Portable backups keep the accepted records but omit sealed provider credentials.
+ await h.db.prepare("DELETE FROM e_connection_secrets WHERE id='pipeline-salesforce'").run()
+ const restored=await summary()
+ assert.match(restored.unavailable,/Reconnect and review/)
+ assert.ok(restored.quarters.every(q=>q.stages.length===0))
+ assert.equal((await h.get(path)).deals.length,2,'historical detail survives without credentials')
+ assert.equal((await h.get('/api/easel/connections/pipeline/salesforce')).connected,false)
+ await post('connections/pipeline/salesforce/connect',salesforceGrant)
+ const reconnected=await summary()
+ assert.match(reconnected.unavailable,/Review and accept the connected CRM source/)
+ assert.ok(reconnected.quarters.every(q=>q.stages.length===0))
+ assert.deepEqual(await update('override',31),slipped,'a fresh acceptance restores the same totals')
+})
 
 test('AGENT-001 a HubSpot deal observed six months late opens one cited first cash-floor warning without revising the forecast', async t => {
  const edge = pipelineProvider(), h = await harness({ outbound: edge.outbound, now: () => '2026-01-15T12:00:00.000Z' })
@@ -289,6 +343,7 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.get(`/api/easel/dashboards/${privateReport.id}`,reviewingFinance,404)
  await h.command('revenue',{...current.inputs.revenue[0],scenario:f.scenario},h.owner,409)
  const approval=await h.command('approve-budget',{scenario:f.scenario,revision}),frozen=await view()
+ assert.equal((await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly,undefined,'the live quarter summary is for working pipeline scenarios')
  f.scenario=approval.forecast.id
  await h.command('forecast-window',{scenario:f.scenario,revision:approval.forecast.revision,months:24})
  const frozenSnapshots=await Promise.all((await h.get('/api/easel/state')).snapshots.map(s=>h.get(`/api/easel/snapshot/${s.id}`)))
@@ -336,8 +391,14 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  edge.moved=true;src=await source();body=pipelineInput(f,src,(await view()).scenario.revision)
  await post('pipeline/observe',{provider:'hubspot',scenario:f.scenario,revision:body.revision})
  await h.get(`/api/easel/scenario/${f.scenario}`,h.owner,409)
+ const heldQuarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.match(heldQuarterly.unavailable,/await mapping and finance acceptance/)
+ assert.ok(heldQuarterly.quarters.every(q=>q.stages.length===0))
  const moved=await post('pipeline/preview',body);assert.equal(moved.bookings.find(r=>r.deal==='deal-a').month,'2026-07')
  await accept(body)
+ const quarterly=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q2').stages.map(r=>r.stage),['Proposal'],'closed and slipped deals are excluded from their old quarter')
+ assert.deepEqual(quarterly.quarters.find(q=>q.id==='FY2026 Q3').stages.map(r=>r.stage),['Qualified'])
  await h.get(`/api/easel/scenario/${alternative.id}`,h.owner,409)
  const alternativeSource=await post('pipeline/sources',{provider:'hubspot',scenario:alternative.id,revision:alternative.revision})
  await accept({...pipelineInput(f,alternativeSource,alternative.revision),scenario:alternative.id})
@@ -440,7 +501,7 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.command('cash-constraints',{floor:'0',runwayMinimum:'0'})
  // Open-stage probabilities are retained before close and measured from
  // reviewed outcomes. Six kept forecasts gate a backtested finance proposal.
- edge.learning=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
+ edge.learning=true;edge.mixedLearning=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
  const lineAccounts=new Map((await h.get('/api/easel/state')).lines.map((l,i)=>[l.id,String(4100+i)]))
  for(const[line,account]of lineAccounts)await h.command('account-map',{account,target:line})
  await h.command('department-map',{source:'Sales',department:f.department.id})
@@ -459,21 +520,25 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  now='2026-01-15T12:00:00.000Z'
  edge.proposal=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
  edge.outcomes=true;await accept(pipelineInput(f,await source(),(await view()).scenario.revision))
- for(const month of['2026-02','2026-03','2026-04','2026-05','2026-06'])await close(month)
+ for(const month of['2026-02','2026-03','2026-04','2026-05','2026-06','2026-07'])await close(month)
  const learned=await h.get(`/api/easel/forecast-learning/${f.scenario}`),stage=learned.measures.find(m=>m.key.startsWith('stage-probability:hubspot:qualified'))
  const proposalStage=learned.measures.find(m=>m.key.startsWith('stage-probability:hubspot:proposal'))
  assert.equal(proposalStage.samples,3)
- assert.equal(stage.samples,3);assert.equal(stage.unit,'basis points');assert.equal(stage.meanDays,5000);assert.equal(stage.backtest.keptForecasts,6);assert.equal(stage.suggestion.eligible,true)
+ assert.equal(stage.samples,3);assert.equal(stage.unit,'basis points');assert.equal(stage.meanDays,5000);assert.equal(stage.backtest.keptForecasts,7);assert.equal(stage.suggestion.eligible,true)
  const beforeLearning=await view(),learning=await h.command('learning-propose',{scenario:f.scenario,measure:stage.key,evidence:stage.evidenceSha})
  assert.deepEqual(await view(),beforeLearning)
  const learnedInput=(await h.get(`/api/easel/scenario/${learning.id}`)).inputs.revenue.find(r=>r.pipeline?.deal==='deal-a');assert.equal(learnedInput.pipeline.probabilityBps,10000)
  const learningSubmitted=await h.command('proposal-submit',{id:learning.id});await h.command('proposal-promote',{id:learning.id,revision:learningSubmitted.revision})
  assert.equal((await view()).inputs.revenue.find(r=>r.pipeline?.deal==='deal-a').pipeline.probabilityBps,10000)
+ const mixed=(await h.get(`/api/easel/pipeline/${f.scenario}`)).quarterly.quarters.find(q=>q.id==='FY2026 Q3').stages.find(s=>s.stageId==='qualified')
+ assert.deepEqual(mixed,{provider:'hubspot',stageId:'qualified',stage:'Qualified',openDealCount:2,faceValueCents:101000,weightedCents:100500,
+  probabilityBps:null,mode:null,probabilities:[{probabilityBps:5000,mode:'override'},{probabilityBps:10000,mode:'override'}]},
+ 'the stage shows both probabilities when a promoted revision changes only its future booking')
  // Refreshing freshness alone is not a financial revision. A correction to a
  // closed booking needs explicit finance consent and never rewrites actuals.
  let stable=pipelineInput(f,await source(),(await view()).scenario.revision)
  stable.stages.find(s=>s.stage==='qualified').probability='100'
- await accept(stable)
+ await accept({...stable,reviewedClosedChanges:true})
  const beforeHealth=await view()
  stable={...stable,revision:beforeHealth.scenario.revision,nextExpectedAt:'2027-01-31T12:00:00.000Z'}
  const healthOnly=await accept(stable)
@@ -494,6 +559,9 @@ test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal com
  await h.stepUp();const token=await post('tokens/issue',{label:'CRM native fence proof',kind:'personal',scope:'write'})
  const refused=await h.mf.dispatchFetch(`${h.origin}/api/easel/connections/pipeline/hubspot/disconnect`,{method:'POST',headers:{authorization:`Bearer ${token.token}`,origin:h.origin,'content-type':'application/json'},body:'{}'})
  assert.equal(refused.status,403,'a write token never administers provider custody')
+ const tokenRead=await h.mf.dispatchFetch(`${h.origin}/api/easel/pipeline/${f.scenario}`,{headers:{authorization:`Bearer ${token.token}`}})
+ assert.equal(tokenRead.status,200)
+ assert.equal((await tokenRead.json()).quarterly,undefined,'a finance write token receives no company-wide stage totals')
  await post('connections/pipeline/orbit/connect',{key:'synthetic-orbit-key',currency:'USD',consent:true,readOnly:true})
  await post('pipeline/sources',{provider:'orbit',scenario:f.scenario,revision:(await view()).scenario.revision},h.owner,502)
  assert.match((await h.get('/api/easel/connections/pipeline/orbit')).error,/does not expose close date, owner and product/)

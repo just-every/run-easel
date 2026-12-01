@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseCsv } from '../easel/csv'
 import { PIPELINE_CSV_COLUMNS, PIPELINE_CSV_LIMIT } from '../easel/pipeline-csv'
+import type { QuarterlyPipeline } from '../easel/pipeline'
 import type { Shared } from './app'
 import { FilePicker } from './file-picker'
 import { Action, api, decimalText, Field, Form, money, options, Table, type D } from './shared'
@@ -37,6 +38,27 @@ function CsvSource({ request, currency, savedColumns, clear, read }: { request: 
  </>
 }
 
+function QuarterlyStages({ summary, currency }: { summary: QuarterlyPipeline; currency: string }) {
+ const [quarter, setQuarter] = useState('')
+ const selected = summary.quarters.find(q => q.id === quarter) ?? summary.quarters.find(q => q.stages.length) ?? summary.quarters[0]
+ return <div>
+  <h3>Quarterly pipeline by stage</h3>
+  <label>Fiscal quarter<select aria-label="Fiscal quarter" value={selected?.id ?? ''} onChange={e => setQuarter(e.target.value)}>
+   {summary.quarters.map(q => <option key={q.id} value={q.id}>{q.id}</option>)}
+  </select></label>
+  {summary.unavailable ? <p role="status">Quarterly pipeline unavailable. {summary.unavailable}</p> : selected?.stages.length ?
+   <Table caption={`Open pipeline by stage · ${selected.id}`} heads={['Stage', 'CRM', 'Open deals', 'Face value', 'Weighted bookings', 'Reviewed probability']}>
+    {selected.stages.map(row => <tr key={JSON.stringify([row.provider, row.stageId])}>
+     <th scope="row">{row.stage}</th><td>{providers.find(p => p.value === row.provider)?.label ?? row.provider}</td>
+     <td className="num">{row.openDealCount}</td><td className="num">{money(row.faceValueCents, currency)}</td>
+     <td className="num">{money(row.weightedCents, currency)}</td>
+     <td className="num">{(row.probabilityBps === null ? row.probabilities : [row]).map(r =>
+      `${decimalText(r.probabilityBps)}% · ${r.mode === 'override' ? 'Finance override' : 'CRM'}`).join(', ')}</td>
+    </tr>)}
+   </Table> : <p role="status">No open deals in the selected fiscal quarter.</p>}
+ </div>
+}
+
 /** Native finance review uses the same forms, tables and revision feedback as
  * the rest of Easel. Provider credentials are never returned into a form. */
 export function Pipeline({state,refresh}:Shared){
@@ -54,6 +76,14 @@ export function Pipeline({state,refresh}:Shared){
   if(selection.current===selectionKey){setStatus(s);setView(v)}
  }
  useEffect(()=>{let live=true;setStatus(null);setView(null);setError('');Promise.all([provider==='csv'?Promise.resolve(null):api(`connections/pipeline/${provider}`),scenario?api(`pipeline/${scenario}`):Promise.resolve(null)]).then(([s,v])=>{if(live){setStatus(s);setView(v)}},e=>{if(live)setError(e.message)});return()=>{live=false}},[provider,scenario,sc?.revision])
+ const sourceAction=async(op:string, body:D)=>{
+  try { return await post(`pipeline/${op}`,body) }
+  catch(error){
+   await load().catch(()=>{if(selection.current===selectionKey)setView(null)})
+   throw error
+  }
+ }
+ const quarterly=view?.scenario===scenario ? view?.quarterly : null
  return <>
   <section className="card">
    <h2>Pipeline connections</h2>
@@ -80,15 +110,15 @@ export function Pipeline({state,refresh}:Shared){
   <section className="card">
    <h2>Review pipeline</h2>
    <label>Pipeline scenario<select aria-label="Pipeline scenario" value={scenario} onChange={e=>setScenario(e.target.value)}>{scenarios.map((s:D)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-   {view?.blocked&&<p role="status">{view.blocked}</p>}
-   {sc?<PipelineReview key={`${provider}:${scenario}:${sc.revision}`} state={state} refresh={refresh} view={view} sc={sc} provider={provider} name={name} load={load}/>:<p>Create a working company budget or forecast to review pipeline deals.</p>}
-   {!!view?.imports?.some((i:D)=>i.provider===provider)&&<div><h3>Pipeline import journal</h3><p>Undo restores exact imported inputs and refuses changed rows or closed booking periods. {provider==='csv'?'The forecast returns to the preceding accepted CSV.':'Review the current CRM source after reversal.'}</p>{view!.imports.filter((i:D)=>i.provider===provider).sort((a:D,b:D)=>(b.acceptedRevision??Infinity)-(a.acceptedRevision??Infinity)).map((i:D)=><div key={i.id}><p>{i.createdAt} · {i.status}</p>{['importing','undoing'].includes(i.status)?<Action label="Resume pipeline import" run={async()=>{await post('pipeline/'+(i.status==='undoing'?'undo':'resume'),{id:i.id,revision:view!.revision});await refresh();await load()}}/>:i.status==='accepted'&&i.acceptedRevision===Math.max(...view!.imports.filter((r:D)=>r.provider===provider&&r.status==='accepted').map((r:D)=>r.acceptedRevision))&&<Action label="Undo pipeline import" kind="danger" run={async()=>{await post('pipeline/undo',{id:i.id,revision:view!.revision});await refresh();await load()}}/>}</div>)}</div>}
+   {quarterly ? <QuarterlyStages key={scenario} summary={quarterly} currency={state.workspace.currency}/> : view?.blocked&&<p role="status">{view.blocked}</p>}
+   {sc?<PipelineReview key={`${provider}:${scenario}:${sc.revision}`} state={state} refresh={refresh} view={view} sc={sc} provider={provider} name={name} load={load} sourceAction={sourceAction}/>:<p>Create a working company budget or forecast to review pipeline deals.</p>}
+   {!!view?.imports?.some((i:D)=>i.provider===provider)&&<div><h3>Pipeline import journal</h3><p>Undo restores exact imported inputs and refuses changed rows or closed booking periods. {provider==='csv'?'The forecast returns to the preceding accepted CSV.':'Review the current CRM source after reversal.'}</p>{view!.imports.filter((i:D)=>i.provider===provider).sort((a:D,b:D)=>(b.acceptedRevision??Infinity)-(a.acceptedRevision??Infinity)).map((i:D)=><div key={i.id}><p>{i.createdAt} · {i.status}</p>{['importing','undoing'].includes(i.status)?<Action label="Resume pipeline import" run={async()=>{await sourceAction(i.status==='undoing'?'undo':'resume',{id:i.id,revision:view!.revision});await refresh();await load()}}/>:i.status==='accepted'&&i.acceptedRevision===Math.max(...view!.imports.filter((r:D)=>r.provider===provider&&r.status==='accepted').map((r:D)=>r.acceptedRevision))&&<Action label="Undo pipeline import" kind="danger" run={async()=>{await sourceAction('undo',{id:i.id,revision:view!.revision});await refresh();await load()}}/>}</div>)}</div>}
    {view&&<><h3>Last accepted pipeline</h3><Table caption="Accepted weighted pipeline" heads={['Deal','Stage','Booking period','Weighted amount']}>{view.deals.map((d:D)=><tr key={d.id}><th scope="row">{d.name}<small style={{display:'block'}}>{d.provider==='csv'?'CSV':d.provider} · {d.deal}</small></th><td>{d.stage} · {decimalText(d.probabilityBps)}% {d.closed?'closed outcome':d.mode==='override'?'finance override':'CRM'}</td><td>{d.month}</td><td className="num">{money(d.weightedCents,state.workspace.currency)}</td></tr>)}</Table></>}
   </section>
  </>
 }
 
-function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'state'|'refresh'> & {view:D|null;sc:D;provider:string;name:string;load:()=>Promise<void>}){
+function PipelineReview({state,refresh,view,sc,provider,name,load,sourceAction}:Pick<Shared,'state'|'refresh'> & {view:D|null;sc:D;provider:string;name:string;load:()=>Promise<void>;sourceAction:(op:string,body:D)=>Promise<D>}){
  const [read,setRead]=useState<{inventory:D; input:D}|null>(null),[review,setReview]=useState<D|null>(null),[staged,setStaged]=useState(false)
  const reviewRequest=useRef(0)
  const csv=provider==='csv',previous=view?.reviews?.find((r:D)=>r.provider===provider)
@@ -99,7 +129,7 @@ function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'
  return <>
    {csv?<>{view?.stagedCsvDigest&&<Action label="Discard staged CSV review" run={async()=>{await post('pipeline/discard',{...request,digest:view.stagedCsvDigest});clear();await load()}}/>}
     <CsvSource request={request} currency={state.workspace.currency} savedColumns={previous?.file?.columns} clear={clear} read={(inventory,input)=>setRead({inventory,input})}/></>:
-    <Action label={`Read ${name} deals`} run={async()=>{clear();const inventory=await post('pipeline/observe',request);setRead({inventory,input:request});await load()}}/>}
+    <Action label={`Read ${name} deals`} run={async()=>{clear();const inventory=await sourceAction('observe',request);setRead({inventory,input:request});await load()}}/>}
    {csv&&!!source?.unmappedColumns?.length&&<div><p>These CSV columns will be left out of the forecast and their values will be discarded.</p><ul>{source.unmappedColumns.map((column:string)=><li key={column}>{column}</li>)}</ul></div>}
    {source&&<div onChange={clearPreview}><Form key={JSON.stringify(source)} submit="Preview weighted pipeline" onSubmit={async v=>{
     const attempt=++reviewRequest.current
@@ -109,7 +139,7 @@ function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'
      products:[...new Set(source.deals.flatMap((d:D)=>d.products.length?d.products.map((p:D)=>p.product):['*']))].sort().map((product,i)=>({product,line:v[`product-line-${i}`],department:v[`product-department-${i}`],rule:v[`product-rule-${i}`],termMonths:Number(v[`product-term-${i}`]),termSource:v[`product-source-${i}`],dsoDays:Number(v[`product-dso-${i}`])})),
      owners:[...new Set(source.deals.map((d:D)=>d.owner))].sort().map((owner,i)=>({owner,position:v[`owner-position-${i}`]??'',member:v[`owner-member-${i}`]??''})),
      periods:source.periods.map((p:D,i:number)=>({period:p.id,month:v[`period-${i}`]}))}
-    const result=await post('pipeline/preview',body)
+    const result=await sourceAction('preview',body)
     if(attempt===reviewRequest.current)setReview({...result,body})
    }}>
     <div className="wide"><h3>Stage assumptions</h3><p>Closed won deals use 100%; closed lost deals use 0%. Slippage applies to open deals. Every accepted assumption keeps its source version.</p></div>
@@ -140,7 +170,7 @@ function PipelineReview({state,refresh,view,sc,provider,name,load}:Pick<Shared,'
     <Table caption="Weighted CRM bookings" heads={['Deal / product','Booking period','Weighted bookings','Source arithmetic']}>{review.bookings.map((r:D,i:number)=><tr key={i}><th scope="row">{r.deal} / {r.product}</th><td>{r.month}</td><td className="num">{money(r.amountCents,state.workspace.currency)}</td><td className="wrap">{r.trace}</td></tr>)}</Table>
     <details><summary>Source changes and affected records</summary><p>Working scenarios: {review.impacts.scenarios.map((r:D)=>r.name).join(', ')}. Reports: {review.impacts.reports.map((r:D)=>r.name).join(', ')||'None'}. {review.impacts.packs.length} packs retain their captures; {review.impacts.alerts.length} alert rules depend on the source.</p><ul>{review.changes.map((c:D)=><li key={c.origin}><strong>{c.after?.name??c.before?.name}</strong>: {c.before?`${c.before.start} · ${money(c.before.contractValueCents,state.workspace.currency)} · ${c.before.pipeline.stageName}`:'New source'} → {c.after?`${c.after.start} · ${money(c.after.contractValueCents,state.workspace.currency)} · ${c.after.pipeline.stageName}`:'removed from CRM'}</li>)}</ul></details>
     {review.closedChangeOrigins.length>0&&<p role="status">{review.closedChangeOrigins.length} changes touch closed booking periods. Review their future planning effects; accepted actuals and frozen captures keep their recorded values. Any receipt or recognition difference remains visible.</p>}
-    {!staged?<Action label="Stage source changes" run={async()=>{const attempt=reviewRequest.current;await post('pipeline/stage',review.body);if(attempt===reviewRequest.current)setStaged(true);await load()}}/>:<Form submit="Accept reviewed pipeline" onSubmit={async v=>{await post('pipeline/accept',{...review.body,digest:review.digest,reason:v.reason,reviewedClosedChanges:v.reviewedClosedChanges});clear();await refresh();await load()}}><Field label="Finance source-review reason" name="reason" type="textarea"/>{review.closedChangeOrigins.length>0&&<Field label="I reviewed the closed-period changes and approve their future planning effects" name="reviewedClosedChanges" type="checkbox"/>}</Form>}
+    {!staged?<Action label="Stage source changes" run={async()=>{const attempt=reviewRequest.current;await sourceAction('stage',review.body);if(attempt===reviewRequest.current)setStaged(true);await load()}}/>:<Form submit="Accept reviewed pipeline" onSubmit={async v=>{await sourceAction('accept',{...review.body,digest:review.digest,reason:v.reason,reviewedClosedChanges:v.reviewedClosedChanges});clear();await refresh();await load()}}><Field label="Finance source-review reason" name="reason" type="textarea"/>{review.closedChangeOrigins.length>0&&<Field label="I reviewed the closed-period changes and approve their future planning effects" name="reviewedClosedChanges" type="checkbox"/>}</Form>}
    </div>}
  </>
 }

@@ -21,7 +21,7 @@ try{
  const h={command:(op,b)=>send('/api/easel/command/'+op,b),get:path=>send(path),kit:(kit,op,b)=>send(`/api/easel/import/${kit}/${op}`,b)}
  const f=await pipelineFixture(h)
  const capture=async name=>{for(const width of[1440,390]){await page.setViewportSize({width,height:1000});await noOverflow(page,name+' '+width);await page.locator('main.shell').screenshot({path:join(evidence,`${name}-${width}.png`)})}await page.setViewportSize({width:1440,height:1000})}
- const action=async(suffix,run)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),200,await r.text());return r.json()}
+ const action=async(suffix,run,status=200)=>{const response=page.waitForResponse(r=>r.url().endsWith(suffix)&&r.request().method()==='POST');await run();const r=await response;assert.equal(r.status(),status,await r.text());return r.json()}
  await page.goto(runtime.origin+'/app?tab=pipeline');await page.getByRole('heading',{name:'Pipeline connections',exact:true}).waitFor()
  await page.getByLabel('CRM client ID',{exact:true}).fill(hubspotGrant.clientId)
  await page.getByLabel('CRM client secret',{exact:true}).fill(hubspotGrant.clientSecret)
@@ -43,9 +43,24 @@ try{
  await page.getByLabel('Finance source-review reason',{exact:true}).fill('Reviewed weighted deals, finance probabilities and CRM owner commission map')
  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
  await page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/Acme qualified/}).waitFor()
+ const quarter=page.getByLabel('Fiscal quarter',{exact:true})
+ const stageTable=page.getByRole('table',{name:'Open pipeline by stage · FY2026 Q2',exact:true})
+ await stageTable.waitFor()
+ assert.equal(await quarter.inputValue(),'FY2026 Q2','the first quarter with open deals is selected')
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:1000})
+  assert.deepEqual(await stageTable.getByRole('row',{name:/^Qualified/}).getByRole('cell').allTextContents(),['HubSpot','1','$1,000.00','$500.00','50.00% · Finance override'])
+  assert.equal(await stageTable.getByRole('row',{name:/^Won/}).count(),0)
+  await quarter.selectOption('FY2026 Q3')
+  await page.getByText('No open deals in the selected fiscal quarter.',{exact:true}).waitFor()
+  await quarter.selectOption('FY2026 Q2')
+  await stageTable.waitFor()
+ }
  await capture('pipeline-accepted')
  await page.getByRole('heading',{name:'Pipeline import journal',exact:true}).waitFor()
  await action('/pipeline/undo',()=>page.getByRole('button',{name:'Undo pipeline import',exact:true}).click())
+ await page.getByText(/Quarterly pipeline unavailable/).waitFor()
+ assert.equal(await stageTable.count(),0)
  await page.getByText(/Import undone|await finance review|await mapping/).first().waitFor()
  await capture('pipeline-import-undone')
  await action('/pipeline/observe',()=>page.getByRole('button',{name:'Read HubSpot deals',exact:true}).click())
@@ -216,7 +231,16 @@ try{
  assert.deepEqual(restoredRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-08',50001]])
  assert.deepEqual(restoredRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-09',50001]])
 
- await page.goto(runtime.origin+'/app?tab=pipeline');await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
+ await page.goto(runtime.origin+'/app?tab=pipeline')
+ await action('/pipeline/observe',()=>page.getByRole('button',{name:'Read HubSpot deals',exact:true}).click())
+ const acceptedStages=page.getByRole('table',{name:/^Open pipeline by stage/})
+ await acceptedStages.waitFor()
+ edge.fail=true
+ await action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click(),502)
+ await page.getByText(/Quarterly pipeline unavailable.*last read failed/).waitFor()
+ assert.equal(await acceptedStages.count(),0)
+ edge.fail=false
+ await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
  await page.getByText('HubSpot disconnected',{exact:true}).waitFor();await page.getByText(/Provider revocation: confirmed \(HTTP 200\)/).waitFor();await capture('pipeline-disconnected')
  console.log('REV-001 native connections, mapped CSV import and reimport, weighted review, accepted plan, dashboard, coverage tasks, bounded price lever, learned stage proposal and truthful disconnect passed at 1440 and 390')
 }finally{await context?.close();await browser.close();await runtime?.close()}

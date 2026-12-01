@@ -4,14 +4,15 @@ import { watchPipelineObservation } from './agents/constraint-watch'
 import { canSeeDashboard } from './dashboard-access'
 import type { Context } from './context'
 import { commissionPosition } from './commissions'
-import { datePeriod } from './fiscal-calendar'
+import { datePeriod, fiscalPeriods } from './fiscal-calendar'
+import { scopedReader } from './group-projections'
 import { requireEditable, scenarioInputs, workspace } from './model'
-import { month } from './months'
+import { month, range } from './months'
 import { visiblePipelineMetadata } from './pipeline-visibility'
 import { startPipelineImport } from './pipeline-journal'
 import { pipelineCsv } from './pipeline-csv'
 import { bump } from './plan'
-import { pipelineAuthority, pipelineId, pipelineKey } from './pipeline-connection'
+import { hasPipelineCredential, pipelineAuthority, pipelineId, pipelineKey } from './pipeline-connection'
 import { PipelineFailure, pipelineProvider, readPipeline, type PipelineSource } from './pipeline-provider'
 import { scenarioAccess } from './scenario-access'
 import { readFence, sha256 } from './store'
@@ -30,12 +31,16 @@ function reviewHistory(prior:Data|undefined){
  return history
 }
 
+const acceptedProviders = (sc: Data, inputs: Data[]) => new Set<string>([
+ ...inputs.map(r=>r.pipeline.provider), ...Object.keys(sc.pipelineSources??{}),
+])
+
 export function pipelineBlock(c: Context, sc: Data, department?: string, observedProvider?: string) {
  if (sc.status === 'frozen') return null
  if(all(c.s,'pipeline-import').some(i=>i.scenario===sc.id&&['importing','undoing'].includes(i.status)))return 'Complete the pipeline import or undo journal before using dependent conclusions.'
  if(all(c.s,'pipeline-observation').some(r=>r.scenario===sc.id && r.provider!==observedProvider && r.status==='pending'))return 'Observed CRM source changes await mapping and finance acceptance; dependent conclusions are unavailable.'
  const inputs = scenarioInputs(c.s,sc.id,'revenue').filter(r=>r.pipeline && (!department || r.department === department))
- const providers = new Set([...inputs.map(r=>r.pipeline.provider),...Object.keys(sc.pipelineSources??{})])
+ const providers = acceptedProviders(sc,inputs)
  for (const review of all(c.s,'pipeline-review').filter(r=>r.scenario === sc.id && (!department || r.departments.includes(department)))) {
   providers.add(review.provider)
   if (review.provider!==observedProvider && review.status === 'pending') return 'Pipeline source changes await finance review; dependent conclusions are unavailable.'
@@ -48,6 +53,7 @@ export function pipelineBlock(c: Context, sc: Data, department?: string, observe
   const acceptedDigest=sc.pipelineSources?.[provider]?.sourceDigest ?? review?.sourceDigest
   if(connection.latestSourceDigest && acceptedDigest!==connection.latestSourceDigest)return 'Pipeline source changed since this scenario was accepted; review this scenario before using dependent conclusions.'
   if(connection.pendingRaw)return 'Pipeline source changes await finance acceptance; dependent conclusions are unavailable.'
+  if(!connection.sourceDigest)return 'Review and accept the connected CRM source before using dependent conclusions.'
   const expected=sc.pipelineSources?.[provider]?.nextExpectedAt ?? review?.nextExpectedAt ?? connection.nextExpectedAt
   if(expected && Date.parse(c.now)>Date.parse(expected))return 'Pipeline source stopped updating; refresh and review before using dependent conclusions.'
  }
@@ -332,11 +338,72 @@ export function pipelineFailed(c: Context, error: unknown, name: unknown) {
  return true
 }
 
-export function pipelineView(c: Context, scenario: unknown) {
+type ReviewedProbability = { probabilityBps: number; mode: 'crm' | 'override' }
+
+export type QuarterlyPipeline = {
+ unavailable: string | null
+ quarters: {
+  id: string
+  stages: ({
+   provider: string
+   stageId: string
+   stage: string
+   openDealCount: number
+   faceValueCents: number
+   weightedCents: number
+  } & (ReviewedProbability | { probabilityBps: null; mode: null; probabilities: ReviewedProbability[] }))[]
+ }[]
+}
+
+function quarterlyPipeline(c: Context, sc: Data, inputs: Data[], blocked: string | null): QuarterlyPipeline {
+ const w = workspace(c.s)
+ const open = inputs.filter(r => !r.pipeline.closed)
+ const periods = [...new Set([...range(w.planStart, sc.horizon ?? w.horizon), ...open.map(r => r.start as string)])].sort()
+ const quarterByPeriod = new Map(fiscalPeriods(w, periods).map(p => [p.key, `${p.fiscalYear} Q${p.quarter}`]))
+ const quarters = new Map([...new Set(quarterByPeriod.values())].map(id => [id, new Map<string, Data[]>()]))
+ const unavailable = blocked ?? (inputs.length || Object.keys(sc.pipelineSources ?? {}).length ? null : 'Accept a reviewed CRM source to see quarterly pipeline.')
+ if (!unavailable) {
+  for (const row of open) {
+   const stages = quarters.get(quarterByPeriod.get(row.start)!)!
+   const key = JSON.stringify([row.pipeline.provider, row.pipeline.stage])
+   const products = stages.get(key) ?? []
+   products.push(row)
+   stages.set(key, products)
+  }
+ }
+ const summary = [...quarters].map(([id, groups]) => {
+  const stages = [...groups.values()].map(products => {
+   const { provider, stage: stageId, stageName: stage } = products[0].pipeline
+   const probabilities = [...new Map(products.map(({pipeline: { probabilityBps, mode }}) =>
+    [`${probabilityBps}:${mode}`, { probabilityBps, mode }] as [string, ReviewedProbability])).values()]
+    .sort((a, b) => a.probabilityBps - b.probabilityBps || a.mode.localeCompare(b.mode))
+   return {
+    provider, stageId, stage,
+    ...(probabilities.length === 1 ? probabilities[0] : { probabilityBps: null, mode: null, probabilities }),
+    openDealCount: new Set(products.map(r => r.pipeline.deal)).size,
+    faceValueCents: sum(products.map(r => r.pipeline.sourceAmountCents)),
+    weightedCents: sum(products.map(r => r.contractValueCents)),
+   }
+  }).sort((a, b) => a.provider.localeCompare(b.provider) || a.stage.localeCompare(b.stage) || a.stageId.localeCompare(b.stageId))
+  return { id, stages }
+ })
+ return { unavailable, quarters: summary }
+}
+
+export async function pipelineView(c: Context, scenario: unknown) {
  requireMember(c.x); const sc=scenarioAccess(c.s,c.x,scenario)
  const visible=(r:Data)=>seesDepartmentDetail(c.x,r.department)
  const inputs=scenarioInputs(c.s,sc.id,'revenue').filter(r=>r.pipeline && visible(r))
- return {scenario:sc.id,revision:sc.revision,blocked:pipelineBlock(c,sc),deals:inputs.map(r=>({id:r.originId,name:r.name,month:r.start,weightedCents:r.contractValueCents,provider:r.pipeline.provider,deal:r.pipeline.deal,product:r.pipeline.product,stage:r.pipeline.stageName,closed:r.pipeline.closed,closeDate:r.startDate,probabilityBps:r.pipeline.probabilityBps,mode:r.pipeline.mode,assumptionVersion:r.pipeline.assumptionVersion})),
+ const { actor } = c.x
+ const nativeFinance = c.x.role==='finance' && !actor.token && !actor.sheetAddon && !actor.agent && !actor.scheduler && !scopedReader(c.x)
+ const pipelineScenario = sc.status!=='frozen' && sc.kind!=='proposal' && !sc.sandbox
+ let blocked = pipelineBlock(c,sc)
+ if (nativeFinance && pipelineScenario && !blocked) {
+  const credentials = await Promise.all([...acceptedProviders(sc,inputs)].map(provider => provider === 'csv' ? true : hasPipelineCredential(c,provider)))
+  if (credentials.includes(false)) blocked = 'Reconnect and review the CRM source. Credentials are excluded from backups.'
+ }
+ return {scenario:sc.id,revision:sc.revision,blocked,deals:inputs.map(r=>({id:r.originId,name:r.name,month:r.start,weightedCents:r.contractValueCents,provider:r.pipeline.provider,deal:r.pipeline.deal,product:r.pipeline.product,stage:r.pipeline.stageName,closed:r.pipeline.closed,closeDate:r.startDate,probabilityBps:r.pipeline.probabilityBps,mode:r.pipeline.mode,assumptionVersion:r.pipeline.assumptionVersion})),
+  ...(nativeFinance && pipelineScenario ? { quarterly: quarterlyPipeline(c,sc,inputs,blocked) } : {}),
   stagedCsvDigest:c.x.role==='finance'&&c.x.payDetail?find(c.s,'pipeline-observation',`${sc.id}:csv`)?.digest??null:null,
   positions:c.x.role==='finance'?scenarioInputs(c.s,sc.id,'position').filter(p=>seesPayDetail(c.x,p.department)).map(p=>({origin:p.originId,title:p.title,department:p.department})):[],
   imports:c.x.role==='finance'&&c.x.payDetail?all(c.s,'pipeline-import').filter(i=>i.scenario===sc.id).map(i=>({id:i.id,provider:i.provider,status:i.status,createdAt:i.createdAt,acceptedRevision:i.acceptedRevision,revision:sc.revision})):[],
