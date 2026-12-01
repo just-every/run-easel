@@ -66,6 +66,11 @@ export function Review({ state, refresh }: Shared) {
   {v && <section className="card">
    <h2>Variances, {v.label}</h2>
    <GaugeFreshness rows={v.gaugeFreshness} />
+   {v.pantryFreshness && <aside aria-label="Pantry ledger freshness" className="notice">
+    <p><strong>Pantry ledger {v.pantryFreshness.stale ? 'stale' : 'current'}.</strong> Last successful refresh {v.pantryFreshness.lastRefresh ?? 'unavailable'}. <a href="/app?tab=settings&amp;record=pantry">Pantry connection</a></p>
+    {v.pantryFreshness.coverage && <p>Reconciled dates {displayDate(v.pantryFreshness.coverage.from)} through {displayDate(v.pantryFreshness.coverage.to)}.</p>}
+    {v.pantryFreshness.message && <p>{v.pantryFreshness.message}</p>}
+   </aside>}
    <p className="muted">Against the approved budget (revision {v.budget.revision}, approved by <span title={v.budget.approvedBy?.email}>{v.budget.approvedBy?.name ?? <Person state={state} email={v.budget.approvedBy?.email} />}</span>) and the forecast kept before the month closed. Drafts cite accepted rows; anything else is marked as a hypothesis.</p>
    <div className="variance-head" aria-hidden="true"><span>Line</span><span>Actual</span><span>Budget</span><span>Variance</span><span className="variance-prior">Prior forecast</span><span>Explanation</span></div>
    {v.rows.map((r: D) => <details key={r.key} className="card-row">

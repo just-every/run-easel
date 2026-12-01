@@ -656,17 +656,22 @@ All these routes require a native finance session with company-wide connection a
 
 | Route | Body and result |
 | --- | --- |
-| `GET /api/easel/connections/pantry` | Masked status, required ledger scopes and the exact owner revocation step; no credential |
+| `GET /api/easel/connections/pantry` | Masked status, ledger scopes, cadence, company zone, last successful refresh, stale state, dispatch times and closed-month review |
 | `POST /api/easel/connections/pantry/connect` | `{key, consent:true}`; checks read access, then seals the key outside archives and audits consent |
+| `POST /api/easel/connections/pantry/schedule` | `{cadence,fromMonth,consent}`; choose `manual`, `hourly`, `nightly` at 03:00 or `weekly` Monday at 03:00 in the company zone. Scheduled reads require `consent:true` |
+| `POST /api/easel/connections/pantry/refresh` | `{}`; reconciles the ledger from the saved start month (default plan start, or the current month if the plan starts later) through the current local date, updates health and opens closed-period reviews |
+| `POST /api/easel/connections/pantry/restatement` | `{id,fingerprint,decision}`; finance with Pay detail chooses `approved` for later reviewed import or `rejected` |
 | `POST /api/easel/connections/pantry/disconnect` | `{}`; deletes the local key and audits unsupported provider self-revocation. Revoke it in Pantry People & settings → Integration credentials |
 | `POST /api/easel/pantry/ledger` | `{from,to}` inclusive ISO dates; complete posted source with entry revisions, chart types, dimensions and both boundary trial balances |
-| `POST /api/easel/import/pantry/preview` | `{from,to}`; no-write actuals mapping preview, `fingerprint`, `sourceFingerprint`, trial-balance agreement and changed-row count |
+| `POST /api/easel/import/pantry/preview` | `{from,to}`; no-write actuals mapping preview, `fingerprint`, `sourceFingerprint`, trial-balance agreement, changed-row count and any closed periods that require Connections review |
 | `POST /api/easel/import/pantry/commit` | `{from,to,fingerprint,sourceFingerprint}`; re-fetches the source and accepts only the reviewed differences through the ordinary actuals journal |
 | `POST /api/easel/pantry/cash` | `{asOf}` where the date is today in UTC; current remaining invoice and bill cents, paid-history collection dates and explicit unresolved items. This source preview does not change weekly or monthly cash |
 
-Use the existing actuals journal routes to resume or undo an import. Corrected source amounts become reviewed deltas, preserving earlier rows and frozen captures. A changed accepted account, date or dimension requires a correcting-file review. An unchanged pull returns `unchanged:true` with zero changed rows; there is nothing to commit. Full-source reads exceeding 5,000 records or the bounded response size refuse rather than accepting truncated data. Redirects, missing pagination, inconsistent ledgers and provider failures refuse without exposing response bodies or silently retaining a previous successful conclusion.
+Use the existing actuals journal routes to resume or undo an import. Corrected source amounts become reviewed deltas, preserving earlier rows and frozen captures. Accepted rows retain the posted date, account ID, code, name and type, exact signed cents, source dimensions, journal and line IDs and opaque journal revision. Provider memos and person identities are omitted. Chart and trial-balance metadata are used to reconcile the pull. If an earlier Pantry row has inconsistent journal attribution, the pull reports the issue for finance review. A changed accepted account, date or dimension requires a correcting-file review, including when a posting moves across the requested date boundary. An unchanged pull returns `unchanged:true` with zero changed rows; there is nothing to commit. Full-source reads exceeding 5,000 records or the bounded response size refuse rather than accepting truncated data. Redirects, missing pagination, inconsistent ledgers and provider failures refuse without exposing response bodies or silently retaining a previous successful conclusion.
 
-Native Pantry connection and import controls, provider transaction links and integrated weekly open-item scheduling remain unfinished. Current planned and Plaid weekly views continue to work independently.
+Finance can manage the schedule and review corrections in Settings → Connections. A missed scheduled refresh marks the source stale as soon as the next local slot arrives. Refreshes retain accepted actuals and the last good observation on source failure. Closed-month differences require a matching approved review before a separate reviewed import. The review links to Actuals with its exact observed period dates. Published packs and kept forecasts remain captured.
+
+When a closed period includes accepted Pantry rows, a native company-wide finance session with Connections authority receives `pantryFreshness` on `GET /api/easel/variance/:month` and a Pantry freshness sheet in the variance workbook. It reports `stale`, `lastRefresh`, reconciled `coverage` (`from` and `to`) and a source `message` when available. A successful refresh must cover the full accounting period for its Pantry data to count as current in Review.
 
 
 ### Reviewed Pantry weekly cash preview

@@ -99,7 +99,7 @@ export function Settings({ state, refresh }: Shared) {
   <Dimensions state={state} refresh={refresh} />
   <AccountRules state={state} refresh={refresh} />
   {state.me.role === 'finance' && <><GaugeConnection /><SpendConnections /></>}
-  {state.me.role === 'finance' && <><BillingConnection /><QboConnection /><XeroConnection /><IntacctConnection /><NetSuiteConnection /><PantryConnection /><GustoConnection /><HrisConnections /><GreenhouseConnection /><PlaidConnection /></>}
+  {state.me.role === 'finance' && <><BillingConnection /><QboConnection /><XeroConnection /><IntacctConnection /><NetSuiteConnection /><PantryConnection currency={state.workspace.currency} /><GustoConnection /><HrisConnections /><GreenhouseConnection /><PlaidConnection /></>}
   {state.me.role === 'finance' && <WarehouseInputs />}
   <SheetAddon />
   <SheetLinks state={state} refresh={refresh} />

@@ -17,7 +17,10 @@ import { qboImport } from './qbo-import'
 import { greenhouseStatus, greenhouseConnection, greenhousePreview, greenhousePropose } from './greenhouse'
 import { pantryCash, pantryCashForecast } from './pantry-cash'
 import { pantryImport } from './pantry-import'
+import { pantrySchedule, refreshPantry } from './pantry-schedule'
+import { decidePantryRestatement, pantryRestatements } from './pantry-restatements'
 import { pantryStatus, pantryConnection, pantryKey } from './pantry-connection'
+import { pantryReviewFreshness } from './pantry-freshness'
 import { readPantryLedger } from './pantry-provider'
 import { missionList, missionCommand } from './agents/missions'
 import { analystPreview, beginAnalyst, authorizeAnalyst, finishAnalyst, analystWhatIf } from './agents/analyst'
@@ -236,7 +239,11 @@ api.post('/api/easel/spend/:op', async c => {
  else await readFence(ctx.db, ctx.x.actor, ctx.revision)
  return c.json(result)
 })
-api.get('/api/easel/connections/pantry', c => read(c, ctx => pantryStatus(ctx,c.env)))
+async function pantryConnectionView(ctx: Context, env: Bindings) {
+ const status = await pantryStatus(ctx, env)
+ return { ...status, restatements: pantryRestatements(ctx, status.origin) }
+}
+api.get('/api/easel/connections/pantry', c => read(c, ctx => pantryConnectionView(ctx,c.env)))
 api.get('/api/easel/connections/stripe', c => read(c, billingStatus))
 api.get('/api/easel/connections/pipeline/:provider',c=>read(c,ctx=>pipelineStatus(ctx,c.req.param('provider'))))
 api.get('/api/easel/connections/pipeline/:provider/callback',async c=>{
@@ -304,10 +311,19 @@ api.post('/api/easel/billing/:op', async c => {
  return c.json(result)
 })
 api.post('/api/easel/connections/pantry/:op', async c => {
- const ctx=await open(c)
- ctx.extra=await pantryConnection(ctx,c.env,c.req.param('op'),await body(c))
+ const ctx=await open(c), op=c.req.param('op'), input=await body(c)
+ if (op === 'schedule') await pantrySchedule(ctx, c.env, input)
+ else if (op === 'refresh') {
+  await readFence(ctx.db, ctx.x.actor, ctx.revision)
+  await refreshPantry(ctx,c.env)
+ } else if (op === 'restatement') {
+  const connection=await pantryStatus(ctx,c.env)
+  requireThat(connection.connected&&connection.origin,'Connect Pantry before deciding a correction',409)
+  decidePantryRestatement(ctx,input,connection.origin)
+ } else ctx.extra=await pantryConnection(ctx,c.env,op,input)
  await commit(ctx)
- return read(c,current=>pantryStatus(current,c.env))
+ await deliverNotifications(newNotifications(ctx), c.env, () => open(c), commit)
+ return read(c,current=>pantryConnectionView(current,c.env))
 })
 api.post('/api/easel/pantry/cash',async c=>{
  const ctx=await open(c),value=await pantryCash(ctx,c.env,await body(c))
@@ -671,7 +687,13 @@ api.get('/api/easel/translation-variance/:month', c => read(c, ctx => constantCu
 api.get('/api/easel/compare', c => read(c, ctx => compareView(ctx, c.req.query('a') ?? '', c.req.query('b') ?? '')))
 api.get('/api/easel/snapshot/:id', c => read(c, ctx => snapshotView(ctx, c.req.param('id'))))
 api.get('/api/easel/actuals',c=>read(c,ctx=>actualsView(ctx,c.req.query('entity'))))
-api.get('/api/easel/variance/:month', c => read(c, ctx => variance(ctx,c.req.param('month'),c.req.query('scenario')??c.req.query('forecast'))))
+api.get('/api/easel/variance/:month', c => read(c, ctx => reviewVariance(ctx, c.env, c.req.param('month'), c.req.query('scenario') ?? c.req.query('forecast'))))
+
+async function reviewVariance(ctx: Context, env: Bindings, month: string, forecast?: string) {
+ const view = await variance(ctx, month, forecast)
+ const pantryFreshness = await pantryReviewFreshness(ctx, env, month, view.forecast.id)
+ return pantryFreshness ? { ...view, pantryFreshness } : view
+}
 api.get('/api/easel/activity', c => read(c, ctx => filteredActivity(ctx, c.req.query())))
 api.get('/api/easel/activity.csv', async c => {
  const ctx = await open(c)
@@ -715,7 +737,7 @@ api.get('/api/easel/compare.xlsx', async c => {
  return spreadsheet(bytes, 'easel-comparison')
 })
 api.get('/api/easel/variance/:month/document.xlsx', async c => {
- const ctx = await open(c), bytes = varianceWorkbook(await variance(ctx,c.req.param('month'),c.req.query('scenario')??c.req.query('forecast')))
+ const ctx = await open(c), bytes = varianceWorkbook(await reviewVariance(ctx, c.env, c.req.param('month'), c.req.query('scenario') ?? c.req.query('forecast')))
  await readFence(ctx.db, ctx.x.actor, ctx.revision)
  return spreadsheet(bytes, 'easel-variance')
 })

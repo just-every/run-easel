@@ -56,6 +56,7 @@
         "node tests/google-sheets-addon-browser.mjs",
         "node tests/spend-browser.mjs",
         "node tests/gauge-schedule-browser.mjs",
+        "node tests/pantry-browser.mjs",
         "node tests/bi-feeds-browser.mjs --existing-build",
         "node tests/pipeline-browser.mjs --existing-build"
       ]
