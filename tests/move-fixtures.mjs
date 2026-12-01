@@ -1,11 +1,18 @@
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import JSZip from 'jszip'
 import { readWorkbook } from './spreadsheet-proof.mjs'
 
 export async function moveFixture(provider) {
  const folder = provider === 'adaptive' ? 'adaptive-planning' : provider
  const root = new URL(`../fixtures/${folder}/`,import.meta.url)
  const manifest = JSON.parse(await readFile(new URL('manifest.json',root),'utf8'))
+ if (provider === 'oracle-planning') {
+  const name = 'ExportedData_Account.1-1.csv'
+  const archive = new JSZip().file(name, await readFile(new URL(name, root)))
+  const base64 = await archive.generateAsync({ type: 'base64', compression: 'DEFLATE' })
+  return { ...manifest, files: [{ name: 'ExportedData.zip', base64 }] }
+ }
  const files = await Promise.all(manifest.files.map(async file=>({...file,base64:Buffer.from(await readFile(new URL(file.name,root))).toString('base64')})))
  const mapping = structuredClone(manifest.mapping ?? {})
  if (provider === 'adaptive') {
