@@ -6303,7 +6303,7 @@
       "executable": false
     },
     "tests/board-pack.test.mjs": {
-      "sha256": "c2e2a3c143c4d404736b0b11c56d19593f9e00d6ff5f511b620bf1a957abc0f8",
+      "sha256": "d043dba2c846d36f9e9f5e0f286e2de9b79789e90c5ed62f766e71f931cb9d38",
       "executable": false
     },
     "tests/browser-identity.mjs": {

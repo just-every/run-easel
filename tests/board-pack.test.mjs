@@ -103,7 +103,7 @@ test('REPORT-003 Key figures freeze accepted billing ARR, net burn and runway in
  }
 })
 
-test('REPORT-003 an incomplete prior cash month blocks runway while complete final-month burn is available', async t => {
+test('REPORT-003 an incomplete prior cash month blocks runway even when final cash is exhausted', async t => {
  const h = await harness(); t.after(() => h.close())
  await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
  const sales = await h.command('department', { name: 'Sales' })
@@ -115,7 +115,7 @@ test('REPORT-003 an incomplete prior cash month blocks runway while complete fin
  const ledger = csv('cash-history', [
   ['2026-01-01', '1000', '1000.00'], ['2026-01-01', '3000', '-1000.00'],
   ['2026-01-31', '461', '100.00'], ['2026-01-31', '1000', '-100.00'],
-  ['2026-02-28', '461', '100.00'], ['2026-02-28', '1000', '-100.00'],
+  ['2026-02-28', '461', '900.00'], ['2026-02-28', '1000', '-900.00'],
  ])
  const reviewed = await h.kit('actuals', 'preview', ledger)
  await h.kit('actuals', 'commit', { ...ledger, fingerprint: reviewed.fingerprint })
@@ -124,7 +124,8 @@ test('REPORT-003 an incomplete prior cash month blocks runway while complete fin
  const { body } = await h.get(`/api/easel/pack/${pack.id}/preview`)
  assert.ok(body.cash[0].incompleteReasons?.length, 'January cash is unreconciled')
  assert.equal(body.cash[1].incompleteReasons, undefined, 'February cash is reconciled')
- assert.equal(body.kpis.find(k => k.key === 'burn').actual, 10000)
+ assert.equal(body.cash[1].closing, 0)
+ assert.equal(body.kpis.find(k => k.key === 'burn').actual, 90000)
  assert.equal(body.kpis.find(k => k.key === 'runway').actual, null)
 })
 
