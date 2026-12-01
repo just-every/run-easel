@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "330114e0b151f57c759a1b47bb4440142e1399774f8d05f2063ab2c8dd1824a6",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "55548943ee47d1668bb86906388174c96e3af7ff0b007a0743ec2184ca235baf",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "29bb2a4802b91f38dcfea3f595d128dd10e0efee927fcdb9a4fffd79709714dc",
       "executable": false
     },
     "DEMO.md": {
@@ -2891,7 +2891,7 @@
       "executable": false
     },
     "src/easel/pantry-cash.ts": {
-      "sha256": "06edc5eece9e5897983480a2b5a3e149bfa053cd21f572db6b8047f9e2777973",
+      "sha256": "423aed78a89fc20212f13894d9415e83a201e36dd676a390752be1b5828b94ae",
       "executable": false
     },
     "src/easel/pantry-connection.ts": {
@@ -5979,7 +5979,7 @@
       "executable": false
     },
     "src/ui/pantry-cash.tsx": {
-      "sha256": "884bfecca8e6c14e0fc575c218d54b45c225ddaec8505acc1e36d97357335420",
+      "sha256": "dd66a299836d114e7ee15c661b8e62ddad1e7108fd541a033109473f7bf67482",
       "executable": false
     },
     "src/ui/pantry.tsx": {
@@ -6867,7 +6867,7 @@
       "executable": false
     },
     "tests/pantry-provider.mjs": {
-      "sha256": "c0f959aabbd0ae41629570fed9463268b0826decd59090891979d2094ed015e9",
+      "sha256": "c8e7672199a9386fa3597710b4ce4f4c5776a8168baf61cf1f30d33212af24fe",
       "executable": false
     },
     "tests/parallel-month-browser.mjs": {
@@ -7099,11 +7099,11 @@
       "executable": false
     },
     "tests/weekly-cash-browser.mjs": {
-      "sha256": "e08c5447631955309beb6372c664501942bb2964048d82277417bc5c0ed91ccc",
+      "sha256": "0d914c4428efbd345ab5d17b47cd0a1779ffbc6ccb48d7507673ccdcce4b9843",
       "executable": false
     },
     "tests/weekly-cash.test.mjs": {
-      "sha256": "07c034b18f6cb308bca39328d52c44505ea3928f35f7013fe689640b42dd74f3",
+      "sha256": "4917c6ba0410cc80b8a82d7fb2470ad06db35bca6d5a57e45ec02fb703bca963",
       "executable": false
     },
     "tests/workbook-undo.test.mjs": {

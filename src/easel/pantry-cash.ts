@@ -9,11 +9,36 @@ import { requireThat, type Data } from './types'
 
 const day=86400000
 const addDays=(date:string,n:number)=>new Date(Date.parse(`${date}T00:00:00Z`)+n*day).toISOString().slice(0,10)
+
+type Installment = { date: string; amount: number }
+
+function collectionCurves(value: unknown, asOf: string) {
+ const curves = new Map<string, Installment[]>()
+ if (value === undefined) return curves
+ requireThat(Array.isArray(value), 'Review the invoice collection curves')
+ for (const curve of value) {
+  requireThat(typeof curve?.invoiceId === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(curve.invoiceId), 'Choose an open Pantry invoice')
+  requireThat(!curves.has(curve.invoiceId), 'Review one collection curve per invoice')
+  requireThat(Array.isArray(curve.installments) && curve.installments.length >= 1 && curve.installments.length <= 24, 'Enter 1 to 24 collection installments per invoice')
+  const dates = new Set<string>()
+  const installments = curve.installments.map((row: Data) => {
+   const date = cashDate(row?.date), amount = row?.amount
+   requireThat(date > asOf && !dates.has(date), 'Use distinct collection dates after the observation date')
+   requireThat(Number.isSafeInteger(amount) && amount > 0, 'Use positive integer minor units for collection installments')
+   dates.add(date)
+   return { date, amount }
+  })
+  curves.set(curve.invoiceId, installments)
+ }
+ return curves
+}
+
 /** A no-write source preview. Credits and reversed payments never masquerade as
  * paid-invoice lateness; source dates and minor units remain exact. */
 export async function pantryCash(c:Context,env:Bindings,b:Data) {
  const key=await pantryKey(c,env),asOf=pantryDate(b.asOf)
  requireThat(asOf===c.now.slice(0,10),'Read current open balances on today’s UTC date; historical open balances are not inferred')
+ const curves=collectionCurves(b.collectionCurves,asOf)
  const business=await pantryPages(key,'business');requireThat(business.length===1&&business[0].currency===workspace(c.s).currency,'Pantry and Easel currencies differ or are unavailable',409)
  const invoices=await pantryPages(key,'invoices','invoices'),bills=await pantryPages(key,'bills','bills'),payments=await pantryPages(key,'payments','payments')
  const history=new Map<string,number[]>(),paid=new Map<string,{date:string;amount:number}[]>()
@@ -39,12 +64,28 @@ export async function pantryCash(c:Context,env:Bindings,b:Data) {
  for(const invoice of invoices) {
   if(invoice.kind!=='invoice'||invoice.status!=='issued'||pantryDate(invoice.issue_date)>asOf||pantryCents(invoice.open_cents)===0)continue
   const customer=pantryId(invoice.customer_id),samples=history.get(customer)??[]
-  if(!samples.length){unresolved.push({kind:'invoice',id:pantryId(invoice.id),reason:'No fully paid invoice history; finance must review a collection assumption'});continue}
-  const lateDays=Math.floor(samples.reduce((n,v)=>n+v,0)/samples.length+0.5),date=addDays(pantryDate(invoice.due_date),lateDays)
-  const event={kind:'invoice',id:pantryId(invoice.id),date,amount:pantryCents(invoice.open_cents),customer,lateDays,paidInvoiceCount:samples.length}
-  if(date<=asOf)unresolved.push({...event,reason:'Expected collection date has passed; review before forecasting'})
-  else events.push(event)
+  const item={kind:'invoice',id:pantryId(invoice.id),amount:pantryCents(invoice.open_cents),customer}
+  const lateDays=samples.length?Math.floor(samples.reduce((n,v)=>n+v,0)/samples.length+0.5):0
+  const date=samples.length?addDays(pantryDate(invoice.due_date),lateDays):null
+  if(date && date>asOf) {
+   events.push({...item,date,lateDays,paidInvoiceCount:samples.length})
+   continue
+  }
+  const installments=curves.get(item.id)
+  if(installments) {
+   let remaining=item.amount
+   for(const installment of installments) {
+    remaining-=installment.amount
+    if(remaining<0)break
+   }
+   requireThat(remaining===0,`Collection installments for invoice ${item.id} must equal its current open balance; review Pantry open items again`,409)
+   events.push(...installments.map(installment=>({...item,...installment,collectionMethod:'finance'})))
+   curves.delete(item.id)
+  } else {
+   unresolved.push({...item,collectionCurveAllowed:true,...(date?{date,lateDays,paidInvoiceCount:samples.length}:{}),reason:date?'Expected collection date has passed; review before forecasting':'No fully paid invoice history; finance must review a collection assumption'})
+  }
  }
+ requireThat(curves.size===0,'A reviewed invoice is no longer open or now has usable payment history; review Pantry open items again',409)
  for(const bill of bills) {
   const amount=pantryCents(bill.open_cents);requireThat(amount>=0&&amount<=pantryCents(bill.total_cents),'Pantry bill balance is invalid',502)
   if(bill.status!=='posted'||pantryDate(bill.bill_date)>asOf||!amount)continue
@@ -53,6 +94,7 @@ export async function pantryCash(c:Context,env:Bindings,b:Data) {
   else events.push(event)
  }
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))
+ // The sorted events bind each finance-entered installment's invoice, date and cents to the digest.
  return {asOf,currency:business[0].currency,events,unresolved,complete:!unresolved.length,digest:pantryDigest({asOf,events,unresolved}),basis:'Pantry open-item source preview only. Current open balances are read now; paid history is bounded by the observation date. No plan, monthly forecast, bank balance or weekly override is changed.'}
 }
 

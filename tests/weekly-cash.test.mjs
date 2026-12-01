@@ -161,7 +161,7 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  await h.command('workspace',{name:'Open-item planning',currency:'USD',fiscalYearStart:1,planStart:'2026-01'})
  const before=await h.get('/api/easel/state')
  assert.equal((await h.send('/api/easel/connections/pantry/connect',pantryGrant,h.owner)).status,200)
- const read=()=>h.send('/api/easel/pantry/cash',{asOf:'2026-02-01'},h.owner)
+ const read=(body={})=>h.send('/api/easel/pantry/cash',{asOf:'2026-02-01',...body},h.owner)
  const result=await read();assert.equal(result.status,200,result.text)
  assert.equal(result.value.complete,true)
  assert.deepEqual(result.value.events.map(e=>[e.kind,e.date,e.amount]),[['bill','2026-02-15',2000],['invoice','2026-02-22',5000]])
@@ -204,7 +204,50 @@ test('Pantry open-item preview dates invoices from fully paid customer history a
  const book=await readWorkbook(await xlsx.arrayBuffer());proveFormulas(book)
  assert.equal(book.getWorksheet('Weekly cash').getCell('H4').value,'Reviewed timing')
  assert.deepEqual((await h.get(`/api/easel/scenario/${scenario}`)),planned,'Combined source reads never save or mutate the monthly plan')
- provider.reversed=true;assert.equal((await h.send('/api/easel/pantry/cash-forecast',request,h.owner)).status,409);const reversed=await read();assert.equal(reversed.value.complete,false);assert.equal(reversed.value.events.some(e=>e.kind==='invoice'),false);assert.match(reversed.value.unresolved[0].reason,/paid invoice history/);provider.reversed=false
+ const installments=[{date:'2026-02-08',amount:2500},{date:'2026-02-22',amount:2501}]
+ const collectionCurves=[{invoiceId:'synthetic-easel-9',installments}]
+ assert.equal((await read({collectionCurves})).status,409,'A curve cannot replace usable payment history')
+ provider.reversed=true
+ provider.openInvoiceCents=5001
+ assert.equal((await h.send('/api/easel/pantry/cash-forecast',request,h.owner)).status,409)
+ const reversed=await read()
+ assert.equal(reversed.value.complete,false)
+ assert.equal(reversed.value.events.some(e=>e.kind==='invoice'),false)
+ assert.equal(reversed.value.unresolved[0].amount,5001)
+ assert.match(reversed.value.unresolved[0].reason,/paid invoice history/)
+ const dated=await read({collectionCurves})
+ assert.equal(dated.status,200,dated.text)
+ assert.equal(dated.value.complete,true)
+ assert.deepEqual(dated.value.events.filter(e=>e.kind==='invoice').map(e=>[e.id,e.date,e.amount,e.collectionMethod]),[
+  ['synthetic-easel-9','2026-02-08',2500,'finance'],
+  ['synthetic-easel-9','2026-02-22',2501,'finance'],
+ ])
+ const datedRequest={...request,sourceFingerprint:dated.value.digest,collectionCurves,additionalCollections:1}
+ const forecast=(body={})=>h.send('/api/easel/pantry/cash-forecast',{...datedRequest,...body},h.owner)
+ const split=await forecast()
+ assert.equal(split.status,200,split.text)
+ assert.equal(split.value.weeks.length,13)
+ assert.deepEqual(split.value.weeks.slice(0,4).map(w=>[w.collections,w.closing]),[[2500,992623],[0,985623],[2501,987124],[0,972124]])
+ assert.equal(split.value.reconciliation[0].difference,124)
+ assert.equal((await read({collectionCurves:[{...collectionCurves[0],installments:[...installments].reverse()}]})).value.digest,dated.value.digest)
+ for(const changed of [
+  [{...installments[0],date:'2026-02-09'},installments[1]],
+  [{...installments[0],amount:2501},{...installments[1],amount:2500}],
+ ]) {
+  const stale=await forecast({collectionCurves:[{...collectionCurves[0],installments:changed}]})
+  assert.equal(stale.status,409,stale.text)
+  assert.match(stale.value.error,/preview the source again/)
+ }
+ for(const invalid of [
+  [{...installments[0],date:'2026-02-01'},installments[1]],
+  [{...installments[0],date:installments[1].date},installments[1]],
+  [{...installments[0],amount:0},installments[1]],
+ ]) assert.equal((await read({collectionCurves:[{...collectionCurves[0],installments:invalid}]})).status,400)
+ provider.openInvoiceCents=5000
+ const staleBalance=await forecast()
+ assert.equal(staleBalance.status,409,staleBalance.text)
+ assert.match(staleBalance.value.error,/current open balance/)
+ provider.reversed=false
  assert.equal((await h.send('/api/easel/pantry/cash',{asOf:'2026-01-31'},h.owner)).status,400)
  assert.deepEqual((await h.get(`/api/easel/scenario/${scenario}`)),planned)
  const board=await h.person('cash-viewer@example.test','viewer')
