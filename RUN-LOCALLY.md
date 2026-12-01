@@ -35,6 +35,26 @@ or acquisition fails, the command reports a repair invocation in this form:
 `npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
 Help, check, describe, doctor and stop do not select or acquire Node.
 
+### When automatic tool downloads fail
+
+If npm works in your environment, install the exact pnpm pin into a private tool
+directory and run RER with the exact Node pin from npm. Run these commands from
+your existing checkout:
+
+```sh
+npx -y @runeditrun/rer cli install
+easel_pnpm="$HOME/.rer/pnpm/manual-10.12.4"
+npm install --prefix "$easel_pnpm" --no-save pnpm@10.12.4
+export PATH="$easel_pnpm/node_modules/.bin:$HOME/.local/bin:$PATH"
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+Keep this PATH for subsequent commands. Use the same `npm exec` prefix for
+`rer setup`, `rer verify` or project tests when your shell's Node version
+does not match the pin.
+
+### Open the local app
+
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL` and
 `RER_OPEN URL`: open that URL on this computer and the app opens signed in as
 the owner, at `/setup` until first-run is finished. Finish first-run setup

@@ -6,7 +6,7 @@ When asked to launch, run or review Easel, run only `rer dev` from this checkout
 
 Do not run install, setup, reset or deploy for a review, and do not ask for an email, port, password or answers file. Give the owner the `RER_READY` address and `RER_OPEN` link without another question. The latter is a credential: share it only with the owner in this chat, never in logs or published evidence.
 
-Stop with `rer dev --stop`. If the command refuses, follow the next command its message names. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install`.
+On a fresh installation, the owner confirms the account at `/setup`, then creates a plan at `/app`. Stop with `rer dev --stop`. If the command refuses, follow the next command its message names. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install` and use `$HOME/.local/bin/rer` if the installer directory is outside your PATH. See [the local guide](RUN-LOCALLY.md#when-automatic-tool-downloads-fail) for an npm-based recovery when automatic pin downloads fail.
 
 ## Real owner installation
 

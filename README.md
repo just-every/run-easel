@@ -19,7 +19,9 @@ Already have Node 22 or later? Use this alternative:
 npx -y @runeditrun/rer dev just-every/run-easel
 ```
 
-To start it again later, run `cd ./run-easel && rer dev`. To choose the owner mailbox yourself before the first start, use the installed command:
+If you already cloned the repository, run `rer dev` from the checkout root. It installs dependencies and prepares a local owner on the first launch. If `rer` is missing, run `npx -y @runeditrun/rer cli install` and then `$HOME/.local/bin/rer dev`. See [local launch troubleshooting](RUN-LOCALLY.md#when-automatic-tool-downloads-fail) if the pinned tools cannot be downloaded.
+
+To choose the owner mailbox yourself before the first start, use the installed command:
 
 ```sh
 rer install just-every/run-easel
@@ -28,7 +30,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-`dev` prints `RER_OPEN URL`: open it on this computer and Easel opens signed in as the owner (finance). `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop` or Ctrl-C. No email leaves the computer and no provider account is needed.
+Open the private `RER_OPEN` URL on this computer to sign in as the owner (finance). On a fresh installation, confirm the owner on `/setup`, then choose a blank plan or starter model on `/app`. Keep `RER_OPEN` out of shared logs and reports. `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop`, or Ctrl-C if running in the foreground. No email leaves the computer and no provider account is needed.
 
 ```sh
 rer verify                       # build, typecheck, flow tests, emitted Worker checks
