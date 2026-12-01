@@ -566,6 +566,10 @@ and are excluded from portable model archives.
 `POST /api/easel/import/incumbent/commit` takes the same body and `fingerprint`. Every account/month must reconcile. Acceptance, `resume`, `status` and `undo` require a native finance session and live Pay detail. The latter operations take `{id}` from the import result. All created structure, scenarios, schedules and positions go through the retained-original import journal. Source permissions never become native permissions.
 
 
+### SAP Analytics Cloud fact data
+
+Use provider `sap-planning` on the same endpoints with monthly CSV originals. Reconciliation uses the amounts rounded to integer cents and the account signs reviewed in `options.reverseSignAccounts`. The `unmapped` report includes these conversions and source-only fields. [SAP move-in format and buyer mapping](docs/move-in.md#sap-analytics-cloud).
+
 ## Scheduled Google Sheets ranges
 
 Native finance sessions with Pay detail use `GET /api/easel/connections/sheets` for masked status and `POST /api/easel/connections/sheets/connect` with an explicitly provisioned offline `{clientId,clientSecret,refreshToken}` grant carrying only `spreadsheets.readonly`. Credentials never appear in status or archives. The Google grant covers accessible spreadsheets, while Easel requests only each saved rectangle. `disconnect` disables schedules, asks Google to revoke the grant and removes local secrets on every outcome; status records the actual outcome and required Google Account removal step when unconfirmed.

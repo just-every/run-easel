@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "ad93dd2c95f2d8887bb1ad9827d2ec6c5ed9184ff38d14b01200998862618e0e",
       "executable": false
     },
     "base-copies.json": {
@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "8fcfe76167a2dc86c3c9ee5c1b8a1309ec8f5fa042e8dd375ae9c9ff8d84db87",
+      "sha256": "67865520a0be9deb9a37dfed32091f5f7f585475836ead187bea59d5f8686c35",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -492,6 +492,14 @@
     },
     "fixtures/runway/Workforce - Positions - Main.csv": {
       "sha256": "792e07a14b9c6b0e0f2d4cb99c533d9145c2a5d0fcd1536a5490eb054e80a80e",
+      "executable": false
+    },
+    "fixtures/sap-planning/FY26-FactData.csv": {
+      "sha256": "71884d44e89d946abef4873bab87a675d050029489d9ef6cfad8632a7a2927f6",
+      "executable": false
+    },
+    "fixtures/sap-planning/manifest.json": {
+      "sha256": "38198cdec0c1aba5d69d6fa5993c552ed49fcdb0bc3afce79738084b8339c85b",
       "executable": false
     },
     "IMPORTING.md": {
@@ -2739,7 +2747,7 @@
       "executable": false
     },
     "src/easel/move-import.ts": {
-      "sha256": "3bee9e5623e1286f4635ee23446f49be40f27774d63e6bd44bea5a8f88a1dc51",
+      "sha256": "74d55a13d15aaf16b0552783ef31d9a8ac4321d8ef809bfac7314f82ec3c6a48",
       "executable": false
     },
     "src/easel/move-journal.ts": {
@@ -2748,6 +2756,10 @@
     },
     "src/easel/move-mapping.ts": {
       "sha256": "589924ff5cc93155141b107419b3e79c210f0536979b0b5ec3dccb0dcabc568c",
+      "executable": false
+    },
+    "src/easel/move-sap-planning.ts": {
+      "sha256": "53e6befdbd971813d1eccf1f88a9a77bbbe3d9c97c9f271c4cd3832fd77fee78",
       "executable": false
     },
     "src/easel/move-source.ts": {
@@ -5927,7 +5939,7 @@
       "executable": false
     },
     "src/ui/move-import.tsx": {
-      "sha256": "ce2dbe1046247f70b17cbfd9cd7a88435d23223d320f2ebaa7cbff7ba9c37d2a",
+      "sha256": "b5b66b05595c6738e78c0b1cddda2dac910a8cb5f3f3d5ed4d11aaf5f3a8726b",
       "executable": false
     },
     "src/ui/native-formulas-form.tsx": {
@@ -6990,6 +7002,14 @@
       "sha256": "9a50239f8d99215dde85db26cf8494b361e38a4b31ef8408ef42ab6108b962d4",
       "executable": false
     },
+    "tests/sap-planning-browser.mjs": {
+      "sha256": "965af94c4b4acf0c7149478e8231a3a8999291e62bf7fcfc9b4d884e52484b59",
+      "executable": false
+    },
+    "tests/sap-planning-import.test.mjs": {
+      "sha256": "c488e3412f5cc3d6ab5c150d529bdc669cf9e3c032c818a9bcb99f64bf96e64f",
+      "executable": false
+    },
     "tests/saved-reports-browser.mjs": {
       "sha256": "a96ad77c2e77b178e30d4d57fb412478fd8cab1993cb8870ae61bdf4a26764c0",
       "executable": false
@@ -7131,7 +7151,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "9ce0a2df15030412ffd520e40a36a36c5ba4e7efb89831abb6959d2133ede6d6",
+      "sha256": "fe4412fa5851e9ada3a9be381a20f120e382d135b502216b736731d2a759c5da",
       "executable": false
     },
     "vite.config.ts": {
