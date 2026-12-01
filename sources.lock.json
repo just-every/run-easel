@@ -2823,7 +2823,7 @@
       "executable": false
     },
     "src/easel/notify.ts": {
-      "sha256": "d0a190e812bafbdbeb49674ddbc57c4bda974bede58bc87e7229b04d827058fd",
+      "sha256": "b2560512320b31b56cd8f4f475169cb397d8b27c7bad513c329f86cc8dac0422",
       "executable": false
     },
     "src/easel/office-manifest.ts": {
@@ -6343,7 +6343,7 @@
       "executable": false
     },
     "tests/calendar.test.mjs": {
-      "sha256": "6df028268ef64d166d50e4ec3314e12a1301c30a12d50bb223aa304061303a79",
+      "sha256": "05a6d839cef73dfb3e446c5bb0461f9d3c2c202a78c710d5c91a6a18114232a2",
       "executable": false
     },
     "tests/cash-alerts-browser.mjs": {

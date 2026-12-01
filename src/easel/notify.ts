@@ -57,7 +57,7 @@ export async function notificationView(c: Context, env: Bindings) {
  const permitted: Data[] = []
  for (const n of all(c.s, 'notification').filter(n => n.recipient === c.x.actor.email)) {
   if (isCycleRecordNotice(n)) {
-   permitted.push(canOpenCycleNotice(c, n) ? n : { id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
+   permitted.push(visibleCycleNotice(c, n) ?? { id: n.id, event: n.event, tab: n.tab, record: n.record, createdAt: n.createdAt, title: 'Open notification record', status: 'unavailable', label: 'Record unavailable' })
   } else if (!['owner-question', 'owner-question-escalation', 'cash-alert', 'refresh-failed'].includes(n.event) && !(n.event === 'approval-pending' && n.tab === 'scenarios') || await canReadNotification(c, n)) permitted.push(n)
  }
  return { preference: preference(c, c.x.actor.email), channels, notifications: permitted.map((n): Data => ({ ...n, message: undefined })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50) }
@@ -65,19 +65,21 @@ export async function notificationView(c: Context, env: Bindings) {
 
 const isCycleRecordNotice = (n: Data) => n.tab === 'cycle' && ['mention', 'returned', 'metric-task', 'calendar-task'].includes(n.event)
 
-function canOpenCycleNotice(c: Context, n: Data) {
- if (!c.x.role || scopedReader(c.x)) return false
+function visibleCycleNotice(c: Context, n: Data): Data | undefined {
+ if (!c.x.role || scopedReader(c.x)) return
  if (n.event === 'calendar-task') {
   const task = find(c.s, 'calendar-task', n.record)
-  return !!task && seesPlanningTask(c, task.department, [task.owner])
+  if (task && seesPlanningTask(c, task.department, [task.owner])) return { ...n, title: task.name, department: task.department }
+  return
  }
  if (n.event === 'metric-task') {
   const task = find(c.s, 'metric-task', n.record)
-  return !!task && seesMetricTask(c, task)
+  if (task && seesMetricTask(c, task)) return n
+  return
  }
  const record = find(c.s, n.event === 'mention' ? 'comment' : 'submission', n.record)
  const scenario = record && find(c.s, 'scenario', record.scenario)
- return !!scenario && canSeeScenario(c.x, scenario) && (c.x.role === 'finance' || c.x.departments.includes(record.department))
+ if (scenario && canSeeScenario(c.x, scenario) && (c.x.role === 'finance' || c.x.departments.includes(record.department))) return n
 }
 
 export async function savePreference(c: Context, env: Bindings, b: Data) {
@@ -99,7 +101,7 @@ export async function canReadNotification(c: Context, n: Data) {
  }
  if (isCycleRecordNotice(n)) {
   const native = await c.db.prepare("SELECT id,email,display_name AS name,role AS baseRole,version FROM oa_operators WHERE email=? AND status='active'").bind(n.recipient).first<Omit<Actor, 'session'>>()
-  return !!native && canOpenCycleNotice({ ...c, x: access(c.s, { ...native, session: '' }) }, n)
+  return !!native && !!visibleCycleNotice({ ...c, x: access(c.s, { ...native, session: '' }) }, n)
  }
  if (n.event === 'approval-pending' && n.tab === 'scenarios') {
   const proposal = find(c.s, 'scenario', n.record)
