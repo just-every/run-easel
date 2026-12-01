@@ -41,10 +41,12 @@ try {
  engineering = await session(browser, root, server.origin, 'engineering', 1440)
  const ownerPage = engineering.page
  const shoot = async (name, target = page) => { await settle(target); await noOverflow(target, `AGENT-007 ${name}`); await target.screenshot({ path: join(evidence, `${name}.png`), fullPage: true }) }
- const action = async (op, name, target = page) => {
-  const pending = target.waitForResponse(r => r.url().endsWith(`/command/${op}`) && r.request().method() === 'POST')
-  await target.getByRole('button', { name, exact: true }).click()
-  const response = await pending; assert.equal(response.status(), 200, await response.text())
+ const action = async (op, name, target = page, scope = target) => {
+  const [response] = await Promise.all([
+   target.waitForResponse(r => r.url().endsWith(`/command/${op}`) && r.request().method() === 'POST'),
+   scope.getByRole('button', { name, exact: true }).click(),
+  ])
+  assert.equal(response.status(), 200, await response.text())
   await settle(target); return response.json()
  }
  const download = async (pack, name) => {
@@ -61,7 +63,8 @@ try {
    await target.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
    await target.getByLabel('Month', { exact: true }).selectOption(month); await settle(target)
   }
-  const detail = ownerPage.locator('details.card-row').filter({ has: ownerPage.getByText('Cloud', { exact: true }) })
+  const cloudSummary = ownerPage.locator('summary.variance-summary').getByText('Cloud', { exact: true })
+  const detail = ownerPage.locator('details.card-row').filter({ has: cloudSummary })
   const openDetail = async () => { await detail.waitFor(); if ((await detail.getAttribute('open')) === null) await detail.locator('summary').click() }
   await detail.getByText('Draft ready to review', { exact: true }).waitFor()
   await openDetail()
@@ -72,7 +75,7 @@ try {
   assert.ok(await detail.getByLabel('Attach citations to 1 accepted ledger row', { exact: true }).isChecked())
   const narrative = `Engineering reviewed the compute invoice at width ${width}.`
   await editor.fill(`${prefilled} ${narrative}`)
-  const saved = await action('explanation', 'Save explanation', ownerPage)
+  const saved = await action('explanation', 'Save explanation', ownerPage, detail)
   assert.equal(saved.citationIds.length, 1)
   await detail.getByText('Explanation (draft):', { exact: true }).waitFor({ state: 'attached' })
   await openDetail()
@@ -90,7 +93,7 @@ try {
   await rendered.getByRole('cell', { name: 'No explanation recorded', exact: true }).scrollIntoViewIfNeeded()
   await shoot(`published-draft-excluded-${width}`, rendered); await rendered.close()
   await openDetail()
-  const confirmed = await action('explanation-confirm', 'Confirm explanation', ownerPage)
+  const confirmed = await action('explanation-confirm', 'Confirm explanation', ownerPage, detail)
   assert.equal(confirmed.confirmedBy, 'engineering@dev.localhost')
   assert.deepEqual(confirmed.citationIds, saved.citationIds)
   await detail.getByText(/Explanation \(confirmed/).waitFor({ state: 'attached' })

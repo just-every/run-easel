@@ -7091,7 +7091,7 @@
       "executable": false
     },
     "tests/variance-commentary-browser.mjs": {
-      "sha256": "740a2e335e8fc53827a741cabd983bf50662121cb2ca3a8e443815db9efef755",
+      "sha256": "2fb084b0485a6cf4a0a83f894a875e577c68fd1f90ec7e2308f8f86b1402b4a4",
       "executable": false
     },
     "tests/variance-commentary.test.mjs": {
