@@ -197,7 +197,8 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
      continue
     }
     const prior = customers
-    const churned = mulDiv(prior, r.churnBps, 10000)
+    const churnBps = r.churnHistory?.find((row: Data) => m <= row.through)?.rateBps ?? r.churnBps
+    const churned = mulDiv(prior, churnBps, 10000)
     const reps = r.repDepartment ? (positionsByDepartment.get(r.repDepartment) ?? []).filter(p => active(p, m)) : []
     const rampFactors = reps.map(p => rampFactorBps(monthsBetween(p.start, m), r.rampMonths))
     const capacity = rampFactors.reduce((sum, factor) => sum + factor, 0)
@@ -205,7 +206,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
     customers = prior - churned + r.newPerMonth + fromReps
     const amount = mulDiv(customers, arpa, 100)
     const repText = reps.length ? ` + ${formatHundredths(fromReps)} from ${reps.length} hire${reps.length > 1 ? 's' : ''} in ${deptName.get(r.repDepartment)} at ${rampFactors.map(formatBps).join(', ')} of ${formatHundredths(r.newPerRep)} each` : ''
-    add(r.line, r.department, m, { kind: 'revenue', id: r.originId, label: r.name, amount, trace: `${monthLabel(m)}: customers ${formatHundredths(prior)} − churn ${formatHundredths(churned)} (${formatBps(r.churnBps)}) + new ${formatHundredths(r.newPerMonth)}${repText} = ${formatHundredths(customers)} × ${money(arpa)} per customer = ${money(amount)}` }, lag)
+    add(r.line, r.department, m, { kind: 'revenue', id: r.originId, label: r.name, amount, trace: `${monthLabel(m)}: customers ${formatHundredths(prior)} − churn ${formatHundredths(churned)} (${formatBps(churnBps)}) + new ${formatHundredths(r.newPerMonth)}${repText} = ${formatHundredths(customers)} × ${money(arpa)} per customer = ${money(amount)}` }, lag)
    }
   }
  }

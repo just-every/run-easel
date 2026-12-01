@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 — 2026-12-01
+
+- **Sign-in mail through a Business relay.** Easel no longer ships `Easel <noreply@run-easel.com>` as its `MAIL_FROM` (in `wrangler.jsonc`, `deploy.json` and the deployment specification): the sender comes from the environment, an owned `--env-file` or a Business's `mail.sender` answer. `MAIL_FROM` and `MAIL_RELAY_URL` are switchable deploy settings beside `MAIL_PROVIDER`, and `MAIL_PROVIDER=rer` sends through `MAIL_RELAY_URL`. Before, a first deploy with the relay's settings stopped at "Conflicting MAIL_FROM senders" (exit 4), and the relay was never given its URL. A deploy with Resend still needs a `MAIL_FROM` on your verified domain.
+
+### Upgrading
+
+No migrations are added since 0.2.2. An installation that sent from the shipped `Easel <noreply@run-easel.com>` sets `MAIL_FROM` in its owned `--env-file` before deploying 0.2.3; without it `rer deploy` stops before the upload and names `MAIL_FROM`. A `MAIL_FROM` already set on the Worker as a secret is kept.
+
 ## 0.2.2 — 2026-11-30
 
 Release carries the site bundle for the Run Edit Run catalogue.

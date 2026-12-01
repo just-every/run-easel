@@ -189,8 +189,9 @@
   "durableObjects": [],
   "durableObjectMigrations": [],
   "publicVariables": {
-    "MAIL_FROM": "Easel <noreply@run-easel.com>",
-    "MAIL_PROVIDER": "resend"
+    "MAIL_FROM": "",
+    "MAIL_PROVIDER": "resend",
+    "MAIL_RELAY_URL": ""
   },
   "secretNames": [
     "OWNER_EMAIL",
