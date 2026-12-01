@@ -90,6 +90,13 @@ test('Oracle Planning ZIP and CSV move in as reconciled monthly scenarios and st
  assert.ok(plan.inputs.schedule.some(s => s.provenance.locations.includes(`ExportedData.zip!${name}:2:Jan`)))
  assert.ok(plan.calculation.cells.some(c => c.month === '2027-01' && c.sources.some(s => s.trace.includes(`ExportedData.zip!${name}:2:Jan`))))
  assert.doesNotMatch(JSON.stringify(await h.get(`/api/easel/scenario/${plan.scenario.id}`, viewer)), /ExportedData/)
+ const backup = await h.mf.dispatchFetch(h.origin + '/api/easel/export', { headers: { cookie: h.owner } })
+ assert.equal(backup.status, 200)
+ const exported = await JSZip.loadAsync(await backup.arrayBuffer(), { checkCRC32: true })
+ const manifest = JSON.parse(await exported.file('manifest.json').async('string'))
+ const original = manifest.originals.find(o => o.status === 'retained' && o.sha256 === preview.files[0].sha256)
+ assert.ok(original, 'The owner export includes the original ZIP digest')
+ assert.equal(await exported.file(original.path).async('base64'), base64)
 
  const imported = await records(h)
  await h.kit('incumbent', 'commit', { ...zip, fingerprint: preview.fingerprint }, h.owner, 409)
@@ -101,6 +108,8 @@ test('Oracle Planning ZIP and CSV move in as reconciled monthly scenarios and st
  assert.match(JSON.stringify(await h.kit('incumbent', 'preview', overlap, h.owner, 409)), /already imported/)
  for (const id of accepted.import.scenarios) await other.get(`/api/easel/scenario/${id}`, other.owner, 404)
  await other.kit('incumbent', 'status', { id: accepted.import.id }, other.owner, 404)
+ const independent = { ...extracted, mapping: { ...recipe.mapping, levels: { ...recipe.mapping.levels, 'Ventes Québec': 'create' } } }
+ assert.ok((await other.kit('incumbent', 'preview', independent)).ready, 'Duplicate detection is local to the accepting installation')
  assert.deepEqual(await records(other), otherBefore)
 
  const undone = await h.kit('incumbent', 'undo', { id: accepted.import.id })

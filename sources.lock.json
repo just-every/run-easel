@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "77f788557f3bb2a62e903bc601a47d7a29f60c8550bf161500653530a4aa4f2e",
+      "sha256": "35f87fbc4f63cd3ea45cc9479dcbe57431360b51769f0c02aca82f80a3881d19",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "be86ed5390e8f811fdb62b30b6cf4e92fb5386d5e46039f3fb2c72ba7d992737",
+      "sha256": "b0047f6386e03aea58b38f37effb73bb6cd73fbbf2507938bdbe916615024629",
       "executable": false
     },
     "DEMO.md": {
@@ -6803,7 +6803,7 @@
       "executable": false
     },
     "tests/move-browser.mjs": {
-      "sha256": "e1ff9c8aaefd4509c6a1a7253feb26b12cbe587b13047bc3fe8a6b94062e6fc2",
+      "sha256": "e323b2a637d9e4736944e7f1f048a70cf6ddcd349cbb13a0ef816b1381901247",
       "executable": false
     },
     "tests/move-fixtures.mjs": {
@@ -6870,8 +6870,12 @@
       "sha256": "4eb69e7dbb58856fc01b138e93f2fabf26bacef7eaa116ccb71049d7b697cf98",
       "executable": false
     },
+    "tests/oracle-planning-browser.mjs": {
+      "sha256": "e8c95b4575363c3ae93140f514fad2353faaf661b10f418bb8a752930e86fbc1",
+      "executable": false
+    },
     "tests/oracle-planning-move.test.mjs": {
-      "sha256": "f71815b6df14f0dfaf4f16c505186477d5ad052eaa01a16882fe227bfac9f166",
+      "sha256": "a596e10ff43fe59fb1921a31e7e313b5073fcee55d88822de31e270ca448db65",
       "executable": false
     },
     "tests/owner-questions-browser.mjs": {
@@ -7151,7 +7155,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "82e8c280a94256424345b170d7db9905cf526d870f4c86dfe4df132807ccd7ad",
+      "sha256": "c41dd3aa8109d75f62c81841779d8783abbd90bc84db362ab7c277662b7cd1a0",
       "executable": false
     },
     "vite.config.ts": {

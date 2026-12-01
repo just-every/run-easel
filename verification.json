@@ -45,6 +45,7 @@
       "commands": [
         "pnpm exec rer build",
         "node tests/approval-chains-browser.mjs",
+        "node tests/oracle-planning-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
         "node tests/intacct-browser.mjs --existing-build",
         "node tests/netsuite-browser.mjs --existing-build",
