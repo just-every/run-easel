@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
+import { restoreModelRecords } from './restore-flow.mjs'
 
 test('AGENT-001 AGENT-002 a promoted change that breaks the cash floor opens one decision item that cites its causes, and the agent offers three recalculated responses from adjustable levers only', async t => {
  const h = await harness(); t.after(() => h.close())
@@ -92,6 +93,101 @@ test('AGENT-001 AGENT-002 a promoted change that breaks the cash floor opens one
  assert.equal(rejected.status, 'rejected')
 })
 
+
+test('AGENT-002 finance gets the smallest feasible credit draw with its interest, and only promotion changes the forecast', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Credit response studio', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Operations' })
+ const expense = await h.command('line', { name: 'Operating costs', type: 'operating-expense' })
+ const interest = await h.command('line', { name: 'Interest', type: 'operating-expense' })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const read = id => h.get(`/api/easel/scenario/${id}`)
+ await h.command('scenario-cash', { scenario: budget.id, basis: 'estimate', opening: '100000', collectionLag: 0, paymentLag: 0 })
+ await h.command('expense', { scenario: budget.id, name: 'Summer vendor bill', department: department.id, line: expense.id, kind: 'one-off', start: '2026-06', amount: '100000' })
+ const debt = { scenario: budget.id, name: 'Operations revolver', debtKind: 'credit', department: department.id, line: interest.id, start: '2026-01', maturity: '2027-01', limit: '175000', annualRate: '12', draws: { '2026-01': '25000', '2026-08': '50000' } }
+ const facility = await h.command('debt', debt)
+ const other = await h.command('debt', { ...debt, name: 'Unmarked standby facility', draws: {} })
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: (await read(budget.id)).scenario.revision })
+ await h.command('cash-constraints', { floor: '100000', runwayMinimum: '0' })
+ const before = await read(forecast.id)
+ const item = (await h.get('/api/easel/constraints')).items.find(i => i.constraint === 'cash-floor')
+ assert.equal(item.breach.month, '2026-06')
+ const search = { item: item.id, revision: before.scenario.revision }
+ const mark = { kind: 'credit-draw', scenario: forecast.id, origin: facility.originId, increment: '50000', cap: '75000' }
+ const viewer = await h.person('board@example.test', 'viewer')
+ await h.command('lever-save', mark, viewer, 403)
+ await h.get('/api/easel/constraints', viewer, 403)
+ await h.command('lever-save', { ...mark, increment: '0' }, h.owner, 400)
+ await h.command('lever-save', { ...mark, cap: '49999.99' }, h.owner, 400)
+ await h.command('constraint-respond', search, h.owner, 409)
+ const saved = await h.command('lever-save', mark)
+ assert.equal(saved.incrementCents, 5000000)
+ assert.equal(saved.capCents, 7500000)
+ const refused = await h.command('constraint-respond', search, h.owner, 409)
+ assert.match(refused.error, /No combination/, 'the only permitted increment is $50,000, which falls short')
+ assert.deepEqual(await read(forecast.id), before)
+
+ await h.command('lever-save', { ...mark, increment: '150000', cap: '200000' })
+ await h.command('constraint-respond', search, h.owner, 409) // $150,000 fits in June but collides with the planned August draw.
+ const lever = await h.command('lever-save', { ...mark, cap: '200000' })
+ assert.equal(lever.id, saved.id)
+ const answered = await h.command('constraint-respond', search)
+ assert.equal(answered.responses.length, 1)
+ const [response] = answered.responses
+ assert.deepEqual(response.levers, [{ lever: lever.id, level: 10000000, unit: 'cents', month: '2026-06' }])
+ assert.equal(response.cost.additionalInterestCents, 700000)
+ assert.ok(response.moved.some(c => c.line === interest.id && c.month === '2026-06' && c.before === 25000 && c.after === 125000))
+ const draft = await read(response.proposal)
+ assert.equal(draft.scenario.proposalStatus, 'draft')
+ assert.equal(draft.scenario.branchedFrom.revision, search.revision)
+ assert.deepEqual(draft.inputs.debt.find(d => d.originId === facility.originId).drawsCents, { '2026-01': 2500000, '2026-06': 10000000, '2026-08': 5000000 })
+ assert.deepEqual(draft.inputs.debt.find(d => d.originId === other.originId).drawsCents, {})
+ const june = draft.calculation.financing.rows.find(r => r.originId === facility.originId && r.month === '2026-06')
+ assert.ok(june.opening + june.draw <= june.limit, 'the additional draw fits even with the existing balance')
+ const august = draft.calculation.financing.rows.find(r => r.originId === facility.originId && r.month === '2026-08')
+ assert.equal(august.opening + august.draw, august.limit, 'the later planned draw also fits')
+ assert.ok(draft.calculation.cash.every(m => m.closing >= 10000000))
+ assert.deepEqual(await read(forecast.id), before, 'finding the response writes only a proposal')
+ await h.get(`/api/easel/scenario/${response.proposal}`, viewer, 404)
+
+ const ready = await h.command('proposal-submit', { id: response.proposal })
+ assert.deepEqual(await read(forecast.id), before, 'submitting the proposal leaves the forecast unchanged')
+ await h.command('proposal-promote', { id: response.proposal, revision: ready.revision + 1 }, h.owner, 409)
+ await h.command('proposal-promote', { id: response.proposal, revision: ready.revision }, viewer, 403)
+ await h.command('proposal-promote', { id: response.proposal, revision: ready.revision })
+ const after = await read(forecast.id)
+ assert.deepEqual(after.calculation.financing, draft.calculation.financing)
+ assert.deepEqual(after.calculation.cash, draft.calculation.cash)
+ assert.equal((await h.get('/api/easel/constraints')).items.find(i => i.id === item.id).status, 'cleared')
+ await restoreModelRecords(h, ['lever', 'decision-item', 'scenario', 'debt'])
+})
+
+test('AGENT-002 finds the smallest credit draw even when the floor is thousands of increments away', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Fine draw increments', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Operations' })
+ const expense = await h.command('line', { name: 'Operating costs', type: 'operating-expense' })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ await h.command('scenario-cash', { scenario: budget.id, basis: 'estimate', opening: '0', collectionLag: 0, paymentLag: 0 })
+ await h.command('expense', { scenario: budget.id, name: 'Vendor bill', department: department.id, line: expense.id, kind: 'one-off', start: '2026-11', amount: '10000' })
+ const facility = await h.command('debt', { scenario: budget.id, name: 'Revolver', debtKind: 'credit', department: department.id, line: expense.id, start: '2026-01', maturity: '2027-01', limit: '20000', annualRate: '12' })
+ const budgetView = await h.get(`/api/easel/scenario/${budget.id}`)
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: budgetView.scenario.revision })
+ await h.command('cash-constraints', { floor: '0', runwayMinimum: '0' })
+ const { items } = await h.get('/api/easel/constraints')
+ const item = items.find(i => i.constraint === 'cash-floor')
+ await h.command('lever-save', { kind: 'credit-draw', scenario: forecast.id, origin: facility.originId, increment: '1', cap: '20000' })
+
+ const { responses: [response] } = await h.command('constraint-respond', { item: item.id, revision: forecast.revision })
+ // $10,204 would lose $204.08 to two interest payments and leave cash below zero.
+ assert.equal(response.levers[0].level, 1020500)
+ assert.equal(response.levers[0].month, '2026-11')
+ assert.equal(response.cost.additionalInterestCents, 20410)
+ assert.equal(response.newLowestCash.closingCents, 0) // Months before the bill close at zero.
+ assert.ok(response.moved.some(cell => cell.month === '2026-12' && cell.before === 0 && cell.after === 10205))
+ const draft = await h.get(`/api/easel/scenario/${response.proposal}`)
+ assert.equal(draft.calculation.cash.at(-1).closing, 90)
+})
 
 test('Native covenant and department breaches cite exact gaps, notify once and clear without editing the forecast', async t => {
  const h = await harness(); t.after(() => h.close())

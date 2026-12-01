@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0420264f2f3b20a25cf8e973c2c264be03fae4f4a8d7d630c0d91880a675eb33",
+      "sha256": "48bd8a87c69e6ac3c1c06747c0c51b9adf35cb153adfd4429879b2365d366aa9",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "c93da3a74117a4ce0b598c8beb35511b50671c12786aefad59bdb8024c0cb205",
+      "sha256": "43cebd4320770c380c65d72a238b120ecb0800cda4bbc6c1ad5f228c106b03ec",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f9156052da6488c65ca6eb09815867fb475063ffde34d436661037c2405c0138",
+      "sha256": "77bff167f2fa53e1f4125c489975d5643c2eca43ccf2b3e1a5147b6d94e3355f",
       "executable": false
     },
     "DEMO.md": {
@@ -2023,7 +2023,7 @@
       "executable": false
     },
     "src/easel/agents/constraint-responses.ts": {
-      "sha256": "573e428af2ce11acddb7dae23807726cfaa594957f0ce9292b8c6acbdbda2c9b",
+      "sha256": "825b3c2889c284e5bde28af951e29f35fc44640efeba1acba592e9c26ac5ed12",
       "executable": false
     },
     "src/easel/agents/constraint-watch.ts": {
@@ -2055,7 +2055,7 @@
       "executable": false
     },
     "src/easel/agents/levers.ts": {
-      "sha256": "c180785f674740c693813cb0020cb2634537af2ec19dfff423baaa282ea0b774",
+      "sha256": "6a766c3537d4de611143415d99b6f65245cf8914ab33451104c1342560a905f7",
       "executable": false
     },
     "src/easel/agents/missions.ts": {
@@ -5859,7 +5859,7 @@
       "executable": false
     },
     "src/ui/constraints.tsx": {
-      "sha256": "ad2ba892c47a50ea49628a55cbe49bfc36c5d00bb10ed85f99a963e884709c80",
+      "sha256": "ad1ef3c4b81578c7ab3e9f7513f7bdd86b98c9e9bff95d6ce3c439711c834c54",
       "executable": false
     },
     "src/ui/cycle.tsx": {
@@ -6435,11 +6435,11 @@
       "executable": false
     },
     "tests/constraint-responses-browser.mjs": {
-      "sha256": "24222ba23f4c5d38b0f3ad03182f947d58d6f913d017fa7ef4e2d5ee2a27bcc9",
+      "sha256": "8c5d23211b8f4cf5fcea9de6dfd7178ca2d91a841297edbf5ca320e1dbcc40f8",
       "executable": false
     },
     "tests/constraint-responses.test.mjs": {
-      "sha256": "968f2ec6ad4f616081ac2891c99247281750982d8cc10aacdb0ebd2701278d08",
+      "sha256": "8648da93f231c30d1484215301aeb7353a2846e73bf3dcda56f0ee346823e043",
       "executable": false
     },
     "tests/contracts-browser.mjs": {
