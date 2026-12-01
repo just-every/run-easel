@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "89bcf32572f474237e6664f7f2fa450ba0d98943eed6925e880c5c64c29848ae",
+      "sha256": "70e4c43ae53cf4f1d975c5803009cfa1d0c768be9523e6cee9eca665174208e8",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3248a46432de37e74be2b8a67028df4c2fd9ec6aab7420bf1efeed7d5f9564fd",
+      "sha256": "047f3a7817d35a54b618bcdda90e4e3daa2a3fc76394c2973aa24ad556f58e7f",
       "executable": false
     },
     "DEMO.md": {
@@ -2315,7 +2315,7 @@
       "executable": false
     },
     "src/easel/decision-followup.ts": {
-      "sha256": "e0070bc63af1526e299ea6ea5eb22fb400a9690436b60452b6fa0f509495aafb",
+      "sha256": "40cecc0adfbb7e5900de9b9a33278ea06b7dfbca13c213ff3c5205330d42101e",
       "executable": false
     },
     "src/easel/department-statement-documents.ts": {
@@ -3215,7 +3215,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "92276b9b36b46288c7925c471094ba78448a2c8001fc5b40234f2da35bd2b10f",
+      "sha256": "baebc60c80c1ed3f4f2cb277e39fb349b27fa81bab5cc93723ce5b20321a632c",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -5871,7 +5871,7 @@
       "executable": false
     },
     "src/ui/decision-followup.tsx": {
-      "sha256": "55ac08e8ac79a2e3157061891222373b80cfabc307e11ec70542d44c03ab1414",
+      "sha256": "48470c94752cfc3f53790702674143ac28e7da4a3c979183ef390f213575acef",
       "executable": false
     },
     "src/ui/department-statements.tsx": {
@@ -6079,7 +6079,7 @@
       "executable": false
     },
     "src/ui/review.tsx": {
-      "sha256": "ff58f65881bec899b26690aa316af9dd3022807f9ad3b77bd8f19fabf0308e99",
+      "sha256": "082ee72ba24025be775d72b3273aea76ca6bec125fe18bb199dfac5e58c16d26",
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
@@ -6463,11 +6463,11 @@
       "executable": false
     },
     "tests/decision-followup-browser.mjs": {
-      "sha256": "17fd5b6ef7340b15106163cbba3a0ba8f1e847e0d44edd52b2ace521bda95f6e",
+      "sha256": "31a8d44307736862ce0562ab80f0aeb8ae0d83cdd3fbe75a8c518b4ec97d12cf",
       "executable": false
     },
     "tests/decision-followup.test.mjs": {
-      "sha256": "e8bdd812429781492744625c5567ebda784b249709c2c440300d21912fea305e",
+      "sha256": "c67767031fec700f606747c7386c778e947997ee64f6cddde587c60c054e286e",
       "executable": false
     },
     "tests/department-statements-browser.mjs": {
