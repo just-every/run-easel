@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "aa8ff335a395282f42c8a3752b0fe6aaca4238a7a2718de5f91beaf975eb8bdd",
       "executable": false
     },
     "base-copies.json": {
@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "6fa919c0f4d328c04e1cf24707a7cfad3be55b482543f694188bd0a2c0216189",
+      "sha256": "67865520a0be9deb9a37dfed32091f5f7f585475836ead187bea59d5f8686c35",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -495,11 +495,11 @@
       "executable": false
     },
     "fixtures/sap-planning/FY26-FactData.csv": {
-      "sha256": "b5ed863c61caeee5d3e17624bacacfc4075ab9ef600da361d70c0eb4fca354cd",
+      "sha256": "71884d44e89d946abef4873bab87a675d050029489d9ef6cfad8632a7a2927f6",
       "executable": false
     },
     "fixtures/sap-planning/manifest.json": {
-      "sha256": "8617c2008a21df2b2c1a82c9612f0872019deccb137a16180cadda0336526f72",
+      "sha256": "38198cdec0c1aba5d69d6fa5993c552ed49fcdb0bc3afce79738084b8339c85b",
       "executable": false
     },
     "IMPORTING.md": {
@@ -2759,7 +2759,7 @@
       "executable": false
     },
     "src/easel/move-sap-planning.ts": {
-      "sha256": "d10d66b997639b4651b8ebe357067e9c5051a79e6e973627407e3660c24d93c1",
+      "sha256": "53e6befdbd971813d1eccf1f88a9a77bbbe3d9c97c9f271c4cd3832fd77fee78",
       "executable": false
     },
     "src/easel/move-source.ts": {
@@ -5939,7 +5939,7 @@
       "executable": false
     },
     "src/ui/move-import.tsx": {
-      "sha256": "93a16254585ac41c984ede9c7430155c419c75dafa4c04f3c3657bf79b2d96b3",
+      "sha256": "b5b66b05595c6738e78c0b1cddda2dac910a8cb5f3f3d5ed4d11aaf5f3a8726b",
       "executable": false
     },
     "src/ui/native-formulas-form.tsx": {
@@ -7003,11 +7003,11 @@
       "executable": false
     },
     "tests/sap-planning-browser.mjs": {
-      "sha256": "791af3887dacc23b970d2c2c63152e417a1baec54d389963f752394f93e2fd72",
+      "sha256": "965af94c4b4acf0c7149478e8231a3a8999291e62bf7fcfc9b4d884e52484b59",
       "executable": false
     },
     "tests/sap-planning-import.test.mjs": {
-      "sha256": "4d5c4e373b35b19d09df5bd0603115baccc3857be904f42cbabf3c8fb73fc479",
+      "sha256": "c488e3412f5cc3d6ab5c150d529bdc669cf9e3c032c818a9bcb99f64bf96e64f",
       "executable": false
     },
     "tests/saved-reports-browser.mjs": {

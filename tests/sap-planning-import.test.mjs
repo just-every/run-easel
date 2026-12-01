@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import JSZip from 'jszip'
 import { harness } from './harness.mjs'
 import { moveFixture } from './move-fixtures.mjs'
 
@@ -27,9 +28,12 @@ test('SAP CSV previews and reconciles monthly facts before accepting, deduplicat
  assert.deepEqual(monthly('public.Budget', '620200', 'CC_NORTH'), [['2026-01', 1804554], ['2026-02', 0], ['2026-03', -72540]])
  assert.deepEqual(monthly('public.Budget', '400100', 'CC_NORDE'), [['2026-01', 4528176], ['2026-02', 4801964], ['2026-03', 5168000]])
  assert.deepEqual(monthly('public.Forecast', '620200', 'CC_NORTH'), [['2026-01', 1762951], ['2026-02', 1835982], ['2026-03', 1912069]])
- assert.deepEqual(preview.unmapped.map(row => row.location), ['FY26-FactData.csv:Comment', 'FY26-FactData.csv:CostCenterDescription', 'FY26-FactData.csv:11', 'FY26-FactData.csv:17'])
- assert.match(preview.unmapped[2].reason, /Blank SAP amount/)
- assert.match(preview.unmapped[3].reason, /Repeated SAP fact.*:16/)
+ const signConversions = preview.unmapped.filter(row => row.reason.includes('sign reversed by buyer mapping'))
+ assert.deepEqual(signConversions.map(row => row.location), [2,3,4,5,6,7,12,13,14].map(line => `FY26-FactData.csv:${line}:SignedData`))
+ const unmapped = preview.unmapped.filter(row => !signConversions.includes(row))
+ assert.deepEqual(unmapped.map(row => row.location), ['FY26-FactData.csv:Comment', 'FY26-FactData.csv:CostCenterDescription', 'FY26-FactData.csv:11', 'FY26-FactData.csv:17'])
+ assert.match(unmapped[2].reason, /Blank SAP amount/)
+ assert.match(unmapped[3].reason, /Repeated SAP fact.*:16/)
 
  const safe = await h.kit('incumbent', 'preview', fixture, viewer)
  assert.equal(safe.fingerprint, undefined)
@@ -38,6 +42,7 @@ test('SAP CSV previews and reconciles monthly facts before accepting, deduplicat
  await h.kit('incumbent', 'commit', reviewed, viewer, 403)
  const renamed = { ...fixture, files: [{ ...fixture.files[0], name: 'Renamed.csv' }] }
  await h.kit('incumbent', 'commit', { ...renamed, fingerprint: preview.fingerprint }, h.owner, 409)
+ await h.kit('incumbent', 'commit', { ...reviewed, options: { ...fixture.options, reverseSignAccounts: [] } }, h.owner, 409)
  const accepted = await h.kit('incumbent', 'commit', reviewed)
  assert.equal(accepted.import.status, 'imported')
  for (const scenario of accepted.import.scenarios) {
@@ -48,6 +53,13 @@ test('SAP CSV previews and reconciles monthly facts before accepting, deduplicat
   }
   assert.ok(view.inputs.schedule.every(s => s.provenance.locations.every(location => /FY26-FactData\.csv:\d+:SignedData/.test(location))))
  }
+ const response = await h.mf.dispatchFetch(h.origin + '/api/easel/export', { headers: { cookie: h.owner } })
+ assert.equal(response.status, 200)
+ const zip = await JSZip.loadAsync(await response.arrayBuffer())
+ const manifest = JSON.parse(await zip.file('manifest.json').async('string'))
+ const retained = manifest.originals.find(original => original.jobId === accepted.job.id)
+ assert.equal(retained?.status, 'retained')
+ assert.deepEqual(await zip.file(retained.path).async('nodebuffer'), Buffer.from(fixture.files[0].base64, 'base64'))
  const replay = await h.send(`${route}/commit`, reviewed, h.owner)
  assert.equal(replay.status, 409)
  assert.match(replay.text, /SAP CSV is already imported/)
@@ -75,11 +87,12 @@ test('SAP import stays in its installation and rejects foreign entities, currenc
  const csv = await readFile(new URL('../fixtures/sap-planning/FY26-FactData.csv', import.meta.url), 'utf8')
  const before = await first.get('/api/easel/state')
  const invalid = [
-  [csv.replace(',1000,USD,126350.25', ',2000,USD,126350.25'), /\.csv:2: SAP company differs/],
-  [csv.replace(',1000,USD,126350.25', ',1000,EUR,126350.25'), /\.csv:2: SAP row currency must match USD/],
+  [csv.replace(',1000,USD,-126350.25', ',2000,USD,-126350.25'), /\.csv:2: SAP company differs/],
+  [csv.replace(',1000,USD,-126350.25', ',1000,EUR,-126350.25'), /\.csv:2: SAP row currency must match USD/],
+  [csv.replace(',1000,USD,,"Commercial, North",Unbooked', ',1000,EUR,,"Commercial, North",Unbooked'), /\.csv:11: SAP row currency must match USD/],
   [csv.replace('public.Budget,202601', 'public.Budget,202613'), /\.csv:2: SAP Date must be a calendar month/],
-  [csv.replace('126350.25', '126350.251'), /\.csv:2: SAP amount must be an unformatted decimal/],
-  [csv.replace(/(18359\.82[^\n]*\n.*)18359\.82/, (_, preceding) => `${preceding}18999.99`), /\.csv:17: multiple distinct SAP facts/],
+  [csv.replace('126350.25', '126 350.251'), /\.csv:2: SAP amount must be an unformatted decimal/],
+  [csv.replace(/(18359\.82[^\n]*\n.*)18359\.82/, (_, preceding) => `${preceding}18359.8201`), /\.csv:17: multiple distinct SAP facts/],
   [csv.replace('133215.7000,', '133215.7000,"broken'), /\.csv: CSV/],
  ]
  for (const [text, message] of invalid) {
@@ -87,6 +100,7 @@ test('SAP import stays in its installation and rejects foreign entities, currenc
   assert.equal(response.status, 400, response.text)
   assert.match(response.text, message)
  }
+ await first.kit('incumbent', 'preview', { ...fixture, options: { ...fixture.options, reverseSignAccounts: ['missing-account'] } }, first.owner, 400)
  assert.deepEqual(await first.get('/api/easel/state'), before)
  const preview = await first.kit('incumbent', 'preview', fixture)
  const reviewed = { ...fixture, fingerprint: preview.fingerprint }
@@ -105,19 +119,29 @@ test('SAP import stays in its installation and rejects foreign entities, currenc
  assert.equal((await first.kit('incumbent', 'status', { id: accepted.import.id })).import.status, 'imported')
 })
 
-test('SAP recognizes the documented fact-data response CSV and reports an incomplete page', async t => {
+test('SAP rounds booked decimals from the documented fact-data CSV and rejects an incomplete page', async t => {
  const h = await harness()
  t.after(() => h.close())
  await setup(h, 'Harbor Analytics')
- const factData = 'Version,Date,Account,SignedData,nextLink\npublic.Actual,202601,400100,83042.55,\n'
+ const factData = [
+  'Version,Date,Account,SignedData,nextLink',
+  'public.Actual,202601,400100,83042.555,',
+  'public.Actual,202602,400100,-83042.55500,',
+  'public.Actual,202603,400100,83042.554999,',
+  'public.Actual,202604,400100,-0.0001,',
+  '',
+ ].join('\n')
  const request = {
   provider: 'sap-planning', files: [{ name: 'FactData.csv', text: factData }], options: { currency: 'USD' },
   mapping: { levels: { company: 'create' }, accounts: { '400100': { name: 'Services', type: 'revenue' } } },
  }
  const preview = await h.kit('incumbent', 'preview', request)
  assert.equal(preview.ready, true)
- assert.equal(preview.reconciliation[0].exported, 8304255)
- assert.equal(preview.reconciliation[0].level, 'company')
+ assert.deepEqual(preview.reconciliation.map(row => [row.level, row.exported, row.difference]), [
+  ['company',8304256,0], ['company',-8304256,0], ['company',8304255,0], ['company',0,0],
+ ])
+ assert.equal(preview.unmapped.length, 4)
+ assert.ok(preview.unmapped.every(item => /rounded to cents, half away from zero/.test(item.reason)))
  const incomplete = { ...request, files: [{ name: 'FactData.csv', text: factData + ',,,,/providers/example/FactData?nextEntity=2\n' }] }
  const response = await h.send(`${route}/preview`, incomplete, h.owner)
  assert.equal(response.status, 400)

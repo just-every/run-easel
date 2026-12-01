@@ -7,6 +7,9 @@ import { cents, formatHundredths } from './units'
 export function parseSapPlanning(files: MoveArtifact[], options: Data, currency: string) {
  requireThat(options.currency === currency, `Choose a SAP export in the company's reporting currency (${currency})`)
  const columns = options.columns ?? {}
+ const reverseSignAccounts = options.reverseSignAccounts ?? []
+ requireThat(Array.isArray(reverseSignAccounts), 'List SAP account IDs in options.reverseSignAccounts')
+ const reversed = new Set(reverseSignAccounts.map(id => text(id, 'SAP account ID to reverse')))
  const source = emptyMoveExport()
  const versions = new Set<string>(), accounts = new Set<string>(), departments = new Set<string>()
  const facts = new Map<string, { value: string; location: string }>()
@@ -43,22 +46,33 @@ export function parseSapPlanning(files: MoveArtifact[], options: Data, currency:
    const values = Object.fromEntries(headers.map((name, index) => [name, row.cells[index].trim()]))
    requireThat(!values.nextLink, `${location}: SAP export has additional pages; download a complete fact-data export before importing`)
    requireThat(!entityColumn || values[entityColumn] === entity, `${location}: SAP company differs from options.entity; export a single company`)
-   if (!values[amountColumn]) {
+   const amountText = values[amountColumn]
+   requireThat(!currencyColumn || (!amountText && !values[currencyColumn]) || values[currencyColumn] === currency, `${location}: SAP row currency must match ${currency}`)
+   if (!amountText) {
     source.unmapped.push({ location, reason: 'Blank SAP amount skipped. An exported zero would be kept.' })
     continue
    }
-   requireThat(!currencyColumn || values[currencyColumn] === currency, `${location}: SAP row currency must match ${currency}`)
    const version = text(values[versionColumn], `${location}: SAP version`)
    const account = text(values[accountColumn], `${location}: SAP account`)
    const level = departmentColumn ? text(values[departmentColumn], `${location}: SAP department`) : 'company'
    const date = /^(\d{4})-?(0[1-9]|1[0-2])$/.exec(values[dateColumn])
    requireThat(date, `${location}: SAP Date must be a calendar month as YYYYMM or YYYY-MM`)
    const month = `${date[1]}-${date[2]}`
-   const amountText = values[amountColumn]
-   requireThat(/^-?\d+(\.\d{1,2}0*)?$/.test(amountText), `${location}: SAP amount must be an unformatted decimal with at most two significant decimal places`)
-   const amount = formatHundredths(cents(amountText.replace(/(\.\d\d)0+$/, '$1'), `${location}: SAP amount`, { negative: true }))
+   const amountLocation = `${location}:${amountColumn}`
+   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amountText)
+   requireThat(match, `${location}: SAP amount must be an unformatted decimal`)
+   const [, sign, whole, fraction = ''] = match
+   const exactFraction = fraction.replace(/0+$/, '')
+   const absoluteWhole = whole.replace(/^0+(?=\d)/, '')
+   const absolute = cents(`${absoluteWhole}.${fraction.slice(0, 2).padEnd(2, '0')}`, `${amountLocation}: SAP amount`)
+   const rounded = absolute + (fraction.charAt(2) >= '5' ? 1 : 0)
+   const sourceSign = sign === '-' ? -1 : 1
+   const reverseSign = reversed.has(account)
+   const amount = formatHundredths(sourceSign * (reverseSign ? -rounded : rounded))
    const key = JSON.stringify([version, account, level, month])
-   const value = JSON.stringify([amount, extras.filter(name => values[name]).map(name => [name, values[name]])])
+   // Compare exact source decimals so rounding cannot hide a conflicting fact.
+   const exactSign = absoluteWhole === '0' && !exactFraction ? '' : sign
+   const value = JSON.stringify([exactSign, absoluteWhole, exactFraction, extras.filter(name => values[name]).map(name => [name, values[name]])])
    const prior = facts.get(key)
    if (prior) {
     requireThat(value === prior.value, `${location}: multiple distinct SAP facts for one version, account, department and month (first at ${prior.location}); filter the export to that grain`)
@@ -66,11 +80,16 @@ export function parseSapPlanning(files: MoveArtifact[], options: Data, currency:
     continue
    }
    facts.set(key, { value, location })
+   const conversions = []
+   if (exactFraction.length > 2) conversions.push('rounded to cents, half away from zero')
+   if (reverseSign) conversions.push('sign reversed by buyer mapping')
+   if (conversions.length) source.unmapped.push({ location: amountLocation, reason: `SAP amount ${conversions.join(' and ')}. The exact source value is retained in the original.` })
    versions.add(version); accounts.add(account); departments.add(level)
-   source.data.push({ version, account, level, month, amount, location: `${location}:${amountColumn}` })
+   source.data.push({ version, account, level, month, amount, location: amountLocation })
   }
  }
 
+ for (const account of reversed) requireThat(accounts.has(account), `SAP account ${account} in options.reverseSignAccounts has no booked facts in these files`)
  source.versions = Array.from(versions, id => ({ id, name: id.replace(/^(public|private)\./, '') || id }))
  source.accounts = Array.from(accounts, id => ({ id, name: id }))
  source.levels = Array.from(departments, id => ({ id, name: id === 'company' ? 'Company' : id }))

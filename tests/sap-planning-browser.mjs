@@ -38,6 +38,8 @@ try {
   await accept.waitFor()
   assert.equal(await panel.getByRole('table', { name: 'Incumbent account reconciliation' }).locator('tbody tr').count(), 15)
   assert.match(await panel.innerText(), /Blank SAP amount skipped/)
+  await panel.getByRole('columnheader', { name: 'Mapped export' }).waitFor()
+  assert.match(await panel.getByRole('table', { name: 'Conversions and unmapped items' }).innerText(), /sign reversed by buyer mapping/)
   await noOverflow(page, `SAP preview at ${width}px`)
   await accept.click()
   const undo = panel.getByRole('button', { name: 'Undo model import' })
