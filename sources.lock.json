@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf3792aaec20efed6e9cc81d372b0b822a8459f517383860a6bf154dc33e83c7",
+      "sha256": "871afa659919e8154573fef3f7c95b73d56ed448558f14c7aaf62b7511dcd5d5",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "508410387a02e7481d967b4a4e501b5ff6b19a1bad1e29e8fd7cf0b1ecc75c64",
+      "sha256": "89a19e7bee905c3c476691c28a1c503a08ba591358cb9e6c683c3a8ec2963410",
       "executable": false
     },
     "DEMO.md": {
@@ -2967,7 +2967,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "27e138104fe087af4e43aafe37eab30a8b4340ab38ce99cc063adc7584e95896",
+      "sha256": "21604711edf410934ecd5d415114ff140dadb6eeefb69fa01cf35bd96945eee8",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -5819,7 +5819,7 @@
       "executable": false
     },
     "src/ui/constraints.tsx": {
-      "sha256": "ac3b1e3fa456359d315acd3f2faf06023963433bc492dbc2aa2e4a5c4d10dbd6",
+      "sha256": "ad2ba892c47a50ea49628a55cbe49bfc36c5d00bb10ed85f99a963e884709c80",
       "executable": false
     },
     "src/ui/cycle.tsx": {
@@ -5991,7 +5991,7 @@
       "executable": false
     },
     "src/ui/pipeline.tsx": {
-      "sha256": "fc77e29e80eda9bd03ba565f4351f5b217669297662ea72eac85a6c7dd91f9e9",
+      "sha256": "5eed62043a894c132376b59138c943b73c9eb3e68942862f288752b96660377e",
       "executable": false
     },
     "src/ui/plaid-connection.tsx": {
@@ -6907,15 +6907,15 @@
       "executable": false
     },
     "tests/pipeline-browser.mjs": {
-      "sha256": "99940d08548d0104370c28d508020bea41fafaab9a9a3a6027b54d13524ae886",
+      "sha256": "d47be368f88017410839ab2fb8bcc216d50a63814b2819d8305cb7446a130abc",
       "executable": false
     },
     "tests/pipeline-fixture.mjs": {
-      "sha256": "c589e4d2ceadb0968a020d9db8ef99245abad2cf3f11718785baf52478085b3b",
+      "sha256": "733ba3a6558864e020c2b0afd3c6690e26409f811ae6f443398f156040b1e21c",
       "executable": false
     },
     "tests/pipeline.test.mjs": {
-      "sha256": "009b014a21aceb92d9844f35cb92d8f7c91a5ddfb1f8b2358f63c6706aafd9fa",
+      "sha256": "0028ec1c4e3f7556dcd18553c0ba72627028195732749b900fa7e76cd71b45a8",
       "executable": false
     },
     "tests/plaid-cash-browser.mjs": {

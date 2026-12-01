@@ -149,16 +149,15 @@ function mappingSuggestions(c:Context,source:PipelineSource,scenario:string,prov
 /** Vary the date and stage of already planned deals using reviewed terms and mappings. */
 function observedSlips(c: Context, sc: Data, provider: string, source: PipelineSource) {
  const w = workspace(c.s)
- const acceptedDigest = sc.pipelineSources?.[provider]?.sourceDigest
+ if (!sc.pipelineSources?.[provider]?.sourceDigest || source.currency !== (sc.currency ?? w.currency)) return { rows: [], causes: [] }
  const reviews = [sc.id, sc.parent].flatMap(id => {
   const review = find(c.s, 'pipeline-review', `${id}:${provider}`)
-  return review ? [review, ...(review.history ?? []).slice().reverse()] : []
+  return review ? [review, ...(review.history ?? [])] : []
  })
- const reviewedStages: Data[] = reviews.find(r => r.status === 'accepted' && r.sourceDigest === acceptedDigest)?.assumptions?.stages ?? []
+ const acceptedReviews = new Map<string, Data>(reviews.filter(r => r.status === 'accepted').map(r => [r.assumptionDigest, r]))
  const deals = new Map(source.deals.map(deal => [deal.id, deal]))
  const stages = new Map(source.stages.map(stage => [stage.id, stage]))
  const rows: Data[] = [], causes = new Map<string, Data>()
- if (!acceptedDigest || source.currency !== (sc.currency ?? w.currency)) return { rows, causes: [] }
  for (const row of scenarioInputs(c.s, sc.id, 'revenue')) {
   const prior = row.pipeline
   if (prior?.provider !== provider || prior.closed || (sc.actualsThrough && row.start <= sc.actualsThrough)) continue
@@ -166,7 +165,7 @@ function observedSlips(c: Context, sc: Data, provider: string, source: PipelineS
   if (!deal || deal.currency !== source.currency || deal.closeDate <= prior.sourceCloseDate) continue
   const stage = stages.get(deal.stage)!
   const sameStage = deal.stage === prior.stage
-  const mapping = sameStage ? prior : reviewedStages.find(s => s.id === deal.stage)
+  const mapping = sameStage ? prior : acceptedReviews.get(prior.assumptionVersion)?.assumptions?.stages?.find((s: Data) => s.id === deal.stage)
   if (!mapping && !deal.closed) continue
   const probabilityBps = deal.closed ? (deal.won ? 10000 : 0)
    : sameStage || mapping!.mode === 'override' ? mapping!.probabilityBps : stage.probabilityBps
@@ -214,7 +213,7 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   const id=`${sc.id}:${provider}`, prior=find(c.s,'pipeline-review',id),sourceDigest=await digest(source)
   const connection=get(c.s,'connection',pipelineId(provider))
   const pending = (sc.pipelineSources?.[provider]?.sourceDigest ?? (prior?.status === 'accepted' ? prior.sourceDigest : undefined)) !== sourceDigest
-  put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest,error:null,rateLimit:null})
+  put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest,error:null,rateLimit:null,httpStatus:null})
   put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,observedAt:c.now,observedBy:c.x.actor.email,status:pending?'pending':'accepted',stages:source.stages,products:[...new Set(source.deals.flatMap(d=>d.products.map((p:Data)=>p.product)))],rows:source.deals.length})
   c.activity.push({action:'pipeline-observed',record:id,scenario:sc.id,detail:{provider,sourceDigest,rows:source.deals.length}})
   await watchPipelineObservation(c, sc, provider, sourceDigest, () => pending ? observedSlips(c, sc, provider, source) : { rows: [], causes: [] })

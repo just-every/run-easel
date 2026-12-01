@@ -9,7 +9,9 @@ const post=(path:string,body:D)=>api(path,body)
  * the rest of Easel. Provider credentials are never returned into a form. */
 export function Pipeline({state,refresh}:Shared){
  const scenarios=state.scenarios.filter((s:D)=>s.status!=='frozen'&&s.kind!=='proposal'&&!s.sandbox)
- const [provider,setProvider]=useState(()=>typeof window!=='undefined'&&providers.some(p=>p.value===new URLSearchParams(window.location.search).get('crm'))?new URLSearchParams(window.location.search).get('crm')!:'hubspot'),[scenario,setScenario]=useState(scenarios.find((s:D)=>s.kind==='forecast')?.id??scenarios[0]?.id??'')
+ const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
+ const [provider,setProvider] = useState(() => providers.find(p => p.value === params.get('crm'))?.value ?? 'hubspot')
+ const [scenario,setScenario] = useState(() => scenarios.find((s: D) => s.id === params.get('pipelineScenario'))?.id ?? scenarios.find((s: D) => s.kind === 'forecast')?.id ?? scenarios[0]?.id ?? '')
  const [oauth,setOauth]=useState(false)
  const [status,setStatus]=useState<D|null>(null),[view,setView]=useState<D|null>(null),[source,setSource]=useState<D|null>(null),[review,setReview]=useState<D|null>(null),[staged,setStaged]=useState(false),[error,setError]=useState('')
  const sc=state.scenarios.find((s:D)=>s.id===scenario),name=providers.find(p=>p.value===provider)!.label

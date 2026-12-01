@@ -36,6 +36,15 @@ test('AGENT-001 a HubSpot deal observed six months late opens one cited first ca
  const sales = await h.person('sales@example.test', 'contributor', [f.department.id])
  await post('pipeline/observe', observe, sales, 403)
  await h.get('/api/easel/constraints', sales, 403)
+ edge.duplicateDeal = true
+ assert.match((await post('pipeline/observe', observe, h.owner, 502)).error, /repeated a record/)
+ assert.deepEqual(await items(), [], 'an ambiguous provider read opens no item')
+ assert.equal((await pipeline()).revision, observe.revision)
+ edge.duplicateDeal = false
+ edge.fail = true
+ await post('pipeline/observe', observe, h.owner, 502)
+ assert.equal((await h.get('/api/easel/connections/pipeline/hubspot')).httpStatus, 429)
+ edge.fail = false
  await post('pipeline/observe', observe)
  await post('pipeline/observe', observe)
  const [item, ...duplicates] = await items()
@@ -51,6 +60,9 @@ test('AGENT-001 a HubSpot deal observed six months late opens one cited first ca
  }])
  const activity = await h.get('/api/easel/activity')
  assert.equal(activity.filter(row => row.action === 'decision-item-opened' && row.record === item.id).length, 1)
+ const connection = await h.get('/api/easel/connections/pipeline/hubspot')
+ assert.equal(connection.error, null, 'a successful observation clears the failed read')
+ assert.equal(connection.httpStatus, null)
  assert.deepEqual((await pipeline()).deals, accepted.deals)
  assert.equal((await pipeline()).revision, observe.revision)
  await h.get(`/api/easel/scenario/${f.scenario}`, h.owner, 409)

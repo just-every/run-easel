@@ -119,8 +119,15 @@ try{
   await projected.getByText(/Close date 2026-04-01 → 2026-10-01/).waitFor()
   await projected.getByText(/Stage Qualified → Proposal/).waitFor()
   await projected.getByText(new RegExp(`at revision ${slipRevision}\\.`)).waitFor()
+  await page.getByLabel('Constraint watch', { exact: true }).getByRole('alert')
+   .filter({ hasText: 'Observed CRM source changes await mapping and finance acceptance' }).waitFor()
  }
  await capture('pipeline-cash-floor-warning')
+ await projected.getByRole('link', { name: 'Review the observed changes in Pipeline' }).click()
+ await page.waitForURL(url => url.searchParams.get('tab') === 'pipeline' &&
+  url.searchParams.get('crm') === 'hubspot' && url.searchParams.get('pipelineScenario') === f.scenario)
+ assert.equal(await page.getByLabel('CRM provider', { exact: true }).inputValue(), 'hubspot')
+ assert.equal(await page.getByLabel('Pipeline scenario', { exact: true }).inputValue(), f.scenario)
  edge.slipped = false
  await readHubSpot()
  assert.equal((await h.get(`/api/easel/scenario/${f.scenario}`)).scenario.revision, slipRevision)

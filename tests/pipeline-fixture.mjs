@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export const hubspotGrant={clientId:'synthetic-hubspot-client',clientSecret:'synthetic-hubspot-secret',refreshToken:'synthetic-hubspot-refresh',consent:true,readOnly:true,currency:'USD'}
 export const salesforceGrant={clientId:'synthetic-salesforce-client',clientSecret:'synthetic-salesforce-secret',refreshToken:'synthetic-salesforce-refresh',instance:'https://synthetic.my.salesforce.com',termField:'Subscription_Term__c',consent:true,readOnly:true,currency:'USD'}
 export function pipelineProvider(){
- const state={moved:false,slipped:false,fail:false,changed:false,restated:false,malformed:false,revocation:200,calls:[],learning:false,outcomes:false,proposal:false,missingName:false,malformedProduct:false,revocationFailure:false}
+ const state={moved:false,slipped:false,fail:false,changed:false,restated:false,malformed:false,duplicateDeal:false,revocation:200,calls:[],learning:false,outcomes:false,proposal:false,missingName:false,malformedProduct:false,revocationFailure:false}
  const stages=[{id:'qualified',label:'Qualified',metadata:{probability:'0.2',isClosed:'false'}},{id:'proposal',label:'Proposal',metadata:{probability:'0.6',isClosed:'false'}},{id:'won',label:'Won',metadata:{probability:'1',isClosed:'true'}}]
  const hubspotDeals=()=>[
   {id:'deal-a',properties:{dealname:state.missingName?undefined:'Acme qualified',dealstage:state.slipped?'proposal':'qualified',amount:state.changed?'1001':'1000',closedate:state.slipped?'2026-10-01':state.moved?'2026-07-01':'2026-04-01',hubspot_owner_id:'owner-1',deal_currency_code:'USD'}},
@@ -30,7 +30,8 @@ export function pipelineProvider(){
    if(u.pathname==='/crm/v3/pipelines/deals')return Response.json({results:[{id:'default',stages}]})
    if(u.pathname==='/crm/v3/objects/deals'){
     if(state.malformed)return Response.json({results:[{id:'bad'}]})
-    return Response.json(u.searchParams.has('after')?{results:hubspotDeals().slice(1)}:{results:hubspotDeals().slice(0,1),paging:{next:{after:'page-2'}}})
+    const deals = hubspotDeals()
+    return Response.json(u.searchParams.has('after')?{results:deals.slice(state.duplicateDeal ? 0 : 1)}:{results:deals.slice(0,1),paging:{next:{after:'page-2'}}})
    }
   }
   if(u.hostname==='synthetic.my.salesforce.com'){
