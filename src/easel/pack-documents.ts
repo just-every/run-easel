@@ -67,6 +67,10 @@ export function packCsv(sn: Data): string {
   if (!Number.isSafeInteger(value)) throw new Error('Published pack contains an invalid minor-unit amount')
   return formatHundredths(value)
  }).join(','))
+ for (const k of b.kpis ?? []) if (k.budget === undefined) row({
+  section: 'kpi', line: k.unit === 'months' ? `${k.label} (months)` : k.label, actual: k.actual,
+  explanation_status: k.actual === null ? 'unavailable' : '', currency: k.unit === 'money' ? b.currency : '',
+ })
  for (const l of b.lines ?? []) row({ section: 'line', line: l.line, actual: l.actual, budget: l.budget, variance: l.actual - l.budget, currency: b.currency })
  for (const v of b.variances ?? []) row({ section: 'variance', line: v.line, department: v.department, actual: v.actual, budget: v.budget, variance: v.variance, explanation: v.explanation?.text, explanation_status: v.explanation?.status, currency: b.currency })
  for (const m of b.cash ?? []) if (m.incompleteReasons?.length) row({ section: 'cash-incomplete', line: monthLabel(m.month), actual: m.closing, explanation: m.incompleteReasons.join(' '), explanation_status: 'incomplete', currency: b.currency })

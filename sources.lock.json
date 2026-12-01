@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7b554e416d63675205c5413aa83cff24f17ab3a7a6a9d2f0e36a61907c5f8a64",
+      "sha256": "d1848802f5f8922639864e8ce5b81240d22ef583b962f634482ddc611bbea358",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a077a8b2f11cfa46486f788bef334efbc9bbb683a37a1628cbdf4effa76207d",
+      "sha256": "458f31321f6aff3b8762be6706f7912bf86923689b7c9c09c0ca61c870f68022",
       "executable": false
     },
     "DEMO.md": {
@@ -2159,11 +2159,11 @@
       "executable": false
     },
     "src/easel/billing-import.ts": {
-      "sha256": "1056307219c2ba7053169bbfb1a7a119c907a79cafb853e2f364a46535920cd2",
+      "sha256": "e3ff184818e31849928bf8aff060e5328e5db685be29c4474b14c2a07b2f0ac4",
       "executable": false
     },
     "src/easel/billing-metrics.ts": {
-      "sha256": "3ce85bc2e2a42a3e984e4422d8b6a08f3e28fb0cf6e18fb677010d652db5bc5d",
+      "sha256": "e18669da00b402f19aa144ec0b9862d19eb06496287306e3c5cf0038dc86fc4e",
       "executable": false
     },
     "src/easel/billing-provider.ts": {
@@ -2279,7 +2279,7 @@
       "executable": false
     },
     "src/easel/dashboard-metrics.ts": {
-      "sha256": "d19dee0233205507b8ba7880131945a3e5c68af38b5bd13a940880002ad40b6d",
+      "sha256": "7b414d1d0ce96bf32ec36cfe6cb9b94290d2b7246d5886ea0459b9f7625299c0",
       "executable": false
     },
     "src/easel/dashboard-workbook.ts": {
@@ -2847,11 +2847,11 @@
       "executable": false
     },
     "src/easel/pack-body.ts": {
-      "sha256": "f6d98faf7c278b9bbe9527cf46e196772902927d4052807856def66e13d048d3",
+      "sha256": "39fe9fce71fcfa22657f58fc5d22430839c3ffadd7f99f9fe4cb6d3f41f75849",
       "executable": false
     },
     "src/easel/pack-documents.ts": {
-      "sha256": "8de1c2be20661400553849305c8cff6bbf2d60a9ebe6bfe430fe6c86b171504d",
+      "sha256": "741aba93a9b72c67d30cdc6445e579abcd1aa04c68a54b55eb6416abac763dfa",
       "executable": false
     },
     "src/easel/pack-formats.ts": {
@@ -6303,7 +6303,7 @@
       "executable": false
     },
     "tests/board-pack.test.mjs": {
-      "sha256": "d7aee38b2df1c99f14e800335d1c812f30e0ac94757ed381633bc201c767c1ce",
+      "sha256": "c2e2a3c143c4d404736b0b11c56d19593f9e00d6ff5f511b620bf1a957abc0f8",
       "executable": false
     },
     "tests/browser-identity.mjs": {

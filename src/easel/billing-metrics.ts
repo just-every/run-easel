@@ -1,7 +1,7 @@
 import type { BillingObservation } from './billing-provider'
 import { addMonths, month } from './months'
 import { mulDiv } from './units'
-import { requireThat, type Data } from './types'
+import { requireThat } from './types'
 
 export type BillingBridgeRow = {
  month: string
@@ -36,13 +36,6 @@ const add = (a: number, b: number) => {
  const total = a + b
  requireThat(Number.isSafeInteger(total), 'Billing metrics exceed exact integer precision')
  return total
-}
-
-/** End-month ARR is available when every active subscription driver has accepted billing. */
-export function acceptedBillingArr(drivers: Data[], month: string): number | null {
- const active = drivers.filter(r => r.start <= month)
- if (!active.length || active.some(r => !r.billingActuals?.[month])) return null
- return active.reduce((total, r) => add(total, r.billingActuals[month].arrCents), 0)
 }
 
 export function calculateBilling(observations: BillingObservation[], months: string[]): { bridge: BillingBridgeRow[]; cohorts: BillingCohortRow[] } {

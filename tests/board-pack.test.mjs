@@ -14,6 +14,7 @@ const pdfText = bytes => Buffer.from(bytes).toString('latin1')
 test('REPORT-003 Key figures freeze accepted billing ARR, net burn and runway in the quarter pack', async t => {
  const billing = billingProvider(), h = await harness({ outbound: billing.outbound, now: () => '2026-04-15T12:00:00.000Z' }); t.after(() => h.close())
  const f = await billingFixture(h)
+ await h.command('revenue', { scenario: f.scenario, line: f.line.id, department: f.department.id, name: 'New subscription segment', kind: 'customers', start: '2026-02', startCustomers: '2', arpa: '250', newPerMonth: '0', churnPercent: '0' })
  const expenses = await h.command('line', { name: 'Hosting', type: 'operating-expense' })
  await h.command('account-map', { account: '461', target: expenses.id })
  const ledger = csv('2026-q1-expenses', ['2026-01', '2026-02', '2026-03'].map(m => [`${m}-28`, '461', '500.00']))
@@ -81,6 +82,10 @@ test('REPORT-003 Key figures freeze accepted billing ARR, net burn and runway in
  assert.match(keyFiguresSheet.getCell('A1').value, /runway in hundredths of a month/)
  const html = Buffer.from(await download(published, 'html')).toString()
  assert.match(html, /<td>Runway<\/td><td>5\.22 months<\/td>/)
+ const csvText = Buffer.from(await download(published, 'csv')).toString()
+ assert.match(csvText, /^kpi,ARR,,2040\.00,,,,,,,,,USD,/m)
+ assert.match(csvText, /^kpi,Net burn,,330\.00,,,,,,,,,USD,/m)
+ assert.match(csvText, /^kpi,Runway \(months\),,5\.22,/m)
 
  const next = await quarter()
  billing.change = true
@@ -88,10 +93,39 @@ test('REPORT-003 Key figures freeze accepted billing ARR, net burn and runway in
  assert.equal((await h.command('pack-refresh', { pack: next.id })).changed, true)
  assert.deepEqual(figures((await preview(next)).body), [205200, 33000, 522])
  await h.command('pack-refresh', { pack: published.id }, h.owner, 409)
+ await h.command('workspace', { name: 'Harbour Subscription Studio', currency: 'EUR', fiscalYearStart: 1, planStart: '2026-01' })
+ const changedCurrency = (await preview(next)).body
+ assert.equal(changedCurrency.currency, 'EUR')
+ assert.equal(figures(changedCurrency)[0], null, 'accepted USD billing cannot be shown as EUR')
  assert.deepEqual(await snapshot(published), frozen)
  for (const [format, original] of [['pdf', pdf], ['pptx', pptx], ['xlsx', xlsx]]) {
   assert.equal(sha(await download(published, format)), sha(original), `published ${format} stays byte-identical after billing refresh`)
  }
+})
+
+test('REPORT-003 an incomplete prior cash month blocks runway while complete final-month burn is available', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Harbour Analytics', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const sales = await h.command('department', { name: 'Sales' })
+ const costs = await h.command('line', { name: 'Hosting', type: 'operating-expense' })
+ await h.command('department-map', { source: 'Sales', department: sales.id })
+ for (const [account, target] of [['1000', 'cash'], ['3000', 'bs:equity'], ['461', costs.id]]) await h.command('account-map', { account, target })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: budget.revision })
+ const ledger = csv('cash-history', [
+  ['2026-01-01', '1000', '1000.00'], ['2026-01-01', '3000', '-1000.00'],
+  ['2026-01-31', '461', '100.00'], ['2026-01-31', '1000', '-100.00'],
+  ['2026-02-28', '461', '100.00'], ['2026-02-28', '1000', '-100.00'],
+ ])
+ const reviewed = await h.kit('actuals', 'preview', ledger)
+ await h.kit('actuals', 'commit', { ...ledger, fingerprint: reviewed.fingerprint })
+ for (const month of ['2026-01', '2026-02']) await h.command('close-month', { scenario: forecast.id, month })
+ const pack = await h.command('pack-create', { month: '2026-02' })
+ const { body } = await h.get(`/api/easel/pack/${pack.id}/preview`)
+ assert.ok(body.cash[0].incompleteReasons?.length, 'January cash is unreconciled')
+ assert.equal(body.cash[1].incompleteReasons, undefined, 'February cash is reconciled')
+ assert.equal(body.kpis.find(k => k.key === 'burn').actual, 10000)
+ assert.equal(body.kpis.find(k => k.key === 'runway').actual, null)
 })
 
 test('REPORT-003 a quarter board pack refreshes after a late adjustment keeping commentary, publishes immutably as PDF, PowerPoint and Excel and saves one PDF digest to Drive, SharePoint and Chest', async t => {
@@ -165,6 +199,7 @@ test('REPORT-003 a quarter board pack refreshes after a late adjustment keeping 
  assert.match(pdfText(pdf), /\(ARR\) Tj ET[^\n]*\n[^\n]*\(Unavailable\) Tj ET/)
  assert.match(slideText, /<a:t>ARR<\/a:t>.*?<a:t>Unavailable<\/a:t>/)
  assert.equal(kpi.getSheetValues().find(r => r?.[1] === 'ARR')[2], 'Unavailable')
+ assert.match(Buffer.from(await download('csv')).toString(), /^kpi,ARR,,,,,,unavailable,/m)
  assert.match(htmlText, /<svg role="img"/)
  assert.equal(book.getWorksheet('Sources'), undefined, 'sections outside the template are absent')
  for (const bytes of [Buffer.from(pdf).toString('latin1'), slideText, JSON.stringify(sn), htmlText, JSON.stringify(book.worksheets.map(s => s.getSheetValues()))]) assert.doesNotMatch(bytes, /Private principal engineer|Private Person|annualSalary/)
