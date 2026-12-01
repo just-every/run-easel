@@ -7099,7 +7099,7 @@
       "executable": false
     },
     "tests/us-defaults-browser.mjs": {
-      "sha256": "861a59650f4416455a33c38116ff0762d1cc322c1f76d3d2c2f038a237313fb7",
+      "sha256": "f12d794dfe0e231c762111d8bbc62ebe9f9a0cc493a02df49e2733d4ed1f21e3",
       "executable": false
     },
     "tests/us-defaults.test.mjs": {

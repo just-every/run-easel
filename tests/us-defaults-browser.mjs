@@ -55,7 +55,12 @@ try {
   await page.setViewportSize({width,height:1000})
   for(const name of ['Overview','Dashboards','Plan','Actuals','Budget cycle','Scenarios','Review','Settings','Activity']) {
    await page.getByRole('navigation',{name:'Easel'}).getByRole('button',{name,exact:true}).click();await settle(page)
-   if(name==='Overview')await shows(page.locator('main'),'$')
+   if(name==='Overview'){
+    const revenue = page.getByRole('table', { name: 'Profit and loss by month', exact: true })
+     .getByRole('button', { name: 'Services Jan 2026: how it was calculated', exact: true })
+    await revenue.waitFor()
+    assert.equal(await revenue.innerText(), '$9,000.00')
+   }
    if(name==='Budget cycle')await shows(page.getByRole('table',{name:'Department submissions',exact:true}),'02/06/2026')
    if(name==='Review')await shows(page.locator('main'),'02/15/2026')
    if(name==='Settings')assert.equal(await page.getByLabel('Company time zone',{exact:true}).inputValue(),'America/New_York')
