@@ -5,6 +5,77 @@ import {harness} from './harness.mjs'
 import {pipelineProvider,pipelineFixture,pipelineInput,hubspotGrant,salesforceGrant} from './pipeline-fixture.mjs'
 import {readWorkbook,proveFormulas} from './spreadsheet-proof.mjs'
 
+test('REV-001 a mapped CRM CSV replaces a deal in the working forecast and moves its traced revenue and collections',async t=>{
+ const h=await harness({now:()=> '2026-01-15T12:00:00.000Z'});t.after(()=>h.close())
+ const f=await pipelineFixture(h)
+ const budget=(await h.get('/api/easel/state')).scenarios[0]
+ const {forecast}=await h.command('approve-budget',{scenario:budget.id,revision:budget.revision})
+ const view=()=>h.get(`/api/easel/scenario/${forecast.id}`)
+ const pipeline=()=>h.get(`/api/easel/pipeline/${forecast.id}`)
+ const post=async(op,body,status=200,cookie=h.owner)=>{
+  const response=await h.send('/api/easel/pipeline/'+op,body,cookie)
+  assert.equal(response.status,status,response.text)
+  return response.value
+ }
+ const header='Export key,Title,Phase,Net,Expected,SKU,Rep,ISO,Result\r\n'
+ const deal=date=>`C-42,"Renewal, North",Review,"1,250.02",${date},Support,R-1,USD,open\r\n`
+ const before=await view()
+ const file={provider:'csv',scenario:forecast.id,revision:before.scenario.revision,csv:header+deal('2026-04-24'),
+  columns:{id:'Export key',name:'Title',stage:'Phase',amount:'Net',closeDate:'Expected',product:'SKU',owner:'Rep',currency:'ISO',status:'Result'}}
+ const sales=await h.person('csv-sales@example.test','contributor',[f.department.id])
+ await post('sources',file,403,sales)
+ await post('sources',{...file,csv:file.csv+deal('2026-07-25')},400)
+ await post('sources',{...file,csv:file.csv.replace('USD','EUR')},400)
+ await post('sources',{...file,csv:file.csv.replace('2026-04-24','2026-04-31')},400)
+ const inventory=await post('sources',file)
+ assert.deepEqual(inventory.stages,[{id:'Review',name:'Review',probabilityBps:null}])
+ assert.equal(inventory.deals[0].name,'Renewal, North')
+ const input={...file,coverageTarget:'1000',stages:[{stage:'Review',mode:'override',probability:'40',slippageDays:7}],
+  products:[{product:'Support',line:f.revenue.id,department:f.department.id,rule:'one-time',dsoDays:31}],owners:[{owner:'R-1'}],periods:[]}
+ const accept=(body,digest,status=200)=>post('accept',{...body,digest,reason:'Reviewed the complete CRM export'},status)
+ const preview=await post('preview',input)
+ assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['C-42','2026-05',50001]])
+ assert.deepEqual(await view(),before,'column mapping and weighted preview leave the forecast unchanged')
+ await accept(input,preview.digest,409)
+ await post('stage',input)
+ await accept({...input,csv:input.csv+'\r\n'},preview.digest,409)
+ assert.equal((await accept(input,preview.digest)).import.status,'accepted')
+
+ const verifyPeriods=(plan,booking,receipt)=>{
+  const [driver]=plan.inputs.revenue
+  assert.equal(plan.inputs.revenue.length,1)
+  assert.equal(driver.pipeline.deal,'C-42')
+  const revenue=plan.calculation.cells.filter(c=>c.line===f.revenue.id&&c.amount)
+  assert.deepEqual(revenue.map(c=>[c.month,c.amount]),[[booking,50001]])
+  assert.match(revenue[0].sources[0].trace,/csv deal C-42.*40\.00%.*7 days/)
+  assert.deepEqual(plan.calculation.cash.filter(r=>r.collections).map(r=>[r.month,r.collections]),[[receipt,50001]])
+  const collection=plan.calculation.contracts.rows.find(r=>r.originId===driver.originId&&r.month===receipt)
+  assert.match(collection.trace,/csv deal C-42.*DSO 31 days.*collections \$500\.01/)
+  return driver.originId
+ }
+ const initial=await view(), origin=verifyPeriods(initial,'2026-05','2026-06')
+ assert.equal((await pipeline()).blocked,null)
+ const moved={...input,revision:initial.scenario.revision,csv:header+deal('2026-07-25')}
+ const correction=await post('preview',moved)
+ assert.deepEqual(correction.changes.map(c=>[c.origin,c.before.start,c.after.start]),[[origin,'2026-05','2026-08']])
+ await post('stage',moved)
+ const accepted=await accept(moved,correction.digest)
+ const refreshed=await view()
+ assert.equal(verifyPeriods(refreshed,'2026-08','2026-09'),origin)
+ assert.equal((await pipeline()).deals.length,1)
+ assert.equal((await h.get(`/api/easel/scenario/${budget.id}`)).inputs.revenue.length,0)
+
+ const replay={...moved,revision:refreshed.scenario.revision}
+ const unchanged=await post('preview',replay)
+ await post('stage',replay)
+ assert.equal((await accept(replay,unchanged.digest)).unchanged,true)
+ assert.equal((await view()).scenario.revision,refreshed.scenario.revision)
+ assert.equal((await pipeline()).imports.length,2)
+ await post('undo',{id:accepted.import.id,revision:refreshed.scenario.revision})
+ const restored=await pipeline()
+ assert.deepEqual(restored.deals.map(d=>[d.id,d.month,d.weightedCents]),[[origin,'2026-05',50001]])
+})
+
 test('REV-001 reviewed CRM pipeline reaches revenue, deferred cash, marginal commission, coverage work and private dashboards with native sealed custody',async t=>{
  let now='2026-01-15T12:00:00.000Z'
  const edge=pipelineProvider(),h=await harness({outbound:edge.outbound,now:()=>now,bindings:{ORBIT_ORIGIN:'https://orbit.example.test'}});t.after(()=>h.close())

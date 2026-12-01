@@ -83,7 +83,7 @@ export async function startPipelineImport(c:Context,before:State,activityBefore:
  c.s=before
  put(c.s,'pipeline-import',id,entry)
  c.activity.push({action:'pipeline-import-started',record:id,scenario,detail:{provider,sourceDigest:result.sourceDigest}})
- const ctx=journalContext(c,entry),payload={scenario,provider,before:beforeRows,after:afterRows}
+ const ctx=journalContext(c,entry),payload={scenario,provider,before:beforeRows,after:afterRows,...(result.file?{file:result.file}:{})}
  const bytes=new TextEncoder().encode(canonicalJson(payload))
  const sha=sha256(bytes),record={namespace:NAMESPACE,kind:'pipeline',sourceId:id,payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:sha,location:{artifact:provider+'-pipeline.json'}}
  const source:SourceBundle={diagnostics:[],artifacts:[{name:provider+'-pipeline.json',sha256:sha,size:bytes.length,original:{status:'available',base64:base64(bytes)}}],records:[record]}
@@ -137,7 +137,7 @@ export async function pipelineJournal(c:Context,op:string,b:Data):Promise<KitSte
   else delete sources[entry.provider]
   put(after.s,'scenario',sc.id,{...current,pipelineSources:sources,pipelineCoverageTargetCents:original?.pipelineCoverageTargetCents})
   const previousReview=entry.patch.find((p:Data)=>p.row.kind==='pipeline-review')?.before?.value
-  put(after.s,'pipeline-review',`${sc.id}:${entry.provider}`,{...previousReview,scenario:sc.id,provider:entry.provider,status:'pending',departments:[...new Set(entry.before.map((r:Row)=>r.value.department))],reason:'Import undone; review the current CRM source before using this scenario'})
+  put(after.s,'pipeline-review',`${sc.id}:${entry.provider}`,{...previousReview,scenario:sc.id,provider:entry.provider,status:'pending',departments:[...new Set(entry.before.map((r:Row)=>r.value.department))],reason:entry.provider==='csv'?'Import undone; review a fresh CRM CSV before using this scenario':'Import undone; review the current CRM source before using this scenario'})
   put(after.s,'pipeline-import',entry.id,{...get(after.s,'pipeline-import',entry.id),status:'undone',undoneAt:after.now,undoneBy:after.x.actor.email})
   bump(after,get(after.s,'scenario',sc.id),'pipeline-import-undone',entry.id,{provider:entry.provider,job:job.id})
   return {import:{id:entry.id,status:'undone'},job:{id:job.id,state:outcome.state}}
