@@ -35,6 +35,25 @@ or acquisition fails, the command reports a repair invocation in this form:
 `npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
 Help, check, describe, doctor and stop do not select or acquire Node.
 
+### Recover pinned tools
+
+If the automatic pnpm or Node download fails but npm registry access works,
+install both exact project versions into a private directory and put their
+binaries first in this shell's PATH. Run this from the checkout:
+
+```sh
+easel_tools="$(mktemp -d)"
+npm install --prefix "$easel_tools" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$easel_tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Use the same PATH for direct `pnpm` commands such as `pnpm typecheck`.
+
+### Sign in and finish setup
+
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL` and
 `RER_OPEN URL`: open that URL on this computer and the app opens signed in as
 the owner, at `/setup` until first-run is finished. Finish first-run setup

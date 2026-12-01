@@ -143,7 +143,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "86a95501388fcecec6e4e35ef0cdeb2cbbbf23edda923676155217676d2c959e",
+      "sha256": "7093cfc28ec936518a05a1cd2872eea4bc70fb4236d6a98e4003b0c16cb99b8c",
       "executable": false
     },
     "API.md": {
@@ -935,7 +935,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3cd72cccea44be770c10939e0efd60557acd3efc169d5ba5fc6c8b412dbf7b6a",
+      "sha256": "f97178fc8fd7932bc0e8dee17889f8fcfa377056bd04eadc85610117c1528099",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -963,7 +963,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7c731446bf91960960cdab7d9de98055c3ade433ba9b9e08fa6b2664b06452ee",
+      "sha256": "b33cb2efa68a866deb5e7691b38d1558a098bac95e32a77d8c77fdba68b1b8b1",
       "executable": false
     },
     "scripts/agent-docs.mjs": {

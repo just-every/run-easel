@@ -19,7 +19,9 @@ Already have Node 22 or later? Use this alternative:
 npx -y @runeditrun/rer dev just-every/run-easel
 ```
 
-To start it again later, run `cd ./run-easel && rer dev`. To choose the owner mailbox yourself before the first start, use the installed command:
+Already in a Git checkout? Run `rer dev` from its root. It installs dependencies and sets up a local owner on the first run. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install` and run `~/.local/bin/rer dev` if the executable is outside your PATH. See [pinned tool recovery](RUN-LOCALLY.md#recover-pinned-tools) if the automatic downloads fail.
+
+To choose the owner mailbox yourself before the first start, use the installed command:
 
 ```sh
 rer install just-every/run-easel
@@ -28,7 +30,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-`dev` prints `RER_OPEN URL`: open it on this computer and Easel opens signed in as the owner (finance). `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop` or Ctrl-C. No email leaves the computer and no provider account is needed.
+`dev` prints `RER_READY` with the local address and `RER_OPEN` with a private sign-in link. Open the link on this computer, complete **Finish setup**, then create the first plan. Keep the sign-in link out of logs, chats and screenshots. `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Dev detaches by default. Stop it with `rer dev --stop`, or use `rer dev --foreground` if you want Ctrl-C to stop it.
 
 ```sh
 rer verify                       # build, typecheck, flow tests, emitted Worker checks

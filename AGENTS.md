@@ -4,9 +4,9 @@
 
 When asked to launch, run or review Easel, run only `rer dev` from this checkout's root. It installs and sets up a fresh checkout automatically and prints progress. Give the shell tool at least 10 minutes; if the tool times out, run the same `rer dev` again to resume.
 
-Do not run install, setup, reset or deploy for a review, and do not ask for an email, port, password or answers file. Give the owner the `RER_READY` address and `RER_OPEN` link without another question. The latter is a credential: share it only with the owner in this chat, never in logs or published evidence.
+For a review, use the automatic local owner. `RER_READY` is the address you can report. Keep the `RER_OPEN` sign-in link in the local terminal and open it only on that computer. First sign-in goes to **Finish setup**, then to first-plan creation.
 
-Stop with `rer dev --stop`. If the command refuses, follow the next command its message names. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install`.
+Stop with `rer dev --stop`. If `rer` is missing, install it with `npx -y @runeditrun/rer cli install`. Use `~/.local/bin/rer` if your current shell still cannot find it. If the automatic Node or pnpm download fails, use the [pinned tool recovery](RUN-LOCALLY.md#recover-pinned-tools) and retry.
 
 ## Real owner installation
 
