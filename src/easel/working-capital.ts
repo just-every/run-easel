@@ -1,6 +1,7 @@
 import { compensationSchedule } from './compensation'
 import { commissionEstimates } from './commissions'
 // Working-capital subledger. Dates are UTC calendar dates; all amounts are cents.
+import type { TaggedCash } from './cash-drivers'
 import type { ContractCalculation } from './contract-revenue'
 import type { Model, Source } from './engine'
 import { addMonths } from './months'
@@ -22,8 +23,7 @@ export const payDate = (month: string, date: number, offset = 0, workspace?: Cal
  }
  return `${target}-${String(Math.min(date, Number(monthEnd(target).slice(8)))).padStart(2, '0')}`
 }
-export type TimingCash = { month: string; date?: string; assumedDate?: boolean; amount: number; collection: boolean; label: string; line?: string; department?: string; source?: string }
-export function timedCash(input: Data, month: string, amount: number, collection: boolean, legacyLag: number, label: string, workspace?: CalendarWorkspace): { events: TimingCash[]; trace: string } {
+export function timedCash(input: Data, month: string, amount: number, collection: boolean, legacyLag: number, label: string, workspace?: CalendarWorkspace): { events: TaggedCash[]; trace: string } {
  const method = collection ? input.collectionMethod : input.paymentMethod
  const date = workspace ? periodForKey(workspace, month).endDate : monthEnd(month)
  const period = (date: string) => workspace ? datePeriod(workspace, date) : date.slice(0, 7)
@@ -77,7 +77,7 @@ export type WorkingCapitalRow = WorkingCapitalMonth & { originId: string; name: 
 export type WorkingCapitalCalculation = { opening: { prepaid: number; accruedLiabilities: number }; months: WorkingCapitalMonth[]; rows: WorkingCapitalRow[]; issues: { month: string; line: string; department: string; reason: string }[] }
 type Posting = { input: Data; date?: string; month: string; expense: number; payment: number; prepaid: boolean; detail: string }
 export function workingCapital(model: Model, months: string[], allocations: Data[] = []) {
- const postings: Posting[] = [], cash: TimingCash[] = [], before = addMonths(months[0], -1)
+ const postings: Posting[] = [], cash: TaggedCash[] = [], before = addMonths(months[0], -1)
  const money = (n: number) => formatMoney(n, model.workspace.currency)
  const retail = model.workspace.calendar && model.workspace.calendar !== 'calendar-month'
  const post = (input: Data, month: string, expense: number, payment: number, prepaid: boolean, detail: string, date?: string) => postings.push({ input, month, expense, payment, prepaid, detail, date })
@@ -140,7 +140,8 @@ export function workingCapital(model: Model, months: string[], allocations: Data
  const finish = (): WorkingCapitalCalculation => {
   prepare()
   cash.length = 0
-  for (const p of postings.filter(p => p.payment && p.month >= months[0])) cash.push({ month: p.month, date: p.date, amount: p.payment, collection: false, label: p.input.name ?? p.input.title, line: p.input.line, department: p.input.department, source: p.input.originId })
+  // Working capital settles prepayments, salaried payroll and quarterly bonuses.
+  for (const p of postings.filter(p => p.payment && p.month >= months[0])) cash.push({ month: p.month, date: p.date, amount: p.payment, collection: false, label: p.input.name ?? p.input.title, line: p.input.line, department: p.input.department, source: p.input.originId, estimatedPayroll: !p.prepaid })
   const inputs = [...new Map(postings.map(p => [p.input.originId, p.input])).values()]
   const balance = (input: Data, through: string) => postings.filter(p => p.input.originId === input.originId && p.month <= through).reduce((n, p) => n + (p.prepaid ? p.payment - p.expense : p.expense - p.payment), 0) + (through >= (openingDeltas.get(input.originId)?.month ?? '9999') ? openingDeltas.get(input.originId)!.delta : 0)
   const opening = { prepaid: 0, accruedLiabilities: 0 }
