@@ -25,6 +25,7 @@ export default async function ({ request, origin, claim, displayName, returnTo, 
  await command('line', { name: 'Depreciation', type: 'operating-expense', nonCash: true })
  await command('line', { name: 'Income tax', type: 'operating-expense' })
  const salary = await command('line', { name: 'Payroll', type: 'operating-expense', payroll: true })
+ await command('line', { name: 'Payroll adjustments', type: 'operating-expense', payroll: true })
  const budget = (await json('/api/easel/state')).scenarios.find(s => s.kind === 'budget')
  await command('position', { scenario: budget.id, department: department.id, line: salary.id, title: 'Sales planner', holder: 'Synthetic Employee', annualSalary: '60000', start: '2026-07' })
  await command('account-map', { account: '4000', target: revenue.id })

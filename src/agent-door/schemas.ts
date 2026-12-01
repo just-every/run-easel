@@ -5,6 +5,11 @@ const scenario = { type: 'object', required: ['id','name','kind','status','revis
  id: string, name: string, kind: string, status: string, revision: { type: 'integer' },
 } }
 const input = { type: 'object', required: ['id','scenario','originId'], properties: { id: string, scenario: string, originId: string } }
+const integer = { type: 'integer' }
+const gridChanges = { type: 'array', items: { type: 'object', required: ['schedule', 'month', 'value', 'note', 'subrows'], properties: {
+ schedule: string, month: string, value: integer, note: string,
+ subrows: { type: 'array', items: { type: 'object', required: ['name', 'amount'], properties: { name: string, amount: integer }, additionalProperties: false } },
+}, additionalProperties: false } }
 const job = { type: 'object', required: ['id','scenarios','status','startedAt'], properties: {
  id: string, scenarios: { type: 'array', items: string }, status: { type: 'string', enum: ['running','completed','failed','interrupted'] },
  startedAt: string, completedAt: string, error: string,
@@ -15,6 +20,13 @@ const inputs = new Set(['revenue','position','expense','schedule','formula','ass
 export function outputSchema(name: string): JsonSchema {
  if (inputs.has(name)) return input
  if (['proposal-create','proposal-submit','forecast-window'].includes(name)) return scenario
+ if (name === 'grid-preview') return { type: 'object', required: ['revision', 'changes', 'refused', 'fingerprint'], properties: {
+  revision: integer, changes: gridChanges, fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+  refused: { type: 'array', items: { type: 'object', required: ['address', 'error'], properties: { address: string, error: string }, additionalProperties: false } },
+ }, additionalProperties: false }
+ if (name === 'grid-save') return { type: 'object', required: ['scenario', 'changedCells'], properties: {
+  scenario, changedCells: integer,
+ }, additionalProperties: false }
  if (name === 'scenarios') return { type: 'object', required: ['scenarios','lines','departments','workspace','references'], properties: {
   scenarios: { type: 'array', items: scenario }, lines: records, departments: records, workspace: object,
   references: { type: 'object', properties: { forecast: string, lines: object, departments: object } },

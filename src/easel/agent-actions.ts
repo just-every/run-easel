@@ -1,19 +1,16 @@
 import { requireAgent } from './agents/governance'
 import { backgroundScenario } from './calculation-dispatch'
-import { activeCalculationJob, readCalculationJob, startCalculationJob } from './calculation-jobs'
+import { activeCalculationJob, readCalculationJob } from './calculation-jobs'
 import { canSeeScenario } from './scenario-access'
-import { erasedView } from './erasure'
-import { versionStructure } from './structure-versions'
 // Stateless Streamable HTTP: JSON responses, native identity, and a closed
 // tool list. No command supplied by a client is dispatched directly.
-import { access, requireMember } from './access'
 import type { Context } from './context'
 import { cycle } from './cycle'
+import { grid } from './grid'
 import { INPUT_KINDS } from './model'
 import { month } from './months'
 import { plan } from './plan'
 import { review, variance } from './review'
-import { load, readFence, save } from './store'
 import { Fault, get, requireThat, type Data } from './types'
 import { compareView, scenarioView, stateView } from './views'
 
@@ -28,11 +25,20 @@ const fields: Record<string, Data> = {
  covenants: { type: 'object', properties: { minimumCash: str, minimumLiquidity: str, maximumLeverage: str }, additionalProperties: false },
  history: { type: 'object', properties: { sourceLine: str, sourceDepartment: str, offset: { type: 'integer' }, window: { type: 'integer' }, growthPercent: str }, required: ['sourceLine', 'sourceDepartment'], additionalProperties: false },
  values: { type: 'object', additionalProperties: str },
+ changes: { type: 'array', minItems: 1, maxItems: 5000, items: {
+  type: 'object', required: ['schedule', 'month'], additionalProperties: false,
+  properties: { schedule: str, month: str, value: str, address: str, note: str,
+   subrows: { type: 'array', maxItems: 100, items: { type: 'object', properties: { name: str, amount: str }, required: ['name', 'amount'], additionalProperties: false } },
+  },
+ } },
+ fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' },
  targets: { type: 'array', items: { type: 'object', properties: { department: str, percent: str }, required: ['department'] } },
 }
 function tool(name: string, description: string, required: string[], optional: string[] = [], readOnly = false) {
  if ((INPUT_KINDS as readonly string[]).includes(name)) optional = [...optional, 'dimensions']
- return { name, description, inputSchema: { type: 'object', properties: Object.fromEntries([...required, ...optional].map(k => [k, ['formula','forecast-window'].includes(name) && k === 'revision' ? { type: ['string', 'integer'] } : fields[k] ?? str])), required, additionalProperties: false }, annotations: { readOnlyHint: readOnly, openWorldHint: false } }
+ const revision = name.startsWith('grid-') ? { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER }
+  : ['formula','forecast-window'].includes(name) ? { type: ['string', 'integer'] } : str
+ return { name, description, inputSchema: { type: 'object', properties: Object.fromEntries([...required, ...optional].map(k => [k, k === 'revision' ? revision : fields[k] ?? str])), required, additionalProperties: false }, annotations: { readOnlyHint: readOnly, openWorldHint: false } }
 }
 export const nativeTools = [
  tool('calculation_status', 'Read a known calculation job or list currently visible native job statuses; never resubmit a pending mutation.', [], ['id'], true),
@@ -48,6 +54,8 @@ export const nativeTools = [
  tool('position', 'Add or edit a position in your working proposal. Optional payDay (1–31, clamped) and payMonthOffset (0–3) accrue earned payroll until its entered pay date. Optional secondPayDay later than payDay splits regular payroll equally, first installment receiving any cent remainder; both dates clamp to period end. Position bonuses settle only on the first day in their bonus period. Optional payBasis salary/hourly, hourlyRate and expectedHours per period (use annualSalary 0 for hourly), benefits per person per period and retirementMatchPercent excluding commission are employer planning estimates. Optional meritPercent/meritDate use inclusive UTC-day proration; bonusPercent/bonusMonth plan a one-off salary bonus paid in that period; blank onCostPercent captures the department default. commissionQuota is per period; commissionTiers lines attainment%:rate% set marginal accelerators. Optional commissionPercent (0–100) is a planning estimate on explicitly linked contract bookings, without on-costs; ASC 340-40 capitalisation is not modelled.', ['scenario', 'title', 'department', 'line', 'start', 'annualSalary'], ['meritPercent','meritDate','bonusPercent','bonusMonth','commissionQuota','commissionTiers','payBasis', 'hourlyRate', 'expectedHours', 'benefits', 'retirementMatchPercent', 'commissionPercent', 'id', 'holder', 'end', 'onCostPercent', 'payDay', 'secondPayDay', 'payMonthOffset','employmentType','taxYtdWages']),
  tool('expense', 'Add or edit an expense in your working proposal: recurring or one-off requires amount; acquisition requires revenueOrigin and cac; inventory requires revenueOrigin, unitCost and inventoryDays. Linked revenue must be in the same department. Prepaid requires total amount, amortizationMonths and optional paymentMonth at or before service start; bonus requires quarterly amount and first payMonth. Optional paymentMethod dpo/terms uses dpoDays/paymentTermDays after invoice month end. Monetary values and whole days/month counts are strings.', ['scenario', 'name', 'line', 'department', 'kind', 'start'], ['paymentMethod','dpoDays','paymentTermDays','amortizationMonths','paymentMonth','payMonth','id', 'end', 'amount', 'revenueOrigin', 'cac', 'unitCost', 'inventoryDays']),
  tool('schedule', 'Add or edit entered monthly amounts or an actuals-reference schedule in your working proposal; source months must be complete.', ['scenario', 'name', 'line', 'department'], ['values', 'history', 'id']),
+ tool('grid-preview', 'Preview up to 5,000 entered budget cells in your own draft proposal without saving. Use schedule IDs from easel.scenarios.read, YYYY-MM months and decimal-string amounts. Review the normalized cents and any refused cell addresses.', ['scenario', 'revision', 'changes'], [], true),
+ tool('grid-save', 'Apply a reviewed budget grid batch to your own draft proposal. Resend the original changes with the preview fingerprint and exact proposal revision. If any cell is refused, the entire batch is refused.', ['scenario', 'revision', 'changes', 'fingerprint']),
  tool('formula', 'Add or edit a native formula in your proposal at its exact revision. Values are integer hundredths; multiplication and division round half away at each operation. DRIVER/PRIOR, LOOKUP/SUM over named members, LINE/ACTUAL/VERSION offsets, IF, MIN/MAX/ROUND/GROWTH are supported. Only money may contribute to a line.', ['scenario','revision','name','department','unit'], ['id','line','formula','dimension','members','start','end','collectionLag']),
  tool('asset-category', 'Finance: add or edit an asset category in your own working proposal.', ['scenario', 'name', 'usefulLifeMonths'], ['id']),
  tool('asset', 'Add or edit an asset in your own working proposal, within your departments.', ['scenario', 'name', 'category', 'department', 'line', 'kind', 'cost', 'start'], ['id', 'paymentMonth', 'openingAccumulated', 'remainingLifeMonths', 'disposalMonth', 'disposalProceeds']),
@@ -92,13 +100,17 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
  }
  if (name === 'proposal-create') await scenarioView(c, b.from)
  if (name === 'comment') await scenarioView(c, b.scenario)
+ const gridEdit = name === 'grid-preview' || name === 'grid-save'
+ if (gridEdit) requireAgentDraft(c, b.scenario)
  if (name === 'proposal-submit' || name === 'input-delete' || (INPUT_KINDS as readonly string[]).includes(name)) {
   const id = name === 'proposal-submit' ? b.id : name === 'input-delete' ? get(c.s, String(b.kind), b.id).scenario : b.scenario
   const proposal = get(c.s, 'scenario', id)
   requireAgentDraft(c, proposal.id)
  }
  requireThat(!backgroundScenario(c.s, name, b), 'This change requires a native background calculation; this door does not declare queued continuation', 409)
- const result = ['comment','forecast-window'].includes(name) ? await cycle(c, name, b) : name === 'explanation' ? await review(c, name, b) : await plan(c, name, b)
+ const result = gridEdit ? await grid(c, name, b)
+  : ['comment','forecast-window'].includes(name) ? await cycle(c, name, b)
+  : name === 'explanation' ? await review(c, name, b) : await plan(c, name, b)
  requireThat(result !== undefined, 'Tool unavailable', 403)
  return result
 }
@@ -107,4 +119,5 @@ export async function invokeNative(c: Context, name: string, b: Data): Promise<D
 export function requireAgentDraft(c: Context, id: string) {
  const proposal = get(c.s, 'scenario', id)
  requireThat(proposal.kind === 'proposal' && proposal.createdBy === c.x.actor.email && proposal.status === 'working' && proposal.proposalStatus === 'draft', 'Agents may edit and submit only their own draft proposals', 403)
+ return proposal
 }

@@ -3,9 +3,9 @@ import { deletionReplay } from './deletion.ts'
 import { planningTarget } from './targets.ts'
 import { outputSchema } from './schemas.ts'
 import { catalogue } from './catalogue.ts'
-import { nativeAction, nativeContext, nativeAdmission, type NativeAdmission, recordClasses } from './native.ts'
+import { nativeAction, nativeContext, nativeAdmission, requireGridReplay, type NativeAdmission, recordClasses } from './native.ts'
 import { scenarioLink } from './resources.ts'
-import { find, type Data } from '../easel/types'
+import { find, get, type Data } from '../easel/types'
 
 export function planningTools(): ToolDefinition[] {
  // A door is built per request. These read-only admission snapshots never
@@ -21,13 +21,21 @@ export function planningTools(): ToolDefinition[] {
  name: tool.name, title: tool.name, description: tool.description, scope: tool.scope, readOnly: tool.readOnly,
  inputSchema: { ...tool.inputSchema, type: 'object' }, outputSchema: outputSchema(tool.nativeName), classes: tool.classes, clauses: tool.clauses, untrusted: true,
  target: (args, ctx) => planningTarget(tool.nativeName, args, ctx),
- async classify(args, ctx) {
+ async classify(args, ctx, completed) {
   if (tool.nativeName === 'input-delete') { const retained = await deletionReplay(args, ctx); if (retained) { admissions.set(key(ctx, tool.name), nativeAdmission(retained.c)); return recordClasses(retained.input) } }
+  if (tool.nativeName === 'grid-save' && completed) {
+   await requireGridReplay(args, ctx)
+   return [...completed]
+  }
   // Native status reads expire interrupted jobs. Classification must never do that.
   if (tool.nativeName === 'calculation_status') { const c = await nativeContext(ctx); admissions.set(key(ctx, tool.name), nativeAdmission(c)); return recordClasses(null) }
   const { c, result } = await nativeAction(tool.nativeName, args, ctx, false)
   admissions.set(key(ctx, tool.name), nativeAdmission(c))
   if (!tool.classes.includes('sensitive')) return recordClasses(null)
+  if (tool.nativeName === 'grid-preview' || tool.nativeName === 'grid-save') {
+   const payroll = (result.changes as Data[]).filter(cell => get(c.s, 'line', get(c.s, 'schedule', cell.schedule).line).payroll).length
+   return [{ class: 'standard', facts: { measure: 1 } }, ...(payroll ? [{ class: 'sensitive' as const, facts: { measure: payroll, kind: 'payroll' } }] : [])]
+  }
   const changed = [...c.s.values()].filter(row => c.before.get(`${row.kind}:${row.id}`)?.revision !== row.revision)
   const removed = [...c.before.values()].filter(row => !c.s.has(`${row.kind}:${row.id}`))
   const records = tool.readOnly ? result : [...changed.map(row => row.value), ...removed.map(row => row.value)]
@@ -41,6 +49,14 @@ export function planningTools(): ToolDefinition[] {
   async revision(_args: Data, ctx: Parameters<NonNullable<ToolDefinition['revision']>>[1]) { return (await nativeContext(ctx)).revision },
   async summary(args: Data, ctx: Parameters<NonNullable<ToolDefinition['summary']>>[1]) {
    const { c, result } = await nativeAction(tool.nativeName, args, ctx, false, admitted(ctx, tool.name))
+   if (tool.nativeName === 'grid-save') {
+    const items = (result.changes as Data[]).map(cell => {
+     const row = get(c.before, 'schedule', cell.schedule)
+     const splits = cell.subrows.map((part: Data) => `${part.name} ${part.amount}`).join(', ')
+     return `${row.name} (${row.id}), ${cell.month}: ${cell.value} cents${splits ? ` (splits in cents: ${splits})` : ''}${cell.note ? ` — ${cell.note}` : ''}`
+    })
+    return { target: { id: result.scenario.id, name: result.scenario.name }, items: [`Proposal revision ${args.revision}`, ...items] }
+   }
    const id = String(args.scenario ?? args.from ?? args.id ?? result.id ?? '')
    const target = find(c.before, 'scenario', id)
    return { target: { id, name: String(target?.name ?? result.name ?? result.title ?? tool.description.split('.')[0]) }, items: [String(result.name ?? result.title ?? result.text ?? tool.nativeName), `Planning revision ${c.revision}`] }
@@ -52,6 +68,9 @@ export function planningTools(): ToolDefinition[] {
    // fence that current view instead of depending on an earlier request's map.
    const admission = tool.readOnly ? nativeAdmission(await nativeContext(ctx)) : admitted(ctx, tool.name)
    const { result } = await nativeAction(tool.nativeName, args, ctx, true, admission)
+   if (tool.nativeName === 'grid-save') return {
+    result: { scenario: result.scenario, changedCells: result.changes.length }, resources: [scenarioLink(result.scenario)],
+   }
    const record = tool.nativeName === 'scenario' ? result.scenario : ['proposal-create', 'proposal-submit'].includes(tool.nativeName) ? result : null
    return { result, ...(record?.id ? { resources: [scenarioLink(record)] } : {}) }
   } finally { admissions.delete(key(ctx, tool.name)) }

@@ -181,6 +181,20 @@
       ]
     },
     {
+      "name": "easel.grid.preview",
+      "scope": "planning:read",
+      "readOnly": true,
+      "classes": ["standard", "sensitive"],
+      "clauses": ["MODEL-008", "API-003"]
+    },
+    {
+      "name": "easel.grid.apply",
+      "scope": "planning:write",
+      "readOnly": false,
+      "classes": ["standard", "sensitive"],
+      "clauses": ["MODEL-008", "API-003"]
+    },
+    {
       "name": "easel.formulas.update",
       "scope": "planning:write",
       "readOnly": false,
@@ -717,6 +731,18 @@
       ]
     },
     {
+      "id": "grid-schedule",
+      "tool": "easel.schedules.update",
+      "args": {
+        "scenario": { "$from": "create", "pointer": "/id" },
+        "name": "Synthetic payroll adjustments",
+        "line": { "$from": "list", "pointer": "/references/lines/Payroll adjustments" },
+        "department": { "$from": "list", "pointer": "/references/departments/Sales" },
+        "values": { "2026-08": "100", "2026-09": "200" }
+      },
+      "expect": [{ "class": "standard" }]
+    },
+    {
       "id": "revision",
       "tool": "easel.scenarios.read",
       "args": {
@@ -738,6 +764,35 @@
       ]
     },
     {
+      "id": "grid-preview",
+      "tool": "easel.grid.preview",
+      "args": {
+        "scenario": { "$from": "create", "pointer": "/id" },
+        "revision": { "$from": "revision", "pointer": "/scenario/revision" },
+        "changes": [
+          { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-08", "value": "125.50" },
+          { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-09", "value": "205.25" }
+        ]
+      },
+      "expect": [{ "class": "standard" }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
+      "target": { "kind": "scenario", "id": { "$from": "create", "pointer": "/id" } }
+    },
+    {
+      "id": "grid-apply",
+      "tool": "easel.grid.apply",
+      "args": {
+        "scenario": { "$from": "create", "pointer": "/id" },
+        "revision": { "$from": "grid-preview", "pointer": "/revision" },
+        "fingerprint": { "$from": "grid-preview", "pointer": "/fingerprint" },
+        "changes": [
+          { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-08", "value": "125.50" },
+          { "schedule": { "$from": "grid-schedule", "pointer": "/id" }, "month": "2026-09", "value": "205.25" }
+        ]
+      },
+      "expect": [{ "class": "standard" }, { "class": "sensitive", "facts": { "kind": "payroll", "measure": 2 } }],
+      "target": { "kind": "scenario", "id": { "$from": "create", "pointer": "/id" } }
+    },
+    {
       "id": "formula",
       "tool": "easel.formulas.update",
       "args": {
@@ -746,7 +801,7 @@
           "pointer": "/id"
         },
         "revision": {
-          "$from": "revision",
+          "$from": "grid-apply",
           "pointer": "/scenario/revision"
         },
         "name": "Synthetic formula",

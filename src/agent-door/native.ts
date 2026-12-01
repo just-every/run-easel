@@ -8,7 +8,8 @@ import { versionStructure } from '../easel/structure-versions'
 import { erasedView } from '../easel/erasure'
 import { Fault, find, type Actor, type Data } from '../easel/types'
 import type { Context } from '../easel/context'
-import { invokeNative } from '../easel/agent-actions'
+import { invokeNative, requireAgentDraft } from '../easel/agent-actions'
+import { requireGridSchedule } from '../easel/grid'
 
 export async function nativeContext(ctx: ToolContext | ResourceContext): Promise<Context & { before: Context['s']; revision: number }> {
  const person = await nativeActor(ctx.db, ctx.person.id)
@@ -37,12 +38,27 @@ export async function nativeContext(ctx: ToolContext | ResourceContext): Promise
 export type NativeAdmission = { revision: number; person: string; version: number; role: Actor['baseRole'] }
 export const nativeAdmission = (c: Awaited<ReturnType<typeof nativeContext>>): NativeAdmission => ({ revision: c.revision, person: c.x.actor.id, version: c.x.actor.version, role: c.x.actor.baseRole })
 
+function nativeRefusal(e: unknown): never {
+ if (e instanceof Fault) throw new ToolRefusal(e.status === 403 ? 'forbidden' : e.status === 404 ? 'resource_unavailable' : e.status === 409 ? 'revision_conflict' : 'invalid_arguments')
+ throw e
+}
+
+/** A completed batch keeps its receipt while current native grants still allow all its rows. */
+export async function requireGridReplay(args: Data, ctx: ToolContext) {
+ const c = await nativeContext(ctx)
+ try {
+  const proposal = requireAgentDraft(c, args.scenario)
+  for (const id of new Set(args.changes.map((cell: Data) => cell.schedule))) requireGridSchedule(c, proposal, id)
+  await readFence(c.db, c.x.actor, c.revision)
+ } catch (e) { nativeRefusal(e) }
+}
+
 export async function nativeAction(name: string, args: Data, ctx: ToolContext | ResourceContext, persist: boolean, expected?: NativeAdmission) {
  const c = await nativeContext(ctx)
  try {
   if (expected && (c.revision !== expected.revision || c.x.actor.id !== expected.person || c.x.actor.version !== expected.version || c.x.actor.baseRole !== expected.role)) throw new ToolRefusal('revision_conflict', 'The native plan or authority changed', { current_revision: c.revision })
   let proposed = args
-  if (!persist && args.revision !== undefined && ctx.idempotencyKey) {
+  if (!persist && name !== 'grid-save' && args.revision !== undefined && ctx.idempotencyKey) {
    // A completed effect advances its own native revision. Re-admit its receipt
    // under today's native grants, without treating that advancement as a stale
    // first execution. The actual write always keeps the original precondition.
@@ -62,10 +78,7 @@ export async function nativeAction(name: string, args: Data, ctx: ToolContext | 
    } else await readFence(c.db, c.x.actor, c.revision)
   }
   return { c, result }
- } catch (e) {
-  if (e instanceof Fault) throw new ToolRefusal(e.status === 403 ? 'forbidden' : e.status === 404 ? 'resource_unavailable' : e.status === 409 ? 'revision_conflict' : 'invalid_arguments')
-  throw e
- }
+ } catch (e) { nativeRefusal(e) }
 }
 
 /** Only native payroll and identity fields trigger sensitive; caller labels have no authority. */

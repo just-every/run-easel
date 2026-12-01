@@ -37,6 +37,7 @@ const bindings: Record<string, [string, string[]]> = {
  'proposal-create': ['proposals.create', ['EASEL-012']], 'proposal-submit': ['proposals.submit', ['EASEL-012']],
  revenue: ['revenue.update', ['EASEL-006','REV-003','REV-004']], position: ['positions.update', ['EASEL-007','PEOPLE-004']],
  expense: ['expenses.update', ['EASEL-008']], schedule: ['schedules.update', ['EASEL-008','MODEL-009']], formula: ['formulas.update', ['MODEL-004','MODEL-005']],
+ 'grid-preview': ['grid.preview', ['MODEL-008']], 'grid-save': ['grid.apply', ['MODEL-008']],
  'asset-category': ['asset_categories.update', ['FIN-004']], asset: ['assets.update', ['FIN-004']], allocation: ['allocations.update', ['EASEL-008']],
  debt: ['debt.update', ['FIN-003']], 'tax-policy': ['taxes.update', ['FIN-006']], equity: ['equity.update', ['FIN-003']],
  'input-delete': ['inputs.delete', ['EASEL-008']], comment: ['comments.create', ['EASEL-009']], explanation: ['explanations.draft', ['AGENT-007']],
@@ -46,7 +47,7 @@ export const catalogue = nativeTools.map(tool => {
  if (!binding) throw new Error(`Native agent action lacks a door mapping: ${tool.name}`)
  const readOnly = tool.annotations.readOnlyHint
  return { ...tool, nativeName: tool.name, name: `easel.${binding[0]}`, readOnly, scope: `planning:${readOnly ? 'read' : 'write'}`,
-  clauses: [...binding[1], 'API-003'], classes: ['standard', ...(['scenario','compare','variance','proposal-create','position','input-delete','revenue'].includes(tool.name) ? ['sensitive'] : [])] as ('standard'|'sensitive')[] }
+  clauses: [...binding[1], 'API-003'], classes: ['standard', ...(['scenario','compare','variance','proposal-create','position','input-delete','revenue','grid-preview','grid-save'].includes(tool.name) ? ['sensitive'] : [])] as ('standard'|'sensitive')[] }
 })
 export const notTools = [
  { clauses: ['EASEL-015','PEOPLE-007','SHEET-003','MOVE-001','MOVE-002','MOVE-003','MOVE-004','EASEL-002','EASEL-003','EASEL-004'], reason: 'import-door' as const },

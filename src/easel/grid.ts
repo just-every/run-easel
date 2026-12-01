@@ -16,6 +16,15 @@ const digest = async (value: unknown) => [...new Uint8Array(await crypto.subtle.
 const address = (cell: Data) => cell.address ? String(cell.address).slice(0, 100) : `${cell.schedule}:${cell.month}`
 const cellKey = (cell: Data) => `${cell.schedule}:${cell.month}`
 
+export function requireGridSchedule(c: Context, sc: Data, id: unknown) {
+ const row = get(c.s, 'schedule', id)
+ if (get(c.s, 'line', row.line).payroll) requirePayDetail(c.x)
+ requireThat(row.scenario === sc.id, 'This row belongs to another scenario')
+ requireEditable(c.s, c.x, sc, row.department)
+ requireDimensionAccess(c.s, c.x, entityDimensions(c.s, sc.id, row.dimensions), row.department)
+ return row
+}
+
 /** Preview and apply use identical validation, with one exact-revision fenced save. */
 export async function grid(c: Context, op: string, b: Data): Promise<Data | undefined> {
  if (!['grid-preview', 'grid-save', 'grid-undo'].includes(op)) return
@@ -47,11 +56,7 @@ export async function grid(c: Context, op: string, b: Data): Promise<Data | unde
   try {
    requireThat(cell && typeof cell === 'object', 'Choose a cell')
    requireThat(!seen.has(cellKey(cell)), 'A cell appears twice'); seen.add(cellKey(cell))
-   const row = get(c.s, 'schedule', cell.schedule)
-   if (get(c.s, 'line', row.line).payroll) requirePayDetail(c.x)
-   requireThat(row.scenario === sc.id, 'This row belongs to another scenario')
-   requireEditable(c.s, c.x, sc, row.department)
-   requireDimensionAccess(c.s, c.x, entityDimensions(c.s, sc.id, row.dimensions), row.department)
+   const row = requireGridSchedule(c, sc, cell.schedule)
    requireThat(!row.workbookOrigin || !row.provenance?.formulas?.[cell.month], 'This is a workbook formula; edit its source driver',409)
    requireThat(calc.months.includes(cell.month), 'The month is outside this plan')
    requireThat(!sc.actualsThrough || cell.month > sc.actualsThrough, 'Closed actuals cannot be typed over')

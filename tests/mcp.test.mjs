@@ -419,6 +419,96 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  await pairedSignIn(t)
 })
 
+test('BASE-AGENT-002 agents preview and apply one reviewed grid batch to their own draft', async t => {
+ const h = await harness()
+ t.after(() => h.close())
+ const { command, get } = h
+ await command('workspace', { name: 'Grid proposals', currency: 'USD', planStart: '2026-01' })
+ const sales = await command('department', { name: 'Sales' })
+ const operations = await command('department', { name: 'Operations' })
+ const line = await command('line', { name: 'Software', type: 'operating-expense' })
+ const travel = await command('line', { name: 'Travel', type: 'operating-expense' })
+ const budget = (await get('/api/easel/state')).scenarios.find(sc => sc.kind === 'budget')
+ const schedule = (name, department, item) => command('schedule', { scenario: budget.id, name, department: department.id, line: item.id, values: { '2026-01': '100', '2026-02': '200' } })
+ await schedule('Sales software', sales, line)
+ await schedule('Sales travel', sales, travel)
+ await schedule('Operations software', operations, line)
+ const email = 'grid-planner@example.test'
+ const sponsor = await h.person(email, 'contributor', [sales.id])
+ const call = async (name, args, cookie = sponsor) => {
+  const response = await h.send('/api/easel/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, cookie)
+  assert.equal(response.status, 200)
+  assert.ok(response.value.result, JSON.stringify(response.value))
+  return response.value.result
+ }
+ const ok = result => { assert.ok(!result.isError, JSON.stringify(result)); return result.structuredContent }
+ const refusal = (result, code) => {
+  assert.equal(result.isError, true)
+  assert.equal(result._meta['com.runeditrun/error'].code, code)
+  assert.equal(result.structuredContent, undefined)
+ }
+ const proposal = ok(await call('proposal-create', { from: budget.id, name: 'Sales costs', request: 'Review changes to software and travel' }))
+ const view = id => get(`/api/easel/scenario/${id}`)
+ const audit = () => get(`/api/easel/activity?scenario=${proposal.id}`)
+ const baseline = await view(budget.id)
+ const before = await view(proposal.id), auditBefore = await audit()
+ const visible = ok(await call('scenario', { scenario: proposal.id }))
+ const software = visible.inputs.schedule.find(row => row.line === line.id)
+ const trips = visible.inputs.schedule.find(row => row.line === travel.id)
+ const foreign = before.inputs.schedule.find(row => row.department === operations.id)
+ const request = { scenario: proposal.id, revision: visible.scenario.revision, changes: [
+  { schedule: software.id, month: '2026-01', value: '125.25', note: 'Renewal reviewed' },
+  { schedule: trips.id, month: '2026-02', subrows: [{ name: 'Train', amount: '120.25' }, { name: 'Hotel', amount: '40' }] },
+ ] }
+ const preview = ok(await call('easel.grid.preview', request))
+ assert.deepEqual(preview, await command('grid-preview', request, sponsor))
+ assert.deepEqual(preview.refused, [])
+ assert.deepEqual(preview.changes.map(cell => cell.value), [12525, 16025])
+ assert.deepEqual(await view(proposal.id), before, 'Preview leaves proposal records and revision alone')
+ assert.deepEqual(await audit(), auditBefore, 'Preview writes no planning activity')
+
+ const mixed = { ...request, changes: [...request.changes, { schedule: foreign.id, month: '2026-01', value: '1', address: 'B4' }] }
+ const refused = ok(await call('easel.grid.preview', mixed))
+ assert.deepEqual(refused, await command('grid-preview', mixed, sponsor))
+ assert.deepEqual(refused.changes, [])
+ assert.deepEqual(refused.refused.map(cell => cell.address), ['B4'])
+ await command('grid-save', { ...mixed, fingerprint: refused.fingerprint }, sponsor, 400)
+ refusal(await call('easel.grid.apply', { ...mixed, fingerprint: refused.fingerprint }), 'invalid_arguments')
+ const apply = { ...request, fingerprint: preview.fingerprint, idempotency_key: randomUUID() }
+ refusal(await call('easel.grid.apply', { ...apply, changes: [{ ...request.changes[0], value: '999' }, request.changes[1]] }), 'revision_conflict')
+ refusal(await call('easel.grid.apply', apply, h.owner), 'forbidden')
+ refusal(await call('easel.grid.preview', { ...request, scenario: budget.id, revision: baseline.scenario.revision }, h.owner), 'forbidden')
+ assert.deepEqual(await view(proposal.id), before)
+ assert.deepEqual(await audit(), auditBefore)
+
+ const applied = ok(await call('easel.grid.apply', apply))
+ assert.equal(applied.changedCells, 2)
+ assert.equal(applied.scenario.revision, before.scenario.revision + 1)
+ const after = await view(proposal.id), auditAfter = await audit()
+ assert.equal(after.scenario.revision, applied.scenario.revision)
+ const editedSoftware = after.inputs.schedule.find(row => row.id === software.id)
+ const editedTrips = after.inputs.schedule.find(row => row.id === trips.id)
+ assert.deepEqual(editedSoftware.values, { '2026-01': 12525, '2026-02': 20000 })
+ assert.equal(editedSoftware.notes['2026-01'], 'Renewal reviewed')
+ assert.deepEqual(editedTrips.values, { '2026-01': 10000, '2026-02': 16025 })
+ assert.deepEqual(editedTrips.subrows['2026-02'], [{ name: 'Train', amount: 12025 }, { name: 'Hotel', amount: 4000 }])
+ const saves = auditAfter.filter(row => row.action === 'grid-save')
+ assert.equal(saves.length, 1)
+ assert.equal(saves[0].detail.authority.for.name, 'grid-planner')
+ assert.equal(saves[0].detail.fingerprint, preview.fingerprint)
+ const replay = await call('easel.grid.apply', apply)
+ assert.deepEqual(ok(replay), applied)
+ refusal(await call('easel.grid.apply', { ...apply, idempotency_key: randomUUID() }), 'revision_conflict')
+ refusal(await call('easel.grid.preview', request), 'revision_conflict')
+ assert.deepEqual(await view(proposal.id), after, 'Replay and stale calls change no proposal records')
+ assert.deepEqual(await audit(), auditAfter, 'Replay writes no second planning action')
+ assert.deepEqual(await view(budget.id), baseline, 'The source budget stays untouched')
+
+ await command('member', { email, name: 'Grid planner', role: 'contributor', departments: [operations.id] })
+ refusal(await call('easel.grid.apply', apply), 'forbidden')
+ assert.deepEqual(await view(proposal.id), after, 'Receipt replay requires current row authority')
+})
+
 test('BASE-AGENT-003 person erasure transforms MCP attribution without changing captures', async t => {
  const h = await harness()
  t.after(() => h.close())

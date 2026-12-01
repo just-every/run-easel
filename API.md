@@ -74,6 +74,10 @@ The rolling window keeps that many future months after the last close. Closed mo
 
 Company agents use the shared [MCP door](docs/mcp.md) at `POST /mcp` (also `/api/easel/mcp`) under the signed company policy and the sponsor's native planning grants. The namespaced catalogue supports filtered reads, draft proposals, comments, explanations and the already permitted working forecast-window update. Approval, close, publication and promotion retain their native human lifecycle.
 
+To edit budget cells in bulk, create a draft proposal and read its current revision and schedule IDs with `easel.scenarios.read`. Call `easel.grid.preview` with the proposal ID as `scenario`, its integer `revision`, and `changes`. Each change identifies a `schedule` and a `month` (YYYY-MM). Supply a decimal-string `value` or split `subrows` with a `name` and decimal-string `amount` per row. A change can also include a `note` and a spreadsheet `address`.
+
+Preview returns normalized changes in cents, addressed refusals and a fingerprint without changing the plan. Review the preview and resolve every refusal before calling `easel.grid.apply` with the original arguments, the fingerprint and an `idempotency_key`. Apply saves the whole batch in one draft revision. Reusing the same key and arguments returns the original receipt while current native grants still allow the draft and its rows. A stale revision or mismatched fingerprint requires a new preview.
+
 ## Model audit trail (AUDIT-001)
 
 Finance reads `GET /api/easel/activity` with optional exact `actor` (email), `record` (ID), `scenario` (ID), and inclusive `from` / `to` dates (`YYYY-MM-DD`). Results are newest first, up to 300 rows; pass the last row's `seq` as `before` to read older rows. `GET /api/easel/activity.csv` accepts the same filters and exports all matching rows.
