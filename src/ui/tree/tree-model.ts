@@ -69,14 +69,16 @@ export function headcountAt(view: View, department: string | null, month: string
 }
 
 export function buildTree(home: View, baseline: View | null, option: View | null, others: View[], money: (n: number) => string): Tree | null {
+ if (home.health.incomplete) return null
  const month = lowestOpenMonth(home)
  if (!month || !home.drivers) return null
  const from = home.actualsThrough && home.actualsThrough < month ? addMonths(home.actualsThrough, 1) : home.months[0]
  const startMonth = from === home.months[0] ? null : addMonths(from, -1)
  const start = startMonth ? closingAt(home, startMonth)! : home.opening
  // A view saved before Easel tagged its cash (an older snapshot) has no drivers: it shows no change rather than a false one.
- const f = sums(home, from, month), b = baseline?.drivers ? sums(baseline, from, month) : null, o = option?.drivers ? sums(option, from, month) : null
- const alt = others.filter(v => v.drivers).map(v => ({ name: v.scenario.name as string, sums: sums(v, from, month) }))
+ const comparable = (view: View | null) => view?.drivers && closingAt(view, month) !== null
+ const f = sums(home, from, month), b = comparable(baseline) ? sums(baseline, from, month) : null, o = comparable(option) ? sums(option, from, month) : null
+ const alt = others.filter(comparable).map(v => ({ name: v.scenario.name as string, sums: sums(v, from, month) }))
  const inputs = new Map<string, D>(home.inputs.map((i: D) => [i.origin, i]))
  const lines = new Map<string, D>(home.lines.map((l: D) => [l.id, l]))
  const departments = new Map<string, string>(home.departments.map((d: D) => [d.id, d.name]))

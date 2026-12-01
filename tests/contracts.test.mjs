@@ -123,6 +123,16 @@ test('REV-004 contract bookings, upfront invoices, exact-date DSO and recognitio
  assert.ok(closed.cashHealth.incompleteReasons.length)
  assert.equal(closed.cashHealth.months[0].floorBreached, null)
  assert.equal(closed.cashHealth.months[0].runwayBreached, null)
+ const driversPath = `/api/easel/drivers/${forecast.id}`
+ const drivers = await h.get(driversPath)
+ assert.deepEqual(drivers.health.incompleteReasons, closed.cashHealth.incompleteReasons)
+ assert.ok(drivers.cash.every(month => month.closing === null && month.floorBreached === null))
+ assert.deepEqual((await h.get(driversPath, planner)).health.incompleteReasons, drivers.health.incompleteReasons)
+ for (const reader of [outsider, board]) {
+  const restricted = await h.get(driversPath, reader)
+  assert.deepEqual(restricted.health.incompleteReasons, ['2026-01: contract receipt allocation is unresolved.'])
+  assert.deepEqual(restricted.cash, drivers.cash)
+ }
  const dashboard = await h.command('dashboard-save', { name: 'Contract cash status', scenario: forecast.id, department: '', audience: 'board', widgets: [{ metric: 'closingCash', display: 'table' }, { metric: 'runway', display: 'tile' }] })
  const dashboardView = await h.get(`/api/easel/dashboards/${dashboard.id}`, board)
  assert.equal(dashboardView.rows[0].revenue, 925000)
