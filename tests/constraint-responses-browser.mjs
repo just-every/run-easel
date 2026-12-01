@@ -75,7 +75,24 @@ try {
   assert.ok((await call('state')).scenarios.filter(s => s.kind === 'proposal' && s.proposalStatus === 'declined').length >= 3, 'rejecting closes every draft response')
   await noOverflow(finance.page, 'AGENT-002 rejected 390')
  }
- console.log('AGENT-002: decision item, lever marking, three recalculated responses and rejection at 1440/390 without overflow')
+ {
+  const { levers } = await call('constraints')
+  for (const lever of levers) await cmd('lever-delete', { id: lever.id })
+  await cmd('debt', { scenario: forecast.id, name: 'Operations credit line', debtKind: 'credit', department: sales.id, line: software.id, start: '2026-01', maturity: '2027-01', limit: '125000', annualRate: '12' })
+  await cmd('cash-constraints', { floor: '75000', runwayMinimum: '0' })
+  const card = await open(finance.page), item = card.getByLabel('Decision item cash-floor')
+  await card.getByLabel('Lever kind').selectOption('credit-draw')
+  await card.getByLabel('Credit line', { exact: true }).selectOption({ label: 'Operations credit line' })
+  await card.getByLabel('Draw increment', { exact: true }).fill('50000')
+  await card.getByLabel('Draw cap', { exact: true }).fill('125000')
+  await card.getByRole('button', { name: 'Mark adjustable', exact: true }).click()
+  await card.getByText('Operations credit line · $50,000.00 increments up to $125,000.00', { exact: false }).waitFor()
+  await item.getByRole('button', { name: 'Find responses', exact: true }).click()
+  await item.getByText('Operations credit line: draw $100,000.00 in 2026-10', { exact: false }).waitFor()
+  await item.getByText('additional forecast interest $3,000.00', { exact: false }).waitFor()
+  await noOverflow(finance.page, 'AGENT-002 credit draw 390')
+ }
+ console.log('AGENT-002: decision item, recalculated responses, rejection, and credit-line configuration and interest at 390 without overflow')
 } finally {
  await finance?.context.close()
  await browser?.close()

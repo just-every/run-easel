@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "3cac754932108484c04b24c8a80c229f355de667573b37ce525f71a065b5dfb1",
       "executable": false
     },
     "agent-surface.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "652ff9d73e9c519cb59fe435c871ff2687d2a98c484e0854d761079f49ca9b65",
       "executable": false
     },
     "DEMO.md": {
@@ -2007,7 +2007,7 @@
       "executable": false
     },
     "src/easel/agents/constraint-responses.ts": {
-      "sha256": "64945452793c8fc7de47d98dc99865f9c6b0558b42ed9191222df96d5327d3b6",
+      "sha256": "980659cd913597aefa1617f2d452e8e542f382e0a707e711ae5df55553f4dc64",
       "executable": false
     },
     "src/easel/agents/constraint-watch.ts": {
@@ -2039,7 +2039,7 @@
       "executable": false
     },
     "src/easel/agents/levers.ts": {
-      "sha256": "c180785f674740c693813cb0020cb2634537af2ec19dfff423baaa282ea0b774",
+      "sha256": "6a766c3537d4de611143415d99b6f65245cf8914ab33451104c1342560a905f7",
       "executable": false
     },
     "src/easel/agents/missions.ts": {
@@ -5819,7 +5819,7 @@
       "executable": false
     },
     "src/ui/constraints.tsx": {
-      "sha256": "8974c54af9a155e78ad44693bf2aebe3aa53657570d7f26fa8a9a4778cce68f3",
+      "sha256": "926e5b53197184c7db6c2932ee22506ecdaa9fc00be39b2dfd66de8a77788d90",
       "executable": false
     },
     "src/ui/cycle.tsx": {
@@ -6391,11 +6391,11 @@
       "executable": false
     },
     "tests/constraint-responses-browser.mjs": {
-      "sha256": "24222ba23f4c5d38b0f3ad03182f947d58d6f913d017fa7ef4e2d5ee2a27bcc9",
+      "sha256": "5cc8c36c20efb0b086a28b9d670f3dbe086177d0841fb3c9eb34137d77ec8c2a",
       "executable": false
     },
     "tests/constraint-responses.test.mjs": {
-      "sha256": "968f2ec6ad4f616081ac2891c99247281750982d8cc10aacdb0ebd2701278d08",
+      "sha256": "e44b4c7fdc030d2c52cf9ca9c061889f1ce57941206e668f263c4ab5d1d728af",
       "executable": false
     },
     "tests/contract-docs.test.mjs": {
