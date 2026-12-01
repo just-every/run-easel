@@ -103,7 +103,7 @@ test('AGENT-002 finance gets the smallest feasible credit draw with its interest
  const read = id => h.get(`/api/easel/scenario/${id}`)
  await h.command('scenario-cash', { scenario: budget.id, basis: 'estimate', opening: '100000', collectionLag: 0, paymentLag: 0 })
  await h.command('expense', { scenario: budget.id, name: 'Summer vendor bill', department: department.id, line: expense.id, kind: 'one-off', start: '2026-06', amount: '100000' })
- const debt = { scenario: budget.id, name: 'Operations revolver', debtKind: 'credit', department: department.id, line: interest.id, start: '2026-01', maturity: '2027-01', limit: '125000', annualRate: '12', draws: { '2026-01': '25000' } }
+ const debt = { scenario: budget.id, name: 'Operations revolver', debtKind: 'credit', department: department.id, line: interest.id, start: '2026-01', maturity: '2027-01', limit: '175000', annualRate: '12', draws: { '2026-01': '25000', '2026-08': '50000' } }
  const facility = await h.command('debt', debt)
  const other = await h.command('debt', { ...debt, name: 'Unmarked standby facility', draws: {} })
  const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: (await read(budget.id)).scenario.revision })
@@ -126,6 +126,8 @@ test('AGENT-002 finance gets the smallest feasible credit draw with its interest
  assert.match(refused.error, /No combination/, 'the only permitted increment is $50,000, which falls short')
  assert.deepEqual(await read(forecast.id), before)
 
+ await h.command('lever-save', { ...mark, increment: '150000', cap: '200000' })
+ await h.command('constraint-respond', search, h.owner, 409) // $150,000 fits in June but collides with the planned August draw.
  const lever = await h.command('lever-save', { ...mark, cap: '200000' })
  assert.equal(lever.id, saved.id)
  const answered = await h.command('constraint-respond', search)
@@ -137,10 +139,12 @@ test('AGENT-002 finance gets the smallest feasible credit draw with its interest
  const draft = await read(response.proposal)
  assert.equal(draft.scenario.proposalStatus, 'draft')
  assert.equal(draft.scenario.branchedFrom.revision, search.revision)
- assert.deepEqual(draft.inputs.debt.find(d => d.originId === facility.originId).drawsCents, { '2026-01': 2500000, '2026-06': 10000000 })
+ assert.deepEqual(draft.inputs.debt.find(d => d.originId === facility.originId).drawsCents, { '2026-01': 2500000, '2026-06': 10000000, '2026-08': 5000000 })
  assert.deepEqual(draft.inputs.debt.find(d => d.originId === other.originId).drawsCents, {})
  const june = draft.calculation.financing.rows.find(r => r.originId === facility.originId && r.month === '2026-06')
- assert.equal(june.opening + june.draw, june.limit, 'the additional draw fits even with the existing balance')
+ assert.ok(june.opening + june.draw <= june.limit, 'the additional draw fits even with the existing balance')
+ const august = draft.calculation.financing.rows.find(r => r.originId === facility.originId && r.month === '2026-08')
+ assert.equal(august.opening + august.draw, august.limit, 'the later planned draw also fits')
  assert.ok(draft.calculation.cash.every(m => m.closing >= 10000000))
  assert.deepEqual(await read(forecast.id), before, 'finding the response writes only a proposal')
  await h.get(`/api/easel/scenario/${response.proposal}`, viewer, 404)

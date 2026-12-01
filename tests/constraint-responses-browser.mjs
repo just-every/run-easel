@@ -15,7 +15,7 @@ let server, browser, finance
 const open = async page => {
  await page.reload(); await page.locator('h1').first().waitFor()
  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click(); await settle(page)
- const card = page.getByLabel('Constraint watch'); await card.waitFor(); return card
+ const card = page.getByRole('region', { name: 'Constraint watch', exact: true }); await card.waitFor(); return card
 }
 try {
  const port = await freePort()
@@ -78,7 +78,11 @@ try {
  {
   const { levers } = await call('constraints')
   for (const lever of levers) await cmd('lever-delete', { id: lever.id })
+  const cash = { scenario: forecast.id, basis: 'estimate', collectionLag: 0, paymentLag: 0 }
+  await cmd('scenario-cash', { ...cash, opening: '400000' })
+  // The debt save checks constraints and clears the prior rejected item once cash recovers.
   await cmd('debt', { scenario: forecast.id, name: 'Operations credit line', debtKind: 'credit', department: sales.id, line: software.id, start: '2026-01', maturity: '2027-01', limit: '125000', annualRate: '12' })
+  await cmd('scenario-cash', { ...cash, opening: '200000' })
   await cmd('cash-constraints', { floor: '75000', runwayMinimum: '0' })
   const card = await open(finance.page), item = card.getByLabel('Decision item cash-floor')
   await card.getByLabel('Lever kind').selectOption('credit-draw')

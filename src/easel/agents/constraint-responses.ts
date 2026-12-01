@@ -11,7 +11,7 @@ import type { Calculation } from '../engine'
 import { scenarioInputs } from '../model'
 import { addMonths } from '../months'
 import { plan } from '../plan'
-import { formatMoney, cents } from '../units'
+import { cents, formatMoney, mulDiv } from '../units'
 import { find, get, put, remove, requireThat, text, type Data } from '../types'
 import { constraints, evaluator, restored } from './agent-evaluate'
 import { applyLever, creditDrawMonth, LEVER_UNIT, levers, type DrawWindow, type LeverKind } from './levers'
@@ -29,7 +29,7 @@ function* grid(lever: Data) {
  if (lever.max % step !== 0) yield lever.max
 }
 const revenue = (calc: Calculation, months: string[]) => calc.profit.filter(p => months.includes(p.month)).reduce((n, p) => n + p.revenue, 0)
-const interest = (calc: Calculation, firstOpen: string) => (calc.financing?.totals ?? []).reduce((sum, m) => sum + (m.month >= firstOpen ? m.interest : 0), 0)
+const interestChange = (before: Calculation, after: Calculation, firstOpen: string) => (after.financing?.totals ?? []).reduce((sum, m, i) => sum + (m.month >= firstOpen ? m.interest - (before.financing?.totals[i]?.interest ?? 0) : 0), 0)
 const cellAmounts = (calc: Calculation) => new Map(calc.cells.map(cell => [`${cell.line}|${cell.department}|${cell.month}`, cell.amount]))
 
 export async function constraintCommands(c: Context, op: string, b: Data): Promise<Data | undefined> {
@@ -96,7 +96,7 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
   let inputs = baseInputs; const changes: string[] = []
   for (const { lever, level, draw } of levels) { const applied = applyLever(inputs, lever, level, firstOpen, draw); if (!applied) return null; inputs = applied.inputs; changes.push(applied.change) }
   const calc = ev.run(inputs)
-  return restored(constraints(c, calc, forecast)) ? { levels, calc, changes, load: levels.reduce((n, l) => n + Math.round(l.level * 10000 / l.lever.max), 0) } : null
+  return restored(constraints(c, calc, forecast)) ? { levels, calc, changes, load: levels.reduce((n, l) => n + mulDiv(l.level, 10000, l.lever.max), 0) } : null
  }
  const firstRestoring = (candidate: Omit<Level, 'level'>, other?: Level) => {
   for (const level of grid(candidate.lever)) {
@@ -127,11 +127,11 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
  for (const f of found) { const key = f.levels.map(l => l.lever.id).sort().join('|'), kept = unique.get(key); if (!kept || f.load < kept.load) unique.set(key, f) }
  const ranked = [...unique.values()].map(f => ({ f, forgone: revenue(baseCalc, futureMonths) - revenue(f.calc, futureMonths) })).sort((a, b) => a.f.load - b.f.load || a.forgone - b.forgone || a.f.changes.join().localeCompare(b.f.changes.join())).slice(0, MAX_RESPONSES)
  const money = (n: number) => formatMoney(n, baseCalc.currency)
- const beforeCells = cellAmounts(baseCalc), beforeInterest = interest(baseCalc, firstOpen)
+ const beforeCells = cellAmounts(baseCalc)
  const responses: Data[] = []
  for (const [i, { f, forgone }] of ranked.entries()) {
   const k = constraints(c, f.calc, forecast)
-  const additionalInterest = f.levels.some(l => l.draw) ? interest(f.calc, firstOpen) - beforeInterest : undefined
+  const additionalInterest = f.levels.some(l => l.draw) ? interestChange(baseCalc, f.calc, firstOpen) : undefined
   // The promotion request is also recorded in forecast activity. Keep facility names in the finance-only response.
   const summary = f.levels.map(({ lever, level, draw }, n) => draw ? `Draw ${money(level * lever.incrementCents)} on credit in ${draw.month}` : f.changes[n]).join('; ')
   const request = text(`Response ${i + 1} to ${CONSTRAINTS[item.constraint as keyof typeof CONSTRAINTS]}: ${summary}. Recalculated: lowest forecast cash ${money(k.lowest!.closingCents)} in ${k.lowest!.month}${k.minRunwayHundredths === null ? '' : `, shortest runway ${k.minRunwayHundredths / 100} months`}; revenue forgone ${money(forgone)}${additionalInterest === undefined ? '' : `; additional forecast interest ${money(additionalInterest)}`}. ${item.summary}`, 'Request', 2000)
