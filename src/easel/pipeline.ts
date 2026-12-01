@@ -55,7 +55,7 @@ export function pipelineBlock(c: Context, sc: Data, department?: string) {
 function assumptions(c: Context, b: Data, source: PipelineSource, scenario: Data, provider: string) {
  const w=workspace(c.s), positions=scenarioInputs(c.s,scenario.id,'position')
  if(source.currency!==w.currency||source.deals.some(d=>d.currency!==w.currency))throw new PipelineFailure('CRM currency differs from the plan; no exchange rate is inferred; accepted data is unchanged')
- for (const key of ['stages','products','owners','periods']) requireThat(Array.isArray(b[key]),`Review explicit ${key} mappings`)
+ for (const key of ['stages','products','owners','periods']) requireThat(Array.isArray(b[key])&&b[key].every((m:unknown)=>m&&typeof m==='object'&&!Array.isArray(m)),`Review explicit ${key} mappings`)
  requireThat(new Set(source.deals.map(d=>d.id)).size===source.deals.length && new Set(source.stages.map(s=>s.id)).size===source.stages.length,'CRM source identifiers are ambiguous',409)
  const stages:Data[]=source.stages.map((s):Data=>{
   const maps=b.stages.filter((m:Data)=>m.stage===s.id); requireThat(maps.length===1,`Map stage ${s.name} exactly once`,409)
@@ -199,7 +199,7 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  const nextExpectedAt=provider==='csv'?null:text(b.nextExpectedAt,'Next expected CRM update',40)
  requireThat(nextExpectedAt===null||Number.isFinite(Date.parse(nextExpectedAt))&&Date.parse(nextExpectedAt)>Date.parse(c.now),'Choose a future expected source update')
  const file=csv?{digest:await sha256(b.csv),columns:csv.columns}:undefined
- const fingerprint=await digest({sourceDigest,assumptionDigest,revision:sc.revision,nextExpectedAt,file})
+ const fingerprint=await digest({sourceDigest,assumptionDigest,revision:sc.revision,nextExpectedAt,...(file?{file,scenario:sc.id,provider}:{})})
  const result={id,provider,scenario:sc.id,revision:sc.revision,digest:fingerprint,sourceDigest,assumptionDigest,currency:w.currency,source,assumptions:built.assumptions,changes,closedChangeOrigins,impacts:impacts(c,sc.id),nextExpectedAt,...(file?{file}:{}),departments:[...new Set([...built.inputs,...previous].map(r=>r.department))],
   bookings:built.inputs.map(r=>({deal:r.pipeline.deal,product:r.pipeline.product,month:r.start,amountCents:r.contractValueCents,probabilityBps:r.pipeline.probabilityBps,trace:`${provider} deal ${r.pipeline.deal}: ${formatMoney(r.pipeline.sourceAmountCents,w.currency)} × ${formatBps(r.pipeline.probabilityBps)} (${r.pipeline.closed?'closed outcome':r.pipeline.mode==='override'?'finance override':'CRM probability'}); source close ${r.pipeline.sourceCloseDate} + ${r.pipeline.slippageDays} days = ${r.startDate}; ${r.pipeline.fiscalPeriod?`Salesforce fiscal period ${r.pipeline.fiscalPeriod.id} → `:''}${r.start}; assumption version ${assumptionDigest}`}))}
  if(op==='preview')return result
@@ -224,7 +224,7 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   const accepted=prior?.acceptedSource as PipelineSource|undefined
   for(const observed of [accepted,source].filter(Boolean) as PipelineSource[])for(const deal of observed.deals.filter(d=>!d.closed)){
    const stage=(observed===source?built.assumptions:prior?.assumptions)?.stages.find((s:Data)=>s.id===deal.stage)
-   const visitId=`${provider}:${deal.id}:${deal.stage}`
+   const visitId=provider==='csv'?`csv:${JSON.stringify([deal.id,deal.stage])}`:`${provider}:${deal.id}:${deal.stage}`
    if(stage && !find(c.s,'pipeline-stage-visit',visitId))put(c.s,'pipeline-stage-visit',visitId,{provider,deal:deal.id,stage:deal.stage,stageName:stage.name,probabilityBps:stage.probabilityBps,observedAt:c.now,sourceDigest})
   }
   for(const closed of source.deals.filter(d=>d.closed))for(const visit of all(c.s,'pipeline-stage-visit').filter(v=>v.provider===provider&&v.deal===closed.id)){

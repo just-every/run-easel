@@ -129,7 +129,42 @@ try{
  await page.getByLabel('I reviewed the closed-period changes and approve their future planning effects',{exact:true}).check()
  await capture('pipeline-closed-correction')
  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
+
+ await page.getByLabel('CRM provider',{exact:true}).selectOption('csv')
+ const importCsv=async(date,month,first)=>{
+  await page.getByLabel('CRM deal export',{exact:true}).setInputFiles({name:'deals.csv',mimeType:'text/csv',
+   buffer:Buffer.from(`External key,Title,Phase,Value,Expected\nCSV-41,CSV renewal,Renewal review,1250.02,${date}\n`)})
+  for(const[label,header]of[['Deal ID','External key'],['Deal name','Title'],['Stage','Phase'],['Close date','Expected']]){
+   await page.getByLabel(label+' column',{exact:true}).selectOption(header)
+  }
+  if(first)await capture('pipeline-csv-columns')
+  await action('/pipeline/sources',()=>page.getByRole('button',{name:'Review mapped CSV deals',exact:true}).click())
+  if(first){
+   await page.getByLabel('Renewal review probability percent',{exact:true}).fill('40')
+   await page.getByLabel('Product * revenue line',{exact:true}).selectOption(f.revenue.id)
+   await page.getByLabel('Product * department',{exact:true}).selectOption(f.department.id)
+   await page.getByLabel('Product * collection days',{exact:true}).fill('20')
+  }else assert.equal(await page.getByLabel('Renewal review probability percent',{exact:true}).inputValue(),'40.00')
+  const preview=await action('/pipeline/preview',()=>page.getByRole('button',{name:'Preview weighted pipeline',exact:true}).click())
+  assert.deepEqual(preview.bookings.map(b=>[b.deal,b.month,b.amountCents]),[['CSV-41',month,50001]])
+  if(first)await capture('pipeline-csv-preview')
+  await action('/pipeline/stage',()=>page.getByRole('button',{name:'Stage source changes',exact:true}).click())
+  await page.getByLabel('Finance source-review reason',{exact:true}).fill('Reviewed the complete deal export')
+  await action('/pipeline/accept',()=>page.getByRole('button',{name:'Accept reviewed pipeline',exact:true}).click())
+  const deal=page.getByRole('table',{name:'Accepted weighted pipeline',exact:true}).getByRole('row',{name:/CSV renewal/})
+  await deal.getByRole('cell',{name:month,exact:true}).waitFor()
+  assert.equal(await deal.count(),1)
+ }
+ await importCsv('2026-08-25','2026-08',true)
+ await importCsv('2026-10-25','2026-10',false)
+ await capture('pipeline-csv-reimported')
+ const csvForecast=await h.get(`/api/easel/scenario/${f.scenario}`)
+ const csvRows=csvForecast.calculation.contracts.rows.filter(r=>r.originId.includes('CSV-41'))
+ assert.deepEqual(csvRows.filter(r=>r.revenue).map(r=>[r.month,r.revenue]),[['2026-10',50001]])
+ assert.deepEqual(csvRows.filter(r=>r.collections).map(r=>[r.month,r.collections]),[['2026-11',50001]])
+ assert.match(csvRows.find(r=>r.collections).trace,/csv deal CSV-41.*DSO 20 days/)
+
  await page.goto(runtime.origin+'/app?tab=pipeline');await action('/connections/pipeline/hubspot/disconnect',()=>page.getByRole('button',{name:'Disconnect HubSpot',exact:true}).click())
  await page.getByText('HubSpot disconnected',{exact:true}).waitFor();await page.getByText(/Provider revocation: confirmed \(HTTP 200\)/).waitFor();await capture('pipeline-disconnected')
- console.log('REV-001 native connection, mapped assumptions, weighted review, accepted plan, dashboard, coverage tasks, bounded price lever, learned stage proposal and truthful disconnect passed; changed screens captured at 1440 and 390')
+ console.log('REV-001 native connections, mapped CSV import and reimport, weighted review, accepted plan, dashboard, coverage tasks, bounded price lever, learned stage proposal and truthful disconnect passed at 1440 and 390')
 }finally{await context?.close();await browser.close();await runtime?.close()}

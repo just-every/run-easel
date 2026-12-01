@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3fb282bd46b2dff55fe3851166b58698916f349583721593e172fd6875d44e21",
+      "sha256": "45992baf100db867fdc18590ec64c8d33310cbdb6879cd0480a65a090237e19c",
       "executable": false
     },
     "agent-surface.json": {
@@ -147,7 +147,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "7a08665b253e9db6f7ea0b586221528fa069c4adce0045b2496d8091f8b9b322",
+      "sha256": "13ee1603cd2933122aba41ba40d547044a662ff2cb497abfb5b9e9c21339033d",
       "executable": false
     },
     "base-copies.json": {
@@ -163,7 +163,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8164c3b8ec24273048c43c8a5a5bdf1478d68c1b20e929704f93500258972608",
+      "sha256": "d96a8967019d62f0d997c487b0f2e5f44b6dfe360d5cb011382b737a3db48b0e",
       "executable": false
     },
     "DEMO.md": {
@@ -199,7 +199,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "688cc7643687635990b55d7a7ff02e9920ce18d00cb53c0cf3f09e8efa764c94",
+      "sha256": "e44ec7af62a86b9fd0183d569ad17defea4e19daec007b8a8f70345feef3e95b",
       "executable": false
     },
     "docs/committed-spend.md": {
@@ -2971,7 +2971,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "cbddf5f1fa68ea63cf49864086e52dadced55b3a86771b2b67d98eee7d117b78",
+      "sha256": "917776f854ab77b087f2995837eab3aa7f3434870b47e103526691e6e316e3c8",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {
@@ -5995,7 +5995,7 @@
       "executable": false
     },
     "src/ui/pipeline.tsx": {
-      "sha256": "fc77e29e80eda9bd03ba565f4351f5b217669297662ea72eac85a6c7dd91f9e9",
+      "sha256": "f9dc2bf44e8ceaff4758ec989fc5f61bde01a7ebb331526cb4cd15dbc4a3f344",
       "executable": false
     },
     "src/ui/plaid-connection.tsx": {
@@ -6911,7 +6911,7 @@
       "executable": false
     },
     "tests/pipeline-browser.mjs": {
-      "sha256": "71554d30a17368e0f1ff0b388d3161c051b204fa55d609ade1217632f1a1a935",
+      "sha256": "a8511ae91f15c64519e70fcc25f2f9bf1438b2f0205d9334f8a3e9ac30365f35",
       "executable": false
     },
     "tests/pipeline-fixture.mjs": {
