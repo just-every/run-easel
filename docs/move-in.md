@@ -1,4 +1,4 @@
-Easel moves in two kinds of file. Both preview without saving anything, keep the original file, and can be undone.
+Easel previews imports without saving anything. Accepted imports keep the original files and can be undone.
 
 ## Actuals from your general ledger
 

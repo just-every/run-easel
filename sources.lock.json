@@ -247,7 +247,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "c81b7673677e5533b1bd05e7e07dc8398883cfed46456065b7ae99446e436277",
+      "sha256": "445284a95090bc93f68af97fcc46e67bd040c33e5f3e6a4e5c22076a217fbe5d",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -503,7 +503,7 @@
       "executable": false
     },
     "IMPORTING.md": {
-      "sha256": "d4301c22a042e907bd852de08248a39d6580defc1bc3ae885f8edca40377d75b",
+      "sha256": "9fceccb0f17a05cd040f9673c67c16a1d683f7148769fb25a5f583f557a396db",
       "executable": false
     },
     "integrations/crank/index.mjs": {
@@ -2759,7 +2759,7 @@
       "executable": false
     },
     "src/easel/move-oracle-planning.ts": {
-      "sha256": "f0489dfd9a070c1678e622dec4533789527eb0e8e45bfe461717019dcbe7cd90",
+      "sha256": "34887433fabaaf814991fd396539ce9a1e5d85c235c69b68b8cd80b9f7922838",
       "executable": false
     },
     "src/easel/move-source.ts": {
@@ -6868,6 +6868,10 @@
     },
     "tests/open-export.test.mjs": {
       "sha256": "4eb69e7dbb58856fc01b138e93f2fabf26bacef7eaa116ccb71049d7b697cf98",
+      "executable": false
+    },
+    "tests/oracle-planning-move.test.mjs": {
+      "sha256": "1437969eed0cf6e4be6f064e8e3031225d81d18e326425459ae5e06cbbcb050c",
       "executable": false
     },
     "tests/owner-questions-browser.mjs": {

@@ -49,7 +49,7 @@ export async function parseOraclePlanning(originals: { file: MoveArtifact; bytes
 
  const source = emptyMoveExport()
  const versions = new Map<string, string>(), accounts = new Set<string>(), entities = new Set<string>()
- const seen = new Map<string, { value: number; location: string }>()
+ const seen = new Map<string, { value: number; year: string; location: string }>()
  const parts = await csvParts(originals)
  for (const { name, bytes } of parts) {
   const { headers, rows } = parseCsv(decodeMoveText(bytes, name))
@@ -64,16 +64,17 @@ export async function parseOraclePlanning(originals: { file: MoveArtifact; bytes
    requireThat(row.cells.length === headers.length, `${location}: the row does not match its headings`)
    const cell = (header: string) => row.cells[columns.get(header)!].trim()
    requireThat(cell('Data Load Cube Name') === cube, `${location}: expected data from Oracle cube ${cube}`)
-   const levelAndVersion = parseCsvRows(cell('Point-of-View'))
-   requireThat(levelAndVersion.length === 1 && levelAndVersion[0].cells.length === pov.length && levelAndVersion[0].cells.every(v => v.trim()),
+   const povRows = parseCsvRows(cell('Point-of-View'))
+   requireThat(povRows.length === 1 && povRows[0].cells.length === pov.length && povRows[0].cells.every(v => v.trim()),
     `${location}: Point-of-View does not match the configured dimension order or contains a blank member`)
-   const values = new Map(pov.map((dimension, index) => [dimension, levelAndVersion[0].cells[index].trim()]))
+   const values = new Map(pov.map((dimension, index) => [dimension, povRows[0].cells[index].trim()]))
    for (const [dimension, member] of fixedMembers) {
     requireThat(values.get(dimension) === member, `${location}: expected only the Oracle ${dimension} member ${member}`)
    }
    const account = text(cell('Account'), `${location}: account`)
    const entity = values.get('Entity')!, scenario = values.get('Scenario')!, version = values.get('Version')!, year = values.get('Year')!
-   const start = month(Object.hasOwn(fiscalYears, year) ? fiscalYears[year] : undefined, `${location}: start of Oracle fiscal year ${year}`)
+   const fiscalStart = month(Object.hasOwn(fiscalYears, year) ? fiscalYears[year] : undefined, `${location}: start of Oracle fiscal year ${year}`)
+   const fiscalStartIndex = Number(fiscalStart.slice(5)) - 1
    const versionId = JSON.stringify([scenario, version])
    for (const header of periodColumns) {
     const amount = cell(header)
@@ -81,15 +82,15 @@ export async function parseOraclePlanning(originals: { file: MoveArtifact; bytes
     const pointer = `${location}:${header}`
     requireThat(/^-?\d+(\.\d{1,2})?$/.test(amount), `${pointer}: use a decimal amount with at most two places`)
     const value = cents(amount, `${pointer}: export amount`, { negative: true })
-    const period = addMonths(start, (months.indexOf(header) + 13 - Number(start.slice(5))) % 12)
+    const period = addMonths(fiscalStart, (months.indexOf(header) - fiscalStartIndex + 12) % 12)
     const key = JSON.stringify([versionId, account, entity, period])
     const duplicate = seen.get(key)
     if (duplicate) {
-     requireThat(duplicate.value === value, `${pointer}: conflicts with Oracle cell ${duplicate.location}`)
+     requireThat(duplicate.year === year && duplicate.value === value, `${pointer}: conflicts with Oracle cell ${duplicate.location}`)
      source.unmapped.push({ location: pointer, reason: `Repeated Oracle cell already read at ${duplicate.location}` })
      continue
     }
-    seen.set(key, { value, location: pointer })
+    seen.set(key, { value, year, location: pointer })
     accounts.add(account)
     entities.add(entity)
     versions.set(versionId, `${scenario} · ${version}`)
