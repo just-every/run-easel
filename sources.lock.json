@@ -2959,7 +2959,7 @@
       "executable": false
     },
     "src/easel/pipeline-journal.ts": {
-      "sha256": "2bec5fda3197c03ed933344f97eee468d05e9e215c4adbf8a70326c39b1e42b2",
+      "sha256": "0c55cc222f4233cf676e19a143fb700cc775252ccd8ff3749f49cf9b8bc4cb15",
       "executable": false
     },
     "src/easel/pipeline-provider.ts": {
@@ -2971,7 +2971,7 @@
       "executable": false
     },
     "src/easel/pipeline.ts": {
-      "sha256": "917776f854ab77b087f2995837eab3aa7f3434870b47e103526691e6e316e3c8",
+      "sha256": "f2ec9dc790a4e43c284c86b347aff126fa51f176792f432e04070f5be0305633",
       "executable": false
     },
     "src/easel/plaid-connection.ts": {

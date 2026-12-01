@@ -194,6 +194,7 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   const comparable=(r:Data|undefined)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined}}:r
   return JSON.stringify(canonical(comparable(before)))===JSON.stringify(canonical(comparable(after)))?[]:[{origin,before:before??null,after:after??null}]
  })
+ const changed=changes.length>0 || !!csv && (sc.pipelineSources?.csv?.sourceDigest!==sourceDigest || sc.pipelineCoverageTargetCents!==coverageTargetCents)
  const material=(r:Data|null)=>r?{...r,id:undefined,pipeline:{...r.pipeline,nextExpectedAt:undefined,assumptionVersion:undefined}}:r
  const closedChangeOrigins=changes.filter(change=>sc.actualsThrough && (change.before?.start<=sc.actualsThrough || change.after?.start<=sc.actualsThrough) && JSON.stringify(canonical(material(change.before)))!==JSON.stringify(canonical(material(change.after)))).map(change=>change.origin)
  const nextExpectedAt=provider==='csv'?null:text(b.nextExpectedAt,'Next expected CRM update',40)
@@ -205,22 +206,26 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
  if(op==='preview')return result
  const {source:_inventory,changes:_changes,bookings:_bookings,impacts:_impacts,...metadata}=result
  if(op==='stage'){
-  if(provider!=='csv'){
+  if(csv){
+   // Keep the accepted review available as the before-image for journal undo.
+   put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,digest:fingerprint,status:changed?'pending':'staged',stagedBy:c.x.actor.email,stagedAt:c.now})
+  }else{
    const connection=get(c.s,'connection',pipelineId(provider))
    put(c.s,'connection',connection.id,{...connection,latestSourceDigest:sourceDigest,pendingRaw:connection.sourceDigest!==sourceDigest})
+   put(c.s,'pipeline-review',id,boundedReview({...metadata,status:changes.length?'pending':'accepted',stagedBy:c.x.actor.email,stagedAt:c.now,acceptedSource:prior?.acceptedSource??null,history:reviewHistory(prior)}))
   }
-  put(c.s,'pipeline-review',id,boundedReview({...metadata,status:changes.length?'pending':'accepted',stagedBy:c.x.actor.email,stagedAt:c.now,acceptedSource:prior?.acceptedSource??null,history:reviewHistory(prior)}))
-  c.activity.push({action:'pipeline-staged',record:id,scenario:sc.id,detail:{sourceDigest,changes:changes.length}})
+  c.activity.push({action:'pipeline-staged',record:id,scenario:sc.id,detail:{provider,sourceDigest,changes:changes.length}})
   return result
  }
  requireThat(b.digest===fingerprint,'CRM, assumptions or plan changed since preview; review again',409)
- const reviewMatches=prior?.digest===fingerprint && (prior.status==='pending'||!changes.length)
- requireThat(reviewMatches || (provider!=='csv'&&!changes.length),'Stage the exact source changes before accepting them',409)
- if(changes.length)text(b.reason,'Finance source-review reason',2000)
+ const staged=find(c.s,'pipeline-observation',id)
+ const reviewMatches=prior?.digest===fingerprint && (prior.status==='pending'||!changed)
+ requireThat(csv?staged?.digest===fingerprint || reviewMatches:reviewMatches || !changed,'Stage the exact source changes before accepting them',409)
+ if(changed)text(b.reason,'Finance source-review reason',2000)
  requireThat(!closedChangeOrigins.length || b.reviewedClosedChanges===true,'Explicitly review the closed-period CRM changes before applying their future planning effects; accepted actuals and captures remain fixed',409)
  if(closedChangeOrigins.length)c.activity.push({action:'pipeline-restatement-reviewed',record:id,scenario:sc.id,detail:{sourceDigest,origins:closedChangeOrigins,actualsThrough:sc.actualsThrough,reason:b.reason,acceptedActualsAndCapturesUnchanged:true}})
  const beforeImport=new Map(c.s),activityBefore=c.activity.length
- if(changes.length){
+ if(changed){
   const accepted=prior?.acceptedSource as PipelineSource|undefined
   for(const observed of [accepted,source].filter(Boolean) as PipelineSource[])for(const deal of observed.deals.filter(d=>!d.closed)){
    const stage=(observed===source?built.assumptions:prior?.assumptions)?.stages.find((s:Data)=>s.id===deal.stage)
@@ -239,14 +244,14 @@ export async function pipelinePull(c: Context, env: Bindings, op: string, b: Dat
   requireThat(target>0,'Quarterly pipeline target must be positive')
   const current=get(c.s,'scenario',sc.id)
   put(c.s,'scenario',sc.id,{...current,pipelineCoverageTargetCents:target,pipelineSources:{...current.pipelineSources,[provider]:{sourceDigest,observedAt:c.now,nextExpectedAt,rows:source.deals.length}}})
-  if(!changes.length && current.pipelineCoverageTargetCents!==target)bump(c,get(c.s,'scenario',sc.id),'pipeline-target-saved',id,{targetCents:target})
+  if(!changed && current.pipelineCoverageTargetCents!==target)bump(c,get(c.s,'scenario',sc.id),'pipeline-target-saved',id,{targetCents:target})
  }
  put(c.s,'pipeline-review',id,boundedReview({...metadata,status:'accepted',acceptedSource:source,acceptedBy:c.x.actor.email,acceptedAt:c.now,resultingRevision:get(c.s,'scenario',sc.id).revision,history:prior?.status==='accepted'?reviewHistory(prior):prior?.history??[]}))
  put(c.s,'pipeline-observation',id,{scenario:sc.id,provider,sourceDigest,status:'accepted',observedAt:c.now,acceptedBy:c.x.actor.email})
  if(provider!=='csv')put(c.s,'connection',pipelineId(provider),{...get(c.s,'connection',pipelineId(provider)),lastRefresh:c.now,nextExpectedAt,sourceDigest,latestSourceDigest:sourceDigest,pendingRaw:false,rowCount:source.deals.length,error:null,rateLimit:null})
  c.activity.push({action:'pipeline-refresh',record:id,scenario:sc.id,detail:{sourceDigest,assumptionDigest,changes:changes.length}})
- const acceptedResult={...result,unchanged:!changes.length}
- if(changes.length)return {pipelineStep:await startPipelineImport(c,beforeImport,activityBefore,sc.id,provider,acceptedResult)}
+ const acceptedResult={...result,unchanged:!changed}
+ if(changed)return {pipelineStep:await startPipelineImport(c,beforeImport,activityBefore,sc.id,provider,acceptedResult)}
  return acceptedResult
 }
 

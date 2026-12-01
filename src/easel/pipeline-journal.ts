@@ -8,7 +8,7 @@ import { pipelineAuthority } from './pipeline-connection'
 import { bump } from './plan'
 import { scenarioAccess } from './scenario-access'
 import { actorAuthority, importAudit } from './audit-write'
-import { all, get, put, requireThat, uid, type Data, type Row, type State } from './types'
+import { all, get, put, remove, requireThat, uid, type Data, type Row, type State } from './types'
 
 const NAMESPACE='easel-crm-pipeline'
 const sql=(sql:string,...params:unknown[]):D1Sql=>({sql,params})
@@ -121,8 +121,8 @@ export async function pipelineJournal(c:Context,op:string,b:Data):Promise<KitSte
  if(op==='resume'){requireThat(entry.status==='importing','This pipeline import is not pending',409);return {result:{},kit:()=>resumeD1Import(job.id,ctx),record:(after,outcome)=>finish(after,entry.id,outcome)}}
  requireThat(op==='undo','Unknown pipeline journal action',404)
  requireThat(['accepted','undoing'].includes(entry.status),'Only an accepted pipeline import can be undone',409)
- const latest=all(c.s,'pipeline-import').filter(i=>i.scenario===entry.scenario&&i.provider===entry.provider&&i.status==='accepted').sort((a,b)=>b.acceptedRevision-a.acceptedRevision)[0]
- requireThat(entry.status==='undoing'||latest?.id===entry.id,'Undo the latest pipeline import first',409)
+ const accepted=all(c.s,'pipeline-import').filter(i=>i.scenario===entry.scenario&&i.provider===entry.provider&&i.status==='accepted').sort((a,b)=>b.acceptedRevision-a.acceptedRevision)
+ requireThat(entry.status==='undoing'||accepted[0]?.id===entry.id,'Undo the latest pipeline import first',409)
  requireThat(!sc.actualsThrough||![...entry.before,...entry.after].some((r:Row)=>r.value.start<=sc.actualsThrough),'This pipeline import touches a closed period; accept a reviewed correction instead of undoing',409)
  requireThat(sc.pipelineCoverageTargetCents===entry.result.assumptions.coverageTargetCents,'The pipeline target changed after import; undo cannot overwrite a later finance edit',409)
  const current=rawRows(c.s,sc.id,entry.provider)
@@ -137,7 +137,18 @@ export async function pipelineJournal(c:Context,op:string,b:Data):Promise<KitSte
   else delete sources[entry.provider]
   put(after.s,'scenario',sc.id,{...current,pipelineSources:sources,pipelineCoverageTargetCents:original?.pipelineCoverageTargetCents})
   const previousReview=entry.patch.find((p:Data)=>p.row.kind==='pipeline-review')?.before?.value
-  put(after.s,'pipeline-review',`${sc.id}:${entry.provider}`,{...previousReview,scenario:sc.id,provider:entry.provider,status:'pending',departments:[...new Set(entry.before.map((r:Row)=>r.value.department))],reason:entry.provider==='csv'?'Import undone; review a fresh CRM CSV before using this scenario':'Import undone; review the current CRM source before using this scenario'})
+  const reviewId=`${sc.id}:${entry.provider}`
+  if(entry.provider==='csv'){
+   // Earlier jobs staged in the review itself. Recover their accepted mapping
+   // from the preceding journal when the before-image is a staged draft.
+   const priorJob=accepted.find(i=>i.acceptedRevision<entry.acceptedRevision&&i.result.sourceDigest===sources.csv?.sourceDigest)
+   const restored=previousReview?.status==='accepted'?previousReview:priorJob?.patch.find((p:Data)=>p.row.kind==='pipeline-review')?.row.value
+   if(restored)put(after.s,'pipeline-review',reviewId,restored)
+   else remove(after.s,'pipeline-review',reviewId)
+   remove(after.s,'pipeline-observation',reviewId)
+  }else{
+   put(after.s,'pipeline-review',reviewId,{...previousReview,scenario:sc.id,provider:entry.provider,status:'pending',departments:[...new Set(entry.before.map((r:Row)=>r.value.department))],reason:'Import undone; review the current CRM source before using this scenario'})
+  }
   put(after.s,'pipeline-import',entry.id,{...get(after.s,'pipeline-import',entry.id),status:'undone',undoneAt:after.now,undoneBy:after.x.actor.email})
   bump(after,get(after.s,'scenario',sc.id),'pipeline-import-undone',entry.id,{provider:entry.provider,job:job.id})
   return {import:{id:entry.id,status:'undone'},job:{id:job.id,state:outcome.state}}
