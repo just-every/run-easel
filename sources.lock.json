@@ -2587,7 +2587,7 @@
       "executable": false
     },
     "src/easel/headcount.ts": {
-      "sha256": "2b8457d499e90ef206810e3a35b6fe1840e59fc11d98811a34d712e041d48fc1",
+      "sha256": "37f66e7919fba4c561303b97ada6cee1a513337cb67c8432fb562d749bb4d5d6",
       "executable": false
     },
     "src/easel/history-budget.ts": {
@@ -6475,7 +6475,7 @@
       "executable": false
     },
     "tests/entities.test.mjs": {
-      "sha256": "ae12aac70bcb25847cc27fdeaf12b0ad4922614fa11e80458bc5b7c93e8a33f8",
+      "sha256": "3be55a215295fe033368508464dbd1be898091b37eb7d3ed53cb812c96de739b",
       "executable": false
     },
     "tests/erasure-browser.mjs": {

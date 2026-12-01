@@ -6,7 +6,7 @@ import type { Context } from './context'
 import { calculate } from './engine'
 import { datePeriod } from './fiscal-calendar'
 import { scopedReader } from './group-projections'
-import { model, workspace } from './model'
+import { model } from './model'
 import { addMonths } from './months'
 import { reconcilePayroll } from './payroll-reconciliation'
 import { frozenModel } from './reforecasts'
@@ -25,11 +25,11 @@ export async function headcountView(c: Context, scenario: string) {
  const batches = new Set(imports.map(i => i.destination))
  const runs = all(c.s,'payroll-run').filter(r => batches.has(r.batch))
  const payrollReconciliation = await reconcilePayroll(c, scenario, runs)
+ const m = sc.status === 'frozen' ? await frozenModel(c,sc) : model(c.s,scenario)
  // The scoped Overview reads authorized comparison totals. The existing
  // headcount projection still requires the unrestricted planning audience.
- if (scopedReader(c.x)) return {scenario,currency:workspace(c.s).currency,source:null,months:[],history:[],positions:[],payrollReconciliation}
+ if (scopedReader(c.x)) return {scenario,currency:m.workspace.currency,source:null,months:[],history:[],positions:[],payrollReconciliation}
  const sourceHold=sourceGuardBlock(c,sc)
- const m = sc.status === 'frozen' ? await frozenModel(c,sc) : model(c.s,scenario)
  // Compare planned cost, even where the working forecast now uses closed actuals.
  const calculation = calculate({...m,inputs:{...m.inputs,formula:[]},scenario:{...m.scenario,actualsThrough:null}})
  const positions = m.inputs.position

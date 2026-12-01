@@ -80,6 +80,7 @@ test('ENTITY-001 local entity plans translate independently and eliminate review
  assert.equal(ownPlan.calculation.profit[0].revenue, 10000)
  assert.doesNotMatch(JSON.stringify(ownPlan.calculation), /originId|annualSalary|holder/)
  await h.get(`/api/easel/scenario/${subsidiary.id}`, viewer, 404)
+ await h.get(`/api/easel/headcount/${subsidiary.id}`, viewer, 404)
  await h.get(`/api/easel/scenario/${subsidiaryVersion.id}`, viewer, 404)
  assert.ok(!(await h.get('/api/easel/state', viewer)).scenarios.some(s => s.id === subsidiary.id))
  const restricted = await h.get(path, viewer)
@@ -92,6 +93,8 @@ test('ENTITY-001 local entity plans translate independently and eliminate review
  await h.get(path, viewer, 403)
  assert.equal((await h.mf.dispatchFetch(h.origin+path+'/workbook',{headers:{cookie:viewer}})).status,403)
  assert.equal((await h.get(`/api/easel/scenario/${parent.id}`, viewer)).calculation.profit[0].revenue, 10000)
+ const people = await h.get(`/api/easel/headcount/${parent.id}`, viewer)
+ assert.equal(people.currency, 'CAD', 'Scoped payroll reconciliation uses the entity currency')
  await h.command('member', { email: 'synthetic-entity-reader@example.test', name: 'Canadian reader', role: 'viewer', groupOnly: false, dimensionMembers: { [from.dimension]: [from.member] } })
  // A later source edit invalidates the reviewed rule rather than silently exceeding its source amount.
  await h.command('revenue', { ...charge, id: charge.id, scenario: parent.id, rate: '50', startVolume: '1', growthPercent: '0' })
