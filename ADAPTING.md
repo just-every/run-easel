@@ -29,6 +29,10 @@ times.
   and `/app`, then visit `/signin` in the same browser. The owner link admits
   that browser to local sign-in.
 
+Stage the intended branding and theme changes and regenerate the
+[source lock](AGENTS.md#contract-projections-and-source-integrity) before
+running the seed checks on your adaptation.
+
 ## Classify and export plan inputs
 
 Use a department for **who owns the budget** and a dimension for **what kind
@@ -45,9 +49,10 @@ list of members.
    reports → Save input dimensions**. Untagged amounts appear as **Unassigned**.
 3. In **Dimension planning and reports**, choose **Report dimension** to list
   its rollups. Type part of a label in **Search report members** to narrow the
-  selector, then choose the matching **Report member**. **Download dimension report Excel** uses
-   the same scenario, dimension and member. The member sheet has the rollups
-   and the `Cells` sheet contains the source amounts in minor currency units.
+  selector, then choose the matching **Report member**. **Download dimension
+  report Excel** uses the same scenario, dimension and member. The member sheet
+  has the rollups and the `Cells` sheet contains the source amounts in minor
+  currency units.
 
 Agents working through the authenticated HTTP API can use the
 [dimensions commands and report endpoints](API.md#custom-dimensions-and-account-hierarchies).

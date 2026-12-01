@@ -128,7 +128,7 @@ try {
  const categoryRows = book.getWorksheet('Service category')
  const january = new Map()
  categoryRows.eachRow((row, rowNumber) => {
-  if (rowNumber > 1) january.set(row.getCell(1).value, row.getCell(2).value.result)
+  if (rowNumber > 1) january.set(row.getCell(1).value, row.getCell(2).result)
  })
  assert.equal(january.get('Storm response'), 470000)
  assert.equal(january.get('Contract maintenance'), 0)
