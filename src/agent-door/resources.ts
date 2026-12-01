@@ -1,12 +1,13 @@
 import type { ResourceDefinition } from '../modules/agent-door/index.ts'
 import { nativeAction, recordClasses } from './native.ts'
 import type { Data } from '../easel/types'
+import { proposalUri } from '../easel/proposal-events'
 
 const families = ['scenarios', 'proposals'] as const
 
 export function scenarioLink(record: Data) {
- const family = record.kind === 'proposal' ? 'proposals' : 'scenarios'
- return { uri: `easel://${family}/${encodeURIComponent(record.id)}`, name: String(record.name ?? 'Scenario') }
+ const uri = record.kind === 'proposal' ? proposalUri(record.id) : `easel://scenarios/${encodeURIComponent(record.id)}`
+ return { uri, name: String(record.name ?? 'Scenario') }
 }
 
 /** Resource contents use the native view, erasure projection and live read fence. */

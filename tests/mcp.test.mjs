@@ -115,7 +115,7 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const init = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'public-door-client', version: '1' } })
  assert.equal(init.status, 200)
  assert.equal(init.body.result.protocolVersion, '2025-11-25')
- assert.deepEqual(init.body.result.capabilities.resources, { subscribe: false, listChanged: false })
+ assert.deepEqual(init.body.result.capabilities.resources, { subscribe: true, listChanged: false })
  const templates = (await rpc('resources/templates/list')).body.result.resourceTemplates
  assert.deepEqual(templates.map(item => item.uriTemplate).sort(), ['easel://proposals/{id}', 'easel://scenarios/{id}'])
  const workbook = new ExcelJS.Workbook()

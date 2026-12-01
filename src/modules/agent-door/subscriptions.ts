@@ -33,7 +33,7 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (value: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`))
-      const notify = (method: string, params: object) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: meta } })
+      const notify = (method: string, params: object, eventId?: string) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: { ...meta, ...(eventId ? { 'com.runeditrun/eventId': eventId } : {}) } } })
       const close = () => {
         if (stopped) return
         stopped = true
@@ -54,7 +54,7 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
           for (const row of rows) {
             cursor = row.sequence
             const event: AgentEvent = JSON.parse(row.event)
-            if (uris.includes(event.uri) && await person.scopes.includes('events:read') && await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri })
+            if (uris.includes(event.uri) && person.scopes.includes('events:read') && await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri }, event.id)
           }
           if (filter.toolsListChanged) {
             const next = await listed()

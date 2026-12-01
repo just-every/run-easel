@@ -9,9 +9,22 @@
     "audit",
     "idempotency",
     "prompts",
-    "resources"
+    "resources",
+    "events",
+    "subscriptions"
   ],
   "tools": [
+    {
+      "name": "easel.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
+      ]
+    },
     {
       "name": "easel.calculations.status",
       "scope": "planning:read",
@@ -1064,6 +1077,21 @@
       "expect": [
         {
           "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "list-events",
+      "tool": "easel.events.list",
+      "args": {
+        "limit": 100
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
         }
       ]
     }

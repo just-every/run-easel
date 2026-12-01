@@ -18,7 +18,7 @@ export async function agentResponse(request: Request, original: Bindings) {
  const env = runtimeBindings(original), trust = doorTrust(env)
  if (businessPath) return createBusinessSettings({ db: env.DB, trust: env.RER_BUSINESS_TRUST, business: { settings: 1, values: ['display_name'], team: { roles: { admin: 'admin', member: 'member' } } }, team: operatorAuth(env).businessTeam }).handle(request)
  const door = createAgentDoor({ seed: 'easel', name: 'Easel', specialist, db: env.DB, origin: env.AUTH_ORIGIN, trust,
-  capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'resources'], prompts: planningPrompts, limits: agentLimits,
+  capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'resources', 'events', 'subscriptions'], prompts: planningPrompts, limits: agentLimits,
   people: easelPeople(env, !!trust), tools: planningTools(), resources: planningResources(), notTools, paths: ['/api/easel/mcp'],
   currentScopes: async principal => { try { return scopesFor((await nativeContext({ ...principal, db: env.DB })).x.actor) } catch { return [] } },
   localCredentials: request => localCredential(request, env),

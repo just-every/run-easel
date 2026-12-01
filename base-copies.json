@@ -3061,7 +3061,21 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/agent-door/events.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
+        "src/modules/agent-door/subscriptions.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
+      },
+      "acknowledged": {
+        "src/modules/agent-door/events.ts": {
+          "sha256": "ce4e2bd3383003f8012210909a18e05a97a1f429b3ec3d43442f71525b8440bf",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/subscriptions.ts": {
+          "sha256": "9c91fea107ead8c9f04cfe96633447e4465eca5900e81ee785f2bda5be5dbaf4",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/business-settings",
