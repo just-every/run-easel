@@ -5,7 +5,9 @@ import { base64 } from './kit'
 import { moveContext, MOVE_NAMESPACE, structureAssumptions } from './move-journal'
 import { moveIdentityMapping } from './move-identities'
 import { mapMove } from './move-mapping'
+import { workspace } from './model'
 import { parseAdaptive } from './move-adaptive'
+import { parseOraclePlanning } from './move-oracle-planning'
 import { parseTabular } from './move-tabular'
 import { moveBytes, type MoveArtifact } from './move-source'
 import { filterCalculation } from './views'
@@ -13,26 +15,39 @@ import { all, choice, find, get, put, requireThat, text, type Data } from './typ
 
 export async function previewMove(c: Context, b: Data) {
  requireMember(c.x)
- const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment'] as const, 'an export provider')
+ const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment','oracle-planning'] as const, 'an export provider')
  requireThat(Array.isArray(b.files) && b.files.length > 0 && b.files.length <= 40, 'Choose between 1 and 40 export files')
  const files = b.files as MoveArtifact[]
  for (const file of files) file.name = text(file.name, 'Export filename', 200)
  requireThat(new Set(files.map(f=>f.name)).size === files.length, 'Export filenames must be unique')
  const originals = files.map(f=>({file:f,bytes:moveBytes(f)}))
  requireThat(originals.reduce((n,f)=>n+f.bytes.length,0) <= 6_000_000, 'Split export bundles larger than 6 MB')
- const source = provider === 'adaptive' ? await parseAdaptive(files,b.options ?? {}) : await parseTabular(provider,files,b.options ?? {})
+ const options = b.options ?? {}
+ const mapping = b.mapping ?? {}
+ const identity = sha256(canonicalJson({provider,artifacts:originals.map(({file:{text:_text,base64:_base64,...context},bytes})=>({...context,sha256:sha256(bytes)})),options,mapping}))
+ let source, sourceIdentity = identity, oracleCsvHashes: string[] | undefined
+ if (provider === 'oracle-planning') {
+  const currency = workspace(c.s).currency
+  requireThat(options.currency === currency, `Choose an Oracle export in the company's reporting currency (${currency})`)
+  const parsed = await parseOraclePlanning(originals,options)
+  source = parsed.source
+  oracleCsvHashes = parsed.csvHashes
+  sourceIdentity = sha256(canonicalJson({provider, csvHashes:oracleCsvHashes}))
+  const alreadyImported = new Set(all(c.s,'move-import').filter(row=>!['undone','failed'].includes(row.status)).flatMap(row=>row.oracleCsvHashes ?? []))
+  requireThat(!oracleCsvHashes.some(hash=>alreadyImported.has(hash)), 'This Oracle CSV is already imported or awaiting continuation; continue it or undo it first',409)
+ } else {
+  source = provider === 'adaptive' ? await parseAdaptive(files,options) : await parseTabular(provider,files,options)
+ }
  requireThat(source.versions.length && source.data.length, 'The export needs versions and monthly account data')
  requireThat(source.data.length <= 5000 && source.personnel.length <= 2000, 'Split this export into smaller version bundles')
- const mapping = b.mapping ?? {}
- const identity = sha256(canonicalJson({provider,artifacts:originals.map(({file:{text:_text,base64:_base64,...context},bytes})=>({...context,sha256:sha256(bytes)})),options:b.options ?? {},mapping}))
- const id = `move-${identity.slice(0,24)}`, destination = `incumbent:${identity.slice(0,24)}`
+ const id = `move-${sourceIdentity.slice(0,24)}`, destination = `incumbent:${sourceIdentity.slice(0,24)}`
  const prior = find(c.s,'move-import',id)
  requireThat(!prior || ['undone','failed'].includes(prior.status),'This export is already imported or awaiting continuation; continue it or undo it first',409)
  const mapped = mapMove(source,c.s,mapping,id,c.x.actor.email,provider)
  const artifacts = originals.map(({file,bytes})=>({name:file.name,sha256:sha256(bytes),size:bytes.length,original:{status:'available' as const,base64:base64(bytes)}}))
  const detailed = c.x.role === 'finance' && c.x.payDetail
  if (detailed) {
-  const identities = moveIdentityMapping(mapped.state,source,files,artifacts,mapping,b.options ?? {},provider,destination,mapped.positions)
+  const identities = moveIdentityMapping(mapped.state,source,files,artifacts,mapping,provider === 'oracle-planning' ? {} : options,provider,destination,mapped.positions)
   mapped.records.push({kind:'move-personnel-mapping',id:`${id}:identities`,value:identities,location:'reviewed-personnel-associations'})
  }
  // Binding current assumptions and target rows makes a stale review fail before writing.
@@ -49,7 +64,7 @@ export async function previewMove(c: Context, b: Data) {
  })
  const safe = {id,provider,versions,ready,files:artifacts.map(({name,size,sha256})=>({name,size,sha256}))}
  const result = detailed ? {...safe,created:mapped.created,unresolved:mapped.unresolved,unmapped:mapped.unmapped,reconciliation:mapped.reconciliation,positions:mapped.positions,fingerprint:plan!.fingerprint,counts:plan!.counts} : safe
- return {id,destination,provider,ctx,plan,fingerprint:plan?.fingerprint,ready,mapped,result,artifacts}
+ return {id,destination,provider,ctx,plan,fingerprint:plan?.fingerprint,ready,mapped,result,artifacts,oracleCsvHashes}
 }
 
 export async function moveImport(c: Context, op: string, b: Data): Promise<KitStep | undefined> {
@@ -64,7 +79,7 @@ export async function moveImport(c: Context, op: string, b: Data): Promise<KitSt
   const prior = find(c.s,'move-import',p.id)
   requireThat(!prior || ['undone','failed'].includes(prior.status), 'This export is already imported',409)
   const attempt = (prior?.attempt ?? 0)+1
-  put(c.s,'move-import',p.id,{destination:p.destination,provider:p.provider,files:p.artifacts.map(({name,sha256})=>({name,sha256})),scenarios:p.mapped.scenarios,rows:p.mapped.records.length,assumptions:structureAssumptions(c,p.destination),status:'importing',attempt,createdBy:c.x.actor.email,createdAt:c.now,unmapped:p.mapped.unmapped,reconciliation:p.mapped.reconciliation,created:p.mapped.created})
+  put(c.s,'move-import',p.id,{destination:p.destination,provider:p.provider,files:p.artifacts.map(({name,sha256})=>({name,sha256})),scenarios:p.mapped.scenarios,rows:p.mapped.records.length,assumptions:structureAssumptions(c,p.destination),status:'importing',attempt,createdBy:c.x.actor.email,createdAt:c.now,unmapped:p.mapped.unmapped,reconciliation:p.mapped.reconciliation,created:p.mapped.created,...(p.oracleCsvHashes ? {oracleCsvHashes:p.oracleCsvHashes} : {})})
   c.activity.push({action:'move-import-started',record:p.id,detail:{provider:p.provider,scenarios:p.mapped.scenarios}})
   return {result:{},kit:async()=>{
    const job = await createD1ImportJob(p.plan!,{...p.ctx,reviewedFingerprint:p.fingerprint!,operationKey:`${p.fingerprint}:${attempt}`})

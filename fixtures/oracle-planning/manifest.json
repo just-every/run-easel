@@ -1,0 +1,24 @@
+{
+  "provider": "oracle-planning",
+  "options": {
+    "cube": "Plan1",
+    "currency": "USD",
+    "pov": ["HSP_View", "Year", "Scenario", "Version", "Entity", "Product", "Company"],
+    "fixed": { "HSP_View": "BaseData", "Product": "P_000", "Company": "Nordik" },
+    "fiscalYears": { "FY27": "2026-07" }
+  },
+  "mapping": {
+    "levels": {
+      "Ventes Québec": "create",
+      "Ingénierie": "create"
+    },
+    "accounts": {
+      "4000": { "name": "Subscription revenue", "type": "revenue" },
+      "4020": { "name": "Services revenue", "type": "revenue" },
+      "5100": { "name": "Cloud hosting", "type": "cost-of-sales" },
+      "6200": { "name": "Software and tools", "type": "operating-expense" },
+      "6250": { "name": "Travel", "type": "operating-expense" },
+      "6290": { "name": "Vendor credits", "type": "operating-expense" }
+    }
+  }
+}
