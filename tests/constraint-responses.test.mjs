@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
+import { restoreModelRecords } from './restore-flow.mjs'
 
 test('AGENT-001 AGENT-002 a promoted change that breaks the cash floor opens one decision item that cites its causes, and the agent offers three recalculated responses from adjustable levers only', async t => {
  const h = await harness(); t.after(() => h.close())
@@ -158,6 +159,34 @@ test('AGENT-002 finance gets the smallest feasible credit draw with its interest
  assert.deepEqual(after.calculation.financing, draft.calculation.financing)
  assert.deepEqual(after.calculation.cash, draft.calculation.cash)
  assert.equal((await h.get('/api/easel/constraints')).items.find(i => i.id === item.id).status, 'cleared')
+ await restoreModelRecords(h, ['lever', 'decision-item', 'scenario', 'debt'])
+})
+
+test('AGENT-002 finds the smallest credit draw even when the floor is thousands of increments away', async t => {
+ const h = await harness(); t.after(() => h.close())
+ await h.command('workspace', { name: 'Fine draw increments', currency: 'USD', fiscalYearStart: 1, planStart: '2026-01' })
+ const department = await h.command('department', { name: 'Operations' })
+ const expense = await h.command('line', { name: 'Operating costs', type: 'operating-expense' })
+ const budget = (await h.get('/api/easel/state')).scenarios[0]
+ await h.command('scenario-cash', { scenario: budget.id, basis: 'estimate', opening: '0', collectionLag: 0, paymentLag: 0 })
+ await h.command('expense', { scenario: budget.id, name: 'Vendor bill', department: department.id, line: expense.id, kind: 'one-off', start: '2026-11', amount: '10000' })
+ const facility = await h.command('debt', { scenario: budget.id, name: 'Revolver', debtKind: 'credit', department: department.id, line: expense.id, start: '2026-01', maturity: '2027-01', limit: '20000', annualRate: '12' })
+ const budgetView = await h.get(`/api/easel/scenario/${budget.id}`)
+ const { forecast } = await h.command('approve-budget', { scenario: budget.id, revision: budgetView.scenario.revision })
+ await h.command('cash-constraints', { floor: '0', runwayMinimum: '0' })
+ const { items } = await h.get('/api/easel/constraints')
+ const item = items.find(i => i.constraint === 'cash-floor')
+ await h.command('lever-save', { kind: 'credit-draw', scenario: forecast.id, origin: facility.originId, increment: '1', cap: '20000' })
+
+ const { responses: [response] } = await h.command('constraint-respond', { item: item.id, revision: forecast.revision })
+ // $10,204 would lose $204.08 to two interest payments and leave cash below zero.
+ assert.equal(response.levers[0].level, 1020500)
+ assert.equal(response.levers[0].month, '2026-11')
+ assert.equal(response.cost.additionalInterestCents, 20410)
+ assert.equal(response.newLowestCash.closingCents, 0) // Months before the bill close at zero.
+ assert.ok(response.moved.some(cell => cell.month === '2026-12' && cell.before === 0 && cell.after === 10205))
+ const draft = await h.get(`/api/easel/scenario/${response.proposal}`)
+ assert.equal(draft.calculation.cash.at(-1).closing, 90)
 })
 
 test('Native covenant and department breaches cite exact gaps, notify once and clear without editing the forecast', async t => {

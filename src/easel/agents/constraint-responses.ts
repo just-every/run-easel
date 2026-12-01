@@ -20,14 +20,11 @@ import { CONSTRAINTS } from './constraint-watch'
 const MAX_EVALUATIONS = 700, MAX_RESPONSES = 5, WANT = 3
 const KINDS = ['revenue', 'position', 'expense', 'debt'] as const
 
-type Level = { lever: Data; level: number; draw?: DrawWindow }
+type Candidate = { lever: Data; draw?: DrawWindow; boundByCashGap?: boolean }
+type Level = Candidate & { level: number }
 type Found = { levels: Level[]; calc: Calculation; changes: string[]; load: number }
 
-function* grid(lever: Data) {
- const step = ['hire-start', 'credit-draw'].includes(lever.kind) ? 1 : 5
- for (let n = step; n <= lever.max; n += step) yield n
- if (lever.max % step !== 0) yield lever.max
-}
+const incrementsToCover = (gap: number, increment: number) => Number((BigInt(gap) + BigInt(increment) - 1n) / BigInt(increment))
 const revenue = (calc: Calculation, months: string[]) => calc.profit.filter(p => months.includes(p.month)).reduce((n, p) => n + p.revenue, 0)
 const interestChange = (before: Calculation, after: Calculation, firstOpen: string) => (after.financing?.totals ?? []).reduce((sum, m, i) => sum + (m.month >= firstOpen ? m.interest - (before.financing?.totals[i]?.interest ?? 0) : 0), 0)
 const cellAmounts = (calc: Calculation) => new Map(calc.cells.map(cell => [`${cell.line}|${cell.department}|${cell.month}`, cell.amount]))
@@ -75,7 +72,7 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
  const baseCalc = ev.run({}), futureMonths = baseCalc.months.filter(m => m >= firstOpen)
  const baseConstraints = constraints(c, baseCalc, forecast)
  const firstBreach = [baseConstraints.floorBreach, baseConstraints.runwayBreach].flatMap(breach => breach ? [breach.month] : []).sort()[0]
- const usable = levers(c).flatMap((lever): Omit<Level, 'level'>[] => {
+ const usable = levers(c).flatMap((lever): Candidate[] => {
   if (lever.kind !== 'credit-draw') return applyLever(baseInputs, lever, 1, firstOpen) ? [{ lever }] : []
   if (lever.scenario !== forecast.id || !firstBreach) return []
   const debt = baseInputs.debt.find((row: Data) => row.originId === lever.origin && row.debtKind === 'credit')
@@ -87,23 +84,41 @@ export async function constraintCommands(c: Context, op: string, b: Data): Promi
   const max = Number(BigInt(available) / BigInt(lever.incrementCents))
   const draw = { month, months: baseCalc.months, currency: baseCalc.currency }
   const bounded = { ...lever, max }
-  return applyLever(baseInputs, bounded, 1, firstOpen, draw) ? [{ lever: bounded, draw }] : []
+  if (!applyLever(baseInputs, bounded, 1, firstOpen, draw)) return []
+  return [{ lever: bounded, draw, boundByCashGap: debt.amortization === 'interest-only' && !ev.model.inputs['tax-policy']?.length }]
  })
  requireThat(usable.length > 0, 'Mark at least one input that can still change this forecast as an adjustable lever', 409)
  let evaluations = 0
- const attempt = (levels: Level[]): Found | null => {
+ const attempt = (levels: Level[]) => {
   evaluations++
   let inputs = baseInputs; const changes: string[] = []
   for (const { lever, level, draw } of levels) { const applied = applyLever(inputs, lever, level, firstOpen, draw); if (!applied) return null; inputs = applied.inputs; changes.push(applied.change) }
   const calc = ev.run(inputs)
-  return restored(constraints(c, calc, forecast)) ? { levels, calc, changes, load: levels.reduce((n, l) => n + mulDiv(l.level, 10000, l.lever.max), 0) } : null
+  return { calc, changes }
  }
- const firstRestoring = (candidate: Omit<Level, 'level'>, other?: Level) => {
-  for (const level of grid(candidate.lever)) {
-   if (evaluations >= MAX_EVALUATIONS) break
+ const firstRestoring = (candidate: Candidate, other?: Level): Found | null => {
+  const { lever } = candidate
+  const step = ['hire-start', 'credit-draw'].includes(lever.kind) ? 1 : 5
+  const increment = candidate.boundByCashGap ? lever.incrementCents : 0
+  // Without tax offsets or amortization, extra borrowing can improve closing
+  // cash by at most its own amount. Interest only increases and so do repayments.
+  let level = increment && !other ? Math.max(1, incrementsToCover(baseConstraints.floorBreach?.gapCents ?? 0, increment)) : Math.min(step, lever.max)
+  while (level <= lever.max && evaluations < MAX_EVALUATIONS) {
    const option = { ...candidate, level }
-   const result = attempt(other ? [other, option] : [option])
-   if (result) return result
+   const levels = other ? [other, option] : [option]
+   const result = attempt(levels)
+   if (result) {
+    const check = constraints(c, result.calc, forecast)
+    if (restored(check)) return { ...result, levels, load: levels.reduce((n, l) => n + mulDiv(l.level, 10000, l.lever.max), 0) }
+    if (increment) {
+     level += Math.max(1, incrementsToCover(check.floorBreach?.gapCents ?? 0, increment))
+     continue
+    }
+   }
+   // Additional principal can only make an invalid interest-only schedule worse.
+   if (!result && increment) break
+   if (level === lever.max) break
+   level = Math.min(lever.max, level + step)
   }
   return null
  }
