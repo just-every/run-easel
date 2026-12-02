@@ -1,3 +1,4 @@
+import { hasFirstPlan } from './easel/first-run'
 import { enterpriseAuthConfig, enterpriseAuthHooks, samlConfig } from './easel/enterprise-identity/config'
 import { enterpriseIdentityResponse } from './easel/enterprise-identity/index'
 import { createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
@@ -74,7 +75,7 @@ export function operatorAuth(env: Bindings) {
  return createOperatorAuth({ hooks: enterpriseAuthHooks(env), db: env.DB, config: authConfig(env), mailSender: env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
-export async function authResponse(request: Request, original: Bindings, firstPlan?: () => Promise<boolean>): Promise<Response | null> {
+export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  if (url.pathname.startsWith('/auth/saml/') || url.pathname === '/scim/v2' || url.pathname.startsWith('/scim/v2/')) {
   const enterprise = await enterpriseIdentityResponse(request, env, operatorAuth(env))
@@ -108,6 +109,7 @@ export async function authResponse(request: Request, original: Bindings, firstPl
   } })(request))
  }
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+  const firstPlan = env.RER_DEMO !== '1' ? () => hasFirstPlan(env.DB) : undefined
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme, firstPlan })
   if (setup) return setup
  }

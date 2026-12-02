@@ -32,13 +32,13 @@ const worker = {
     if (agent) return agent
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
-    const firstPlan = content && env.RER_DEMO !== '1' ? () => hasFirstPlan(env.DB) : undefined
-    const auth = await authResponse(request, env, firstPlan)
+    const auth = await authResponse(request, env)
     if (auth) return auth
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
     const bindings = runtimeBindings(env)
-    const lobby = await lobbyResponse(request, bindings, identity, undefined, firstPlan ? request => operatorAuth(bindings).getSession(request) : undefined, firstPlan)
+    const firstPlan = env.RER_DEMO !== '1' ? () => hasFirstPlan(env.DB) : undefined
+    const lobby = await lobbyResponse(request, bindings, identity, undefined, request => operatorAuth(bindings).getSession(request), firstPlan)
     if (lobby) return lobby
     return dispatch(request, () => api.fetch(request, env, execution), async () => {
       const response = await start.fetch(request), headers = new Headers(response.headers)

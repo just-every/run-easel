@@ -11,12 +11,21 @@ const missingOpeningCash = 'Opening cash was not supplied during setup. Replace 
 function names(value: unknown, key: string, defaultName: string): string[] {
  if (value === undefined) return [defaultName]
  requireThat(Array.isArray(value) && value.length <= 50, `company.${key} must list up to 50 objects with names`)
- const unique = new Map<string, string>()
- for (const entry of value) {
-  const name = text(entry?.name, `company.${key} name`, 160)
-  if (!unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name)
- }
- return unique.size ? [...unique.values()] : [defaultName]
+ const provided = value.map(entry => text(entry?.name, `company.${key} name`, 160))
+ const reserved = new Set(provided.map(name => name.toLowerCase()))
+ const used = new Set<string>()
+ return provided.length ? provided.map(name => {
+  const distinct = used.has(name.toLowerCase()) ? availableName(name, reserved) : name
+  used.add(distinct.toLowerCase())
+  reserved.add(distinct.toLowerCase())
+  return distinct
+ }) : [defaultName]
+}
+
+function availableName(name: string, used: ReadonlySet<string>): string {
+ let distinct = name
+ for (let suffix = 2; used.has(distinct.toLowerCase()); suffix++) distinct = `${name} (${suffix})`
+ return distinct
 }
 
 export async function hasFirstPlan(db: D1Database): Promise<boolean> {
@@ -48,9 +57,7 @@ export async function applyFirstRun({ DB: db }: { DB: D1Database }, content: Fir
  for (const name of revenueLines) setup(context, 'line', { name, type: 'revenue' })
  const usedLineNames = new Set(revenueLines.map(name => name.toLowerCase()))
  for (const [name, payroll] of [['Operating expenses', false], ['Payroll', true]] as const) {
-  let distinctName: string = name
-  for (let suffix = 2; usedLineNames.has(distinctName.toLowerCase()); suffix++) distinctName = `${name} (${suffix})`
-  setup(context, 'line', { name: distinctName, type: 'operating-expense', payroll })
+  setup(context, 'line', { name: availableName(name, usedLineNames), type: 'operating-expense', payroll })
  }
  context.activity.push({
   action: 'first-run', record: budget.id, scenario: budget.id,

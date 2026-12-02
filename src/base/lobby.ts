@@ -96,7 +96,7 @@ export async function lobbyResponse(request: Request, bindings: LobbyBindings, i
   try {
     state = await setupState(bindings.DB, claimed)
     privateWorkspace = !!await firstPlan?.()
-    signedIn = state === 'claimed' && request.headers.has('cookie') && !!await session?.(request)
+    signedIn = privateWorkspace && state === 'claimed' && request.headers.has('cookie') && !!await session?.(request)
   } catch { return Response.json({ error: 'setup_unavailable' }, { status: 503, headers: base }) }
   const style = accentStyle(identity) + STYLE
   if (!hashes.has(style)) hashes.set(style, digest(style))

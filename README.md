@@ -57,8 +57,11 @@ Setup creates a working budget with the company’s revenue lines, departments,
 operating expenses and payroll lines. Without offers or departments, the first
 lines and departments are Revenue and Operations. Without a first fiscal month,
 the budget begins in January of the current year in the company’s time zone.
-Set the correct fiscal month before setup. Easel uses US, UK and Australian
-English date conventions, with US English as the default for other regions.
+Supply the fiscal month when known. Finance can correct the start month or
+accounting calendar in Settings while the initial budget is untouched. Easel
+uses US, UK and Australian English date conventions, with US English as the
+default for other regions. Repeated names receive numeric suffixes so each
+supplied offer and department has its own record.
 
 The public lobby identifies the private workspace and offers staff sign-in.
 The owner opens the working budget after signing in. Finance can add
@@ -66,7 +69,8 @@ department access under Settings → People and supply opening cash, planning
 assumptions and reconciled actuals through the normal planning and import
 flows. Offer prices and company directory entries do not become forecasts or
 access grants. The first budget and its setup activity are created together on
-an empty installation. Running setup again preserves the existing plan.
+an empty installation. Running setup again preserves the existing plan. Restore a backup into a fresh
+installation before running setup with company answers.
 
 ## Adapt Easel to your business
 

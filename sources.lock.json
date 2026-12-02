@@ -155,7 +155,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "aaaf05def7e5426202049af329d6bebc7af790f8b4a443422c8df44a6be7f35a",
+      "sha256": "5f89ddcf67ee501221c7163e8532e288e38c05fef61380b4ac1e989f77540d99",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -991,7 +991,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "685cbf71cacb0900141a792292f3655b9ec0687eb31104021c168b4cb2a2398d",
+      "sha256": "ae82ac2a04d418bddb00f81dec7781f5072efaabf22833809fd73ce8872fe043",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1863,7 +1863,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "ea58edfe5585428cd445c738f2732d24659c758ae0525e96cf4d259b6b987146",
+      "sha256": "59213dbd983ed4a26eb38b1e0fa4a5c62f00b0037dc76e59fc9672c3d785e3b6",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -1923,7 +1923,7 @@
       "executable": false
     },
     "src/base/lobby.ts": {
-      "sha256": "c6646a8332f9d97bcb9d0d8cbc07916104b505b2b95d72a052a082572f10c8fc",
+      "sha256": "84f0edcfd09f811cd73faec9ecc6d303197be0721d974cec19382bdc07b13fb0",
       "executable": false
     },
     "src/base/page-style.ts": {
@@ -2507,7 +2507,7 @@
       "executable": false
     },
     "src/easel/erasure-archive/policy.mjs": {
-      "sha256": "0a5260ee333fa34608cf1882e1c45e063ec7ca29691b99d660a0514a1488c676",
+      "sha256": "bd3cef83e909fc529c3e751789c84ceaa9ce1c05dae4e7866bdbde3412e8ce4d",
       "executable": false
     },
     "src/easel/erasure-archive/prepare.d.mts": {
@@ -2555,7 +2555,7 @@
       "executable": false
     },
     "src/easel/first-run.ts": {
-      "sha256": "59517bbaa71db457d1bda5ef640a1591eae54be5e5e61ac49d5f50348d9cd5f9",
+      "sha256": "08d77102922f972689a28fe82fcab9209b1a6a8949f3e18f414dc383f718f482",
       "executable": false
     },
     "src/easel/fiscal-calendar.ts": {
@@ -3159,7 +3159,7 @@
       "executable": false
     },
     "src/easel/setup.ts": {
-      "sha256": "42bbe621713d5c5b4b8eed0784a8ddeac3dea447c13aa95033f0ba79abca1537",
+      "sha256": "70b7511de0510239c5228090cfcfc605db887835806a2ad4cfbaf260cf86a56c",
       "executable": false
     },
     "src/easel/sheet-addon-auth.ts": {
@@ -5599,7 +5599,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "9f49b0e4717a17c42bcf0d0e4a0e1493fe209656a6ad2935968b5dcc5749bbf9",
+      "sha256": "991fa0f04244691614996727420a40a91ef0cbe6c4d794acc0762688b58d1119",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -6547,7 +6547,7 @@
       "executable": false
     },
     "tests/easel-worker.ts": {
-      "sha256": "2c5c1da516b74be7de9d8e88603652b81bd0c6726ad8fee39cae5f623087e78a",
+      "sha256": "5bacbaa9eb82accc1f68d67d20be1b59b0891700f0e91250ba5a06aaa66373e1",
       "executable": false
     },
     "tests/easel.test.mjs": {
@@ -6608,6 +6608,10 @@
     },
     "tests/financing.test.mjs": {
       "sha256": "b51c3798a1dc48253d7d821928430d7c7735fb0a3dc25cb12dbeadfd58c9d8b4",
+      "executable": false
+    },
+    "tests/first-run.test.mjs": {
+      "sha256": "52146e08abaeea25f0e2d35592ca78ed0ae666053f65daedc30e7cb1cb3bf44b",
       "executable": false
     },
     "tests/fiscal-calendar-browser.mjs": {

@@ -37,18 +37,30 @@ export function setup(c: Context, op: string, b: Data): Data | undefined {
   const dateFormat = choice(b.dateFormat ?? existing?.dateFormat ?? 'MM/DD/YYYY', ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'] as const, 'date display')
   const planStart = month(b.planStart, 'First plan month')
   requireThat(Number(planStart.slice(5, 7)) === fiscalYearStart, 'The first plan month must be the first month of a fiscal year')
-  requireThat(!existing || existing.planStart === planStart || !all(s, 'scenario').length, 'The plan year is fixed once scenarios exist', 409)
+  const scenarios = all(s, 'scenario')
+  const [budget] = scenarios
+  // The installer only supplies a starting point. Keep native calendar locks
+  // once the budget has edits, or any other planning records exist.
+  const unusedFirstBudget = existing?.firstRun === true && scenarios.length === 1 &&
+   budget.kind === 'budget' && budget.status === 'working' && budget.revision === 1 &&
+   [...s.values()].every(row => ['workspace', 'scenario', 'department', 'line'].includes(row.kind))
+  const newPlanStart = existing && existing.planStart !== planStart
+  requireThat(!newPlanStart || !scenarios.length || unusedFirstBudget, 'The plan year is fixed once scenarios exist', 409)
   const horizon = integer(b.horizon ?? existing?.horizon ?? 12, 'Plan horizon (months)', 12, 60)
   const calendar = choice(b.calendar ?? existing?.calendar ?? 'calendar-month', ['calendar-month', '4-4-5', '5-4-4'] as const, 'planning calendar')
   const retailStartDate = calendar === 'calendar-month' ? undefined : String(b.retailStartDate ?? existing?.retailStartDate ?? '')
   validateCalendar({ planStart, horizon, fiscalYearStart, calendar, retailStartDate })
-  requireThat(!existing || !all(s, 'scenario').length || ((existing.calendar ?? 'calendar-month') === calendar && existing.retailStartDate === retailStartDate), 'The accounting calendar is fixed once scenarios exist', 409)
-  if (existing && existing.horizon !== horizon) for (const sc of all(s, 'scenario').filter(sc => sc.status === 'working' && !sc.horizon)) {
+  const calendarChanged = existing && ((existing.calendar ?? 'calendar-month') !== calendar || existing.retailStartDate !== retailStartDate)
+  requireThat(!calendarChanged || !scenarios.length || unusedFirstBudget, 'The accounting calendar is fixed once scenarios exist', 409)
+  if (unusedFirstBudget && (newPlanStart || calendarChanged)) {
+   put(s, 'scenario', budget.id, { ...budget, name: `${fiscalYearLabel(planStart)} budget`, revision: budget.revision + 1 })
+   c.activity.push({ action: 'workspace', record: budget.id, scenario: budget.id, before: budget.revision, after: budget.revision + 1, detail: { planStart, calendar, horizon } })
+  } else if (existing && existing.horizon !== horizon) for (const sc of scenarios.filter(sc => sc.status === 'working' && !sc.horizon)) {
    put(s, 'scenario', sc.id, { ...sc, revision: sc.revision + 1 })
    c.activity.push({ action: 'horizon-changed', record: sc.id, scenario: sc.id, before: sc.revision, after: sc.revision + 1, detail: { before: existing.horizon, after: horizon } })
   }
   put(s, 'workspace', 'main', { name: text(b.name, 'Company name'), currency, fiscalYearStart, planStart, horizon, calendar, ...(retailStartDate ? { retailStartDate } : {}), timeZone, locale, dateFormat, ...(existing?.firstRun ? { firstRun: true } : {}), ...(existing?.cashAgreement ? { cashAgreement: existing.cashAgreement } : {}) })
-  if (!all(s, 'scenario').some(sc => sc.kind === 'budget')) {
+  if (!scenarios.some(sc => sc.kind === 'budget')) {
    const id = uid()
    put(s, 'scenario', id, { name: `${fiscalYearLabel(planStart)} budget`, kind: 'budget', status: 'working', revision: 1, createdBy: x.actor.email, createdAt: c.now, actualsThrough: null, cash: { openingCents: 0, basis: 'estimate', note: '', receivablesCents: 0, payablesCents: 0, collectionLag: 1, paymentLag: 1 } })
    c.activity.push({ action: 'scenario-created', record: id, scenario: id, after: 1, detail: { kind: 'budget' } })
