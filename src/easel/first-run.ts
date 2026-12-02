@@ -46,9 +46,10 @@ export async function applyFirstRun({ DB: db }: { DB: D1Database }, content: Fir
  put(state, 'scenario', budget.id, { ...budget, cash: { ...budget.cash, note: missingOpeningCash } })
  for (const name of departments) setup(context, 'department', { name })
  for (const name of revenueLines) setup(context, 'line', { name, type: 'revenue' })
+ const usedLineNames = new Set(revenueLines.map(name => name.toLowerCase()))
  for (const [name, payroll] of [['Operating expenses', false], ['Payroll', true]] as const) {
-  const distinctName = all(state, 'line').some(line => line.name.toLowerCase() === name.toLowerCase())
-   ? `${name} (expense)` : name
+  let distinctName: string = name
+  for (let suffix = 2; usedLineNames.has(distinctName.toLowerCase()); suffix++) distinctName = `${name} (${suffix})`
   setup(context, 'line', { name: distinctName, type: 'operating-expense', payroll })
  }
  context.activity.push({

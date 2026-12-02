@@ -3092,7 +3092,8 @@
       "adapted": {
         "src/modules/agent-door/events.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
         "src/modules/agent-door/subscriptions.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
-        "src/modules/agent-door/types.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
+        "src/modules/agent-door/types.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
+        "src/modules/agent-door/credentials.ts": "c2efb501cbc148c2aee4d5e1107ebdba81469006"
       },
       "acknowledged": {
         "src/modules/agent-door/events.ts": {
@@ -3105,6 +3106,10 @@
         },
         "src/modules/agent-door/types.ts": {
           "sha256": "cedd05bdafdfdc9f8f8d4498091ade821e4727c8160e15e0d4101c64d32be08c",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/credentials.ts": {
+          "sha256": "b5ce4ac0d01b8fb27aee9805b4ae90ac0cfa404f3afe1cbeca06f0e0f60089ee",
           "mode": "100644"
         }
       }

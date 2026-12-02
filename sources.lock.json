@@ -155,7 +155,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "dc5ef2aee11bcc66abe7099a81c7174b2226889e696336ab08e6eaac4a5765b3",
+      "sha256": "aaaf05def7e5426202049af329d6bebc7af790f8b4a443422c8df44a6be7f35a",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -2555,7 +2555,7 @@
       "executable": false
     },
     "src/easel/first-run.ts": {
-      "sha256": "50a0c151c5a8e2fd1afe3ab8b190c1bdcadcea8ef10535e823f0522323f907c4",
+      "sha256": "59517bbaa71db457d1bda5ef640a1591eae54be5e5e61ac49d5f50348d9cd5f9",
       "executable": false
     },
     "src/easel/fiscal-calendar.ts": {
@@ -3607,7 +3607,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "b5ce4ac0d01b8fb27aee9805b4ae90ac0cfa404f3afe1cbeca06f0e0f60089ee",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {
