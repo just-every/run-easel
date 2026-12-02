@@ -17,6 +17,11 @@ import { BillingImport } from './billing'
 import { defaultScenario } from './overview'
 import { Action, api, command, decimalText, Field, Form, money, monthLabel, options, ScenarioPicker, Table, type D } from './shared'
 
+function previewNames(choices: { label: string }[]) {
+ const names = choices.slice(0, 3).map(choice => choice.label).join(', ')
+ return choices.length > 3 ? `${names} and ${choices.length - 3} more` : names
+}
+
 /** The assumptions behind a scenario: drivers, positions, expenses, schedules, allocations and cash timing. */
 export function Plan({ state, refresh }: Shared) {
  const me = state.me
@@ -61,7 +66,11 @@ export function Plan({ state, refresh }: Shared) {
 
   <section className="card">
    <h2>Revenue drivers</h2>
-   {me.role === 'finance' && state.workspace.firstRun && sc?.kind === 'budget' && sc.revision === 1 && <p className="muted">Your working budget has planning lines and departments ready to use. Enter volumes and rates here, or bring in a ledger from Actuals.</p>}
+   {state.workspace.firstRun && sc?.kind === 'budget' && sc.revision === 1 && <>
+    {revenueLines.length > 0 && <p style={{ overflowWrap: 'anywhere' }}><strong>Revenue lines</strong> · {previewNames(revenueLines)}</p>}
+    {depts.length > 0 && <p style={{ overflowWrap: 'anywhere' }}><strong>Departments</strong> · {previewNames(depts)}</p>}
+    {me.role === 'finance' && <p className="muted">Enter volumes and rates here, or bring in a ledger from Actuals.</p>}
+   </>}
    <Table caption="Revenue models" heads={['Name', 'Driver', 'Line', 'Department', 'From', '']}>
     {(inputs.revenue ?? []).map((r: D) => <tr key={r.id}><td>{r.name}</td><td><RevenueSummary row={r} currency={currency} /><CollectionSummary row={r} /></td><td>{lineName(r.line)}</td><td>{deptName(r.department)}</td><td>{monthLabel(r.start)}</td><td><Action label="Edit" kind="quiet" run={async () => edit('revenue', r)} /><Action label="Remove" kind="danger" run={() => remove('revenue', r.id)} /></td></tr>)}
    </Table>
