@@ -106,7 +106,7 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
   if (payrollKeys.has(`${row.version}:${row.account}`)) continue
   const dimensions = tags(row.dimensions)
   const scheduleKey = JSON.stringify([row.version,row.account,row.level,dimensions,...(row.sourceSchedule ? [row.sourceSchedule] : [])])
-  const schedule = schedules.get(scheduleKey) ?? { scenario, originId: makeId('schedule', scheduleKey), name: row.sourceName ?? `${get(state,'line',line).name} · ${get(state,'department',department).name}`, line, department, dimensions, values: {}, provenance: { move:id, locations:[] } }
+  const schedule = schedules.get(scheduleKey) ?? { scenario, originId: makeId('schedule', scheduleKey), name: row.sourceName ?? `${get(state,'line',line).name} · ${get(state,'department',department).name}`, line, department, dimensions, values: {}, provenance: { move:id, locations:[], ...(row.sourceSchedule ? { sourceFile:row.sourceSchedule } : {}) } }
   schedule.values[row.month] = (schedule.values[row.month] ?? 0) + amount
   schedule.provenance.locations.push(row.location)
   if (exactCells) (schedule.provenance.periodLocations ??= {})[row.month] = row.location

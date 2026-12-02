@@ -71,6 +71,9 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
   const subtotalRows = Object.hasOwn(fileRows, file.name) ? fileRows[file.name] : []
   requireThat(Array.isArray(subtotalRows) && subtotalRows.every(line => Number.isInteger(line) && csv.rows.some(r => r.line === line)), `${file.name}: subtotalRows must refer to original CSV row numbers`)
   const totalRow = type && csv.rows.at(-1)?.cells[0].trim() === 'Totals' ? csv.rows.at(-1) : undefined
+  const laborHeadings = section === 'Direct Costs' ? csv.rows.filter(row=>row.cells[0].trim()==='Direct Labor') : []
+  requireThat(laborHeadings.length <= 1, `${file.name}: multiple Direct Labor headings; collapse the labor detail in LivePlan`)
+  const laborHeading = laborHeadings[0]?.line
   const totalsByColumn = new Map<number, number>()
   const occurrences = new Map<string, number>()
   let mappedRows = 0
@@ -81,6 +84,7 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
    const [name, ...values] = row.cells
    const reason = !type ? `${section} rows have no supported LivePlan mapping to Easel schedules`
     : row === totalRow ? 'LivePlan section totals are reconciliation checks rather than schedule inputs'
+    : laborHeading !== undefined && row.line > laborHeading ? 'Direct Labor detail is kept in the original only; the parent carries the aggregate'
     : subtotalRows.includes(row.line) ? 'Owner identified an exported subtotal or breakdown; kept in the original only'
     : !name.trim() ? 'Blank forecast item label'
     : !values.some((value, i) => value.trim() && months.includes(monthsByColumn[i] ?? '')) ? 'No booked monthly values in the Easel plan horizon' : undefined

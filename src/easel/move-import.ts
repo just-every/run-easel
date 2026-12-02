@@ -87,7 +87,13 @@ export async function previewMove(c: Context, b: Data) {
  }
  // Binding current assumptions and target rows makes a stale review fail before writing.
  const ctx = moveContext(c,destination,`move-v1:${sha256(canonicalJson({provider,identity,records:mapped.records,targets:structureAssumptions(c,destination)})).slice(0,24)}`,undefined,true)
- const records = mapped.records.map((r,i)=>({namespace:MOVE_NAMESPACE,kind:r.kind,sourceId:String(i),payload:{targetId:r.id,value:r.value},payloadHash:sha256(canonicalJson({targetId:r.id,value:r.value})),artifactHash:artifacts[0].sha256,location:{artifact:artifacts[0].name,pointer:r.location}}))
+ const artifactsByName = new Map(artifacts.map(artifact=>[artifact.name,artifact]))
+ const records = mapped.records.map((r,i)=>{
+  const sourceFile = r.kind === 'schedule' && r.value.provenance?.sourceFile
+  const artifact = sourceFile ? artifactsByName.get(sourceFile)! : artifacts[0]
+  const payload = {targetId:r.id,value:r.value}
+  return {namespace:MOVE_NAMESPACE,kind:r.kind,sourceId:String(i),payload,payloadHash:sha256(canonicalJson(payload)),artifactHash:artifact.sha256,location:{artifact:artifact.name,pointer:r.location}}
+ })
  const bundle: SourceBundle = {diagnostics:[],artifacts,records}
  const map: ImportMapping = {version:ctx.mappingVersion,map:record=>({effects:[{targetKind:record.kind,targetId:(record.payload as Data).targetId,value:(record.payload as Data).value}]})}
  const plan = detailed ? await planD1Import(bundle,map,ctx) : undefined

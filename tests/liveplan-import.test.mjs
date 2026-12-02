@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import JSZip from 'jszip'
 import { performance } from 'node:perf_hooks'
 import { harness } from './harness.mjs'
 import { moveFixture } from './move-fixtures.mjs'
@@ -39,6 +40,15 @@ test('MOVE-006 documented LivePlan CSVs reconcile forecasts and report every omi
  assert.equal(state.moveImports.length, 1)
  assert.equal(state.scenarios.length - before.scenarios.length, 2)
  await proveLivePlan(accepted.import.scenarios, path => h.get(path), preview.reconciliation)
+
+ const exported = await h.mf.dispatchFetch(h.origin + '/api/easel/export', { headers: { cookie: h.owner } })
+ assert.equal(exported.status, 200)
+ const archive = await JSZip.loadAsync(await exported.arrayBuffer())
+ const manifest = JSON.parse(await archive.file('manifest.json').async('string'))
+ const originals = manifest.originals.filter(original => original.jobId === accepted.job.id)
+ assert.equal(originals.length, fixture.files.length)
+ const archivedBytes = await Promise.all(originals.map(original => archive.file(original.path).async('base64')))
+ assert.deepEqual(archivedBytes.sort(), fixture.files.map(file => file.base64).sort())
 
  const replay = await h.kit('incumbent', 'preview', fixture)
  assert.equal(replay.status, 'imported')
@@ -87,6 +97,12 @@ test('MOVE-006 rejects invalid monthly data and reports nonmonthly values and un
  const reviewed = await h.kit('incumbent', 'preview', { ...subtotal, options: { ...subtotal.options, subtotalRows: { 'Revenue.csv': [2] } } })
  assert.equal(reviewed.ready, true)
  assert.ok(reviewed.unmapped.some(row => row.reason.includes('outside')))
+ const directLabor = req("Direct Costs,Jan '27\nComponents,70\nDirect Labor,50\nNamed crew,50\nTotals,120\n")
+ const laborPreview = await h.kit('incumbent', 'preview', directLabor)
+ assert.equal(laborPreview.ready, true)
+ assert.equal(laborPreview.receipt.counts['Direct Costs rows'].carried, 2)
+ assert.ok(laborPreview.unmapped.some(row => row.location === 'Revenue.csv:4' && row.reason.includes('aggregate')))
+ assert.ok(laborPreview.created.every(row => row.name !== 'Named crew'))
  const signedOut = await h.send('/api/easel/import/incumbent/preview', subtotal, '')
  assert.equal(signedOut.status, 401)
  assert.equal((await h.get('/api/easel/state')).moveImports.length, 0)

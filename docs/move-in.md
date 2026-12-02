@@ -54,7 +54,9 @@ and location for each value that stays out. Blank slots stay absent, zeroes
 are booked, and duplicate labels keep distinct schedules. A section total
 must equal the detail before you can accept. Annual columns and months
 outside the plan remain in the original only. Personnel and other sections
-outside the three supported P&L sections are listed as uncarried. The CSV
+outside the three supported P&L sections are listed as uncarried. In Direct
+Costs, Easel carries an exported Direct Labor total and reports individual
+compensation rows under it as uncarried. The CSV
 holds visible values and carries no underlying formulas, assumptions, notes,
 identity, permission, archive or deletion history. An exported label
 containing a link stays plain text. Use a general-ledger export for actuals
@@ -86,7 +88,7 @@ written plan have no equivalent in this roster mapping.
 
 Use
 the company’s existing identity provider with the reviewed subject
-associations and the [SCIM setup](enterprise-identity.md#scim-20). The
+associations and the [SCIM setup](https://github.com/just-every/run-easel/blob/main/docs/enterprise-identity.md#scim-20). The
 script neither sends invitations nor contacts the identity provider.
 An imported collaborator uses their existing sign-in.
 

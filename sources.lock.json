@@ -251,7 +251,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "45e95d5f2d25d63ffcca2496f5b76b00b55ce890797d689c744acd38f5b5908a",
+      "sha256": "27ec59b26bb0d96f7990fa24e2248c06e6a3ebfbd3c62b5e8d1ad83f3e564346",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -2839,7 +2839,7 @@
       "executable": false
     },
     "src/easel/move-import.ts": {
-      "sha256": "034585554a172d58ae7f47ee2a765e175ec11006c61b804b7b148d811bc3a8b1",
+      "sha256": "3afa699d2e24183bb3193422993ffe67de08dcf58a01fd46ab035aa5072219b4",
       "executable": false
     },
     "src/easel/move-journal.ts": {
@@ -2847,11 +2847,11 @@
       "executable": false
     },
     "src/easel/move-liveplan.ts": {
-      "sha256": "206f304498ad3545b3055ae037346905e0220b54fb5475f22c928aab88959628",
+      "sha256": "41d2ea7b942abfe726514cc1a0dbf600c9f4183dcd260f6ec824a8fb906c19fa",
       "executable": false
     },
     "src/easel/move-mapping.ts": {
-      "sha256": "9d68cf9cf497d2d300827999c404c8dafa1cf4a8c5132f382eda55d4b5ef604d",
+      "sha256": "4e0165163e6f5c1d5bbde60b1b8e9a99bf3d86b42ba930c715c3cee60b10c2a0",
       "executable": false
     },
     "src/easel/move-oracle-planning.ts": {
@@ -6859,7 +6859,7 @@
       "executable": false
     },
     "tests/liveplan-import.test.mjs": {
-      "sha256": "5ab3b903b71306b7034946805f3e800ab5a9b336ebfdbc3468e231ce2a4ead09",
+      "sha256": "3e3a7d5687edad845cbaf56004d918cf08d25c0c50ad25bce421210b9cceeb44",
       "executable": false
     },
     "tests/liveplan-proof.mjs": {
