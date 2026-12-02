@@ -672,7 +672,7 @@ api.get('/api/easel/entities', c => read(c, async ctx => entitiesView(ctx)))
 api.get('/api/easel/consolidation/:id', c => read(c, ctx => consolidationView(ctx, c.req.param('id'))))
 api.get('/api/easel/consolidation/:id/workbook', async c => { const ctx = await open(c); const view = await consolidationView(ctx, c.req.param('id')); await readFence(ctx.db, ctx.x.actor, ctx.revision); return spreadsheet(entityWorkbook(view), 'easel-consolidation') })
 api.get('/api/easel/access-report', c => read(c, accessReport))
-api.get('/api/easel/state', c => read(c, stateView))
+api.get('/api/easel/state', c => read(c, ctx => stateView(ctx, c.req.query('memberRevisions') === '1')))
 api.get('/api/easel/calculation-jobs/:id', c => read(c, ctx => readCalculationJob(ctx, c.req.param('id'))))
 api.get('/api/easel/scenario/:id/actual-rows', c => read(c, ctx => closedActualRows(ctx, c.req.param('id'), c.req.query('month'), c.req.query('line'), c.req.query('department'), c.req.query('revision'))))
 api.get('/api/easel/scenario/:id', async c => {

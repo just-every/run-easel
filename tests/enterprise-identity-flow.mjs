@@ -22,7 +22,7 @@ async function samlCallback(h, idp, start, cookie = cookies(start).join('; ')) {
  const callback = () => h.mf.dispatchFetch(action, { method: 'POST', headers: { host: new URL(h.origin).host, 'content-type': 'application/x-www-form-urlencoded', cookie, origin: new URL(SAML).origin }, body: body.toString(), redirect: 'manual' })
  return { response: await callback(), replay: callback }
 }
-async function oidcSignIn(h, idp, claims = {}) {
+export async function oidcSignIn(h, idp, claims = {}) {
  idp.oidc(claims)
  const start = await h.mf.dispatchFetch(h.origin + '/auth/oidc/synthetic-easel-1/start', { method: 'POST', headers: { host: new URL(h.origin).host, origin: h.origin, 'cf-connecting-ip': '192.0.2.1', 'content-type': 'application/json' }, body: JSON.stringify({ returnTo: '/app' }), redirect: 'manual' })
  assert.equal(start.status, 303, await start.clone().text())

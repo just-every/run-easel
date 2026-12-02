@@ -577,6 +577,21 @@ and are excluded from portable model archives.
 `POST /api/easel/import/incumbent/commit` takes the same body and `fingerprint`. Every account/month must reconcile. Acceptance, `resume`, `status` and `undo` require a native finance session and live Pay detail. The latter operations take `{id}` from the import result. All created structure, scenarios, schedules and positions go through the retained-original import journal. Source permissions never become native permissions.
 
 
+### LivePlan
+
+Use `provider: "liveplan"` and supply the original Forecast CSVs, with a
+`version` for each file naming its source scenario. Set `options.currency`
+to the actual export currency. The preview returns `receipt.counts`,
+`receipt.totals`, `receipt.unavailable` and item-level `unmapped` reasons.
+Review these and send `acknowledgeUncarried: true` with the fingerprint to
+commit. Replaying the same reviewed request returns the existing import with
+`replayed: true`. If the import is still in progress, use its ID with
+`status` and `resume`. A changed bundle for an already imported scenario returns 409. An owner can provision a separate
+reviewed access roster without mail through the existing SCIM and member doors.
+The `member` command accepts an optional `expectedRevision` from the owner’s
+`GET /api/easel/state?memberRevisions=1` and refuses a stale update with 409.
+[LivePlan export and roster instructions](docs/move-in.md#liveplan)
+
 ### SAP Analytics Cloud fact data
 
 Use provider `sap-planning` on the same endpoints with monthly CSV originals. Reconciliation uses the amounts rounded to integer cents and the account signs reviewed in `options.reverseSignAccounts`. The `unmapped` report includes these conversions and source-only fields. [SAP move-in format and buyer mapping](docs/move-in.md#sap-analytics-cloud).

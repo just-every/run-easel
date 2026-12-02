@@ -2,7 +2,7 @@
 
 Generated from [CONTRACT.md](../CONTRACT.md) by `node scripts/contract-docs.mjs write`. The contract retains the acceptance text, evidence and gaps. Partial and missing clauses make no completed capability claim.
 
-83 done, 30 partial, 5 missing; 118 clauses.
+84 done, 30 partial, 5 missing; 119 clauses.
 
 | Clause | Title | Status |
 | --- | --- | --- |
@@ -96,6 +96,7 @@ Generated from [CONTRACT.md](../CONTRACT.md) by `node scripts/contract-docs.mjs 
 | `MOVE-003` | Move in from Anaplan, Runway and Pigment | done |
 | `MOVE-004` | A parallel month against the old tool | done |
 | `MOVE-005` | Move in from Oracle Cloud EPM Planning | done |
+| `MOVE-006` | Move in from LivePlan | done |
 | `PORT-001` | An export a buyer can open without Easel | done |
 | `MOBILE-001` | Review and approve at phone width | done |
 | `MOBILE-002` | Native iOS and Android apps | partial |

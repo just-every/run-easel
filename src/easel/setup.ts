@@ -9,7 +9,7 @@ import type { Context } from './context'
 import { cents, hundredths, percentBps } from './units'
 import { fiscalYearLabel, month } from './months'
 import { departments, usesDepartment, usesLine, workspace } from './model'
-import { all, choice, find, get, integer, put, remove, requireThat, text, uid, type Data } from './types'
+import { all, choice, find, get, integer, key, put, remove, requireThat, text, uid, type Data } from './types'
 
 export const LINE_TYPES = ['revenue', 'cost-of-sales', 'operating-expense'] as const
 
@@ -114,6 +114,9 @@ export function setup(c: Context, op: string, b: Data): Data | undefined {
   const email = text(b.email, 'Email').toLowerCase()
   requireThat(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), 'Enter a valid email address')
   requireThat(email !== x.actor.email, 'You already plan as finance')
+  if (b.expectedRevision !== undefined) {
+   requireThat(typeof b.expectedRevision === 'string' && s.get(key('member', email))?.revision === b.expectedRevision, 'This membership changed; review it again', 409)
+  }
   const role = choice(b.role, ['finance', 'contributor', 'viewer'] as const, 'a role')
   const depts: string[] = role === 'contributor' ? (Array.isArray(b.departments) ? b.departments : [b.departments]).filter(Boolean).map((d: unknown) => get(s, 'department', d).id) : []
   requireThat(role !== 'contributor' || depts.length > 0 || b.groupOnly === true, 'Choose the departments this contributor plans for')

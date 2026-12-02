@@ -6,6 +6,8 @@ import { moveContext, MOVE_NAMESPACE, structureAssumptions } from './move-journa
 import { moveIdentityMapping } from './move-identities'
 import { mapMove } from './move-mapping'
 import { workspace } from './model'
+import { range } from './months'
+import { parseLivePlan } from './move-liveplan'
 import { parseAdaptive } from './move-adaptive'
 import { parseOraclePlanning } from './move-oracle-planning'
 import { parseSapPlanning } from './move-sap-planning'
@@ -16,17 +18,24 @@ import { all, choice, find, get, put, requireThat, text, type Data } from './typ
 
 export async function previewMove(c: Context, b: Data) {
  requireMember(c.x)
- const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment','oracle-planning','sap-planning'] as const, 'an export provider')
+ const provider = choice(b.provider, ['adaptive','planful','anaplan','runway','pigment','oracle-planning','sap-planning','liveplan'] as const, 'an export provider')
  requireThat(Array.isArray(b.files) && b.files.length > 0 && b.files.length <= 40, 'Choose between 1 and 40 export files')
  const files = b.files as MoveArtifact[]
- for (const file of files) file.name = text(file.name, 'Export filename', 200)
+ for (const file of files) {
+  requireThat(file && typeof file === 'object' && !Array.isArray(file), 'Each original export must be a file object')
+  requireThat((file.text === undefined || typeof file.text === 'string') && (file.base64 === undefined || typeof file.base64 === 'string'), 'Supply original file contents as text or base64')
+  file.name = text(file.name, 'Export filename', 200)
+ }
  requireThat(new Set(files.map(f=>f.name)).size === files.length, 'Export filenames must be unique')
  const originals = files.map(f=>({file:f,bytes:moveBytes(f)}))
  requireThat(originals.reduce((n,f)=>n+f.bytes.length,0) <= 6_000_000, 'Split export bundles larger than 6 MB')
  const options = b.options ?? {}
- const mapping = b.mapping ?? {}
- const identity = sha256(canonicalJson({provider,artifacts:originals.map(({file:{text:_text,base64:_base64,...context},bytes})=>({...context,sha256:sha256(bytes)})),options,mapping}))
+ let mapping = b.mapping ?? {}
+ const artifactIdentity = originals.map(({file:{text:_text,base64:_base64,...context},bytes})=>({...context,sha256:sha256(bytes)}))
+ const identity = sha256(canonicalJson({provider,artifacts:artifactIdentity,options,mapping}))
  let source, sourceIdentity = identity, oracleCsvHashes: string[] | undefined
+ let livePlan: ReturnType<typeof parseLivePlan> | undefined
+ let livePlanVersions: string[] | undefined
  if (provider === 'oracle-planning') {
   const currency = workspace(c.s).currency
   requireThat(options.currency === currency, `Choose an Oracle export in the company's reporting currency (${currency})`)
@@ -42,6 +51,25 @@ export async function previewMove(c: Context, b: Data) {
   const prior = all(c.s,'move-import').filter(row=>row.provider===provider && !['undone','failed'].includes(row.status))
   requireThat(!prior.some(row=>row.files.some((file:Data)=>hashes.has(file.sha256))), 'This SAP CSV is already imported or awaiting continuation; continue it or undo it first',409)
   sourceIdentity = sha256(canonicalJson({provider,hashes:[...hashes].sort()}))
+ } else if (provider === 'liveplan') {
+  requireFinance(c.x); requirePayDetail(c.x)
+  requireThat(!c.x.actor.agent && !c.x.actor.token, 'Use a signed-in finance session to review a LivePlan import',403)
+  livePlanVersions = [...new Set(files.map(file=>text(file.version, `${file.name}: source scenario`)))].sort()
+  sourceIdentity = sha256(canonicalJson({provider, versions: livePlanVersions}))
+  const prior = all(c.s,'move-import').find(row=>row.provider === provider && !['undone','failed'].includes(row.status) && row.livePlanVersions?.some((version: string)=>livePlanVersions!.includes(version)))
+  if (prior) {
+   requireThat(prior.livePlanIdentity === identity, 'A LivePlan scenario is already in an import; check its status or undo it first',409)
+   return { replay: prior, result: { id: prior.id, provider, replayed: true, ready: false, status: prior.status, fingerprint: prior.livePlanFingerprint, receipt: prior.receipt, unmapped: prior.unmapped } }
+  }
+  const w = workspace(c.s)
+  requireThat(!w.calendar || w.calendar === 'calendar-month', 'LivePlan exports use calendar months; choose a calendar-month Easel plan')
+  livePlan = parseLivePlan(files,options,range(w.planStart,w.horizon),w.currency)
+  source = livePlan.source
+  requireThat(Object.keys(mapping).every(key => key === 'levels') && Object.keys(mapping.levels ?? {}).every(key => key === 'company'), 'LivePlan accepts only an explicit company department under mapping.levels')
+  const department = mapping.levels?.company
+  if (department !== undefined) requireThat(typeof department === 'string' && department !== 'exclude' || department && typeof department.name === 'string' && Object.keys(department).length === 1, 'Choose an existing department ID or a new department name')
+  mapping = { ...livePlan.mappings, levels: { company: department ?? livePlan.mappings.levels.company } }
+  if (!source.data.length) return { result: { provider, ready: false, versions: [], receipt: livePlan.report, unmapped: source.unmapped } }
  } else {
   source = provider === 'adaptive' ? await parseAdaptive(files,options) : await parseTabular(provider,files,options)
  }
@@ -63,15 +91,15 @@ export async function previewMove(c: Context, b: Data) {
  const bundle: SourceBundle = {diagnostics:[],artifacts,records}
  const map: ImportMapping = {version:ctx.mappingVersion,map:record=>({effects:[{targetKind:record.kind,targetId:(record.payload as Data).targetId,value:(record.payload as Data).value}]})}
  const plan = detailed ? await planD1Import(bundle,map,ctx) : undefined
- const ready = !mapped.unresolved.length && mapped.reconciliation.length > 0 && mapped.reconciliation.every(r=>r.status === 'reconciled')
+ const ready = (!livePlan || livePlan.report.totals.every(total=>total.actual===total.expected)) && !mapped.unresolved.length && mapped.reconciliation.length > 0 && mapped.reconciliation.every(r=>r.status === 'reconciled')
  const reader = access(mapped.state,c.x.actor)
  const versions = mapped.calculations.map(({version,scenario,calculation})=>{
   const calc = filterCalculation(reader,calculation,all(mapped.state,'line').filter(l=>l.payroll).map(l=>l.id),mapped.state)
   return {sourceVersion:version,id:scenario,name:get(mapped.state,'scenario',scenario).name,months:calc.months,headcount:calc.headcount,cells:calc.cells.map(cell=>({line:cell.line,department:cell.department,month:cell.month,amount:cell.amount})),profit:calc.profit}
  })
  const safe = {id,provider,versions,ready,files:artifacts.map(({name,size,sha256})=>({name,size,sha256}))}
- const result = detailed ? {...safe,created:mapped.created,unresolved:mapped.unresolved,unmapped:mapped.unmapped,reconciliation:mapped.reconciliation,positions:mapped.positions,fingerprint:plan!.fingerprint,counts:plan!.counts} : safe
- return {id,destination,provider,ctx,plan,fingerprint:plan?.fingerprint,ready,mapped,result,artifacts,oracleCsvHashes}
+ const result = detailed ? {...safe,created:mapped.created,unresolved:mapped.unresolved,unmapped:mapped.unmapped,reconciliation:mapped.reconciliation,positions:mapped.positions,fingerprint:plan!.fingerprint,counts:plan!.counts,...(livePlan ? {receipt:livePlan.report} : {})} : safe
+ return {id,destination,provider,ctx,plan,fingerprint:plan?.fingerprint,ready,mapped,result,artifacts,oracleCsvHashes,livePlanVersions,identity,receipt:livePlan?.report}
 }
 
 export async function moveImport(c: Context, op: string, b: Data): Promise<KitStep | undefined> {
@@ -80,13 +108,18 @@ export async function moveImport(c: Context, op: string, b: Data): Promise<KitSt
  requireThat(!c.x.actor.agent && !c.x.actor.token, 'Use your signed-in finance session to move in an incumbent model',403)
  if (op === 'commit') {
   const p = await previewMove(c,b)
-  requireThat(p.plan, 'A detailed finance preview is required before accepting',403)
+  if (p.replay) {
+   requireThat(b.fingerprint === p.replay.livePlanFingerprint, 'Use the reviewed LivePlan fingerprint',409)
+   return {result:{import:p.replay,replayed:true}}
+  }
+  requireThat(p.plan, 'A detailed, ready finance preview is required before accepting',409)
   requireThat(p.ready, 'Map the unresolved items and reconcile every account, level, version and month before accepting',409)
+  if (p.provider === 'liveplan') requireThat(b.acknowledgeUncarried === true, 'Review the LivePlan receipt and confirm the reported items stay out',409)
   requireThat(b.fingerprint === p.fingerprint, 'The export, mapping or target assumptions changed; preview again',409)
   const prior = find(c.s,'move-import',p.id)
   requireThat(!prior || ['undone','failed'].includes(prior.status), 'This export is already imported',409)
   const attempt = (prior?.attempt ?? 0)+1
-  put(c.s,'move-import',p.id,{destination:p.destination,provider:p.provider,files:p.artifacts.map(({name,sha256})=>({name,sha256})),scenarios:p.mapped.scenarios,rows:p.mapped.records.length,assumptions:structureAssumptions(c,p.destination),status:'importing',attempt,createdBy:c.x.actor.email,createdAt:c.now,unmapped:p.mapped.unmapped,reconciliation:p.mapped.reconciliation,created:p.mapped.created,...(p.oracleCsvHashes ? {oracleCsvHashes:p.oracleCsvHashes} : {})})
+  put(c.s,'move-import',p.id,{destination:p.destination,provider:p.provider,files:p.artifacts.map(({name,sha256})=>({name,sha256})),scenarios:p.mapped.scenarios,rows:p.mapped.records.length,assumptions:structureAssumptions(c,p.destination),status:'importing',attempt,createdBy:c.x.actor.email,createdAt:c.now,unmapped:p.mapped.unmapped,reconciliation:p.mapped.reconciliation,created:p.mapped.created,...(p.oracleCsvHashes ? {oracleCsvHashes:p.oracleCsvHashes} : {}),...(p.livePlanVersions ? {livePlanVersions:p.livePlanVersions,livePlanIdentity:p.identity,livePlanFingerprint:p.fingerprint,receipt:p.receipt} : {})})
   c.activity.push({action:'move-import-started',record:p.id,detail:{provider:p.provider,scenarios:p.mapped.scenarios}})
   return {result:{},kit:async()=>{
    const job = await createD1ImportJob(p.plan!,{...p.ctx,reviewedFingerprint:p.fingerprint!,operationKey:`${p.fingerprint}:${attempt}`})

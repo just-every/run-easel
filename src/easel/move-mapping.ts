@@ -18,6 +18,7 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
  }
  const unresolved: string[] = []
  const oracle = provider === 'oracle-planning'
+ const exactCells = oracle || provider === 'liveplan'
  const excluded = new Set<string>()
  const resolve = (kind: string, row: Data, selected: unknown, value: () => Data): string | undefined => {
   if (selected === 'exclude') { excluded.add(`${kind}:${row.id}`); unmapped.push({ location: `${kind}:${row.id}`, reason: 'Explicitly excluded by the reviewed mapping' }); return }
@@ -104,16 +105,16 @@ export function mapMove(source: MoveExport, original: State, mapping: Data, id: 
   requireThat(Number.isSafeInteger(total), 'Export totals exceed the supported exact range'); expected.set(key, total)
   if (payrollKeys.has(`${row.version}:${row.account}`)) continue
   const dimensions = tags(row.dimensions)
-  const scheduleKey = JSON.stringify([row.version,row.account,row.level,dimensions])
-  const schedule = schedules.get(scheduleKey) ?? { scenario, originId: makeId('schedule', scheduleKey), name: `${get(state,'line',line).name} · ${get(state,'department',department).name}`, line, department, dimensions, values: {}, provenance: { move:id, locations:[] } }
+  const scheduleKey = JSON.stringify([row.version,row.account,row.level,dimensions,...(row.sourceSchedule ? [row.sourceSchedule] : [])])
+  const schedule = schedules.get(scheduleKey) ?? { scenario, originId: makeId('schedule', scheduleKey), name: row.sourceName ?? `${get(state,'line',line).name} · ${get(state,'department',department).name}`, line, department, dimensions, values: {}, provenance: { move:id, locations:[] } }
   schedule.values[row.month] = (schedule.values[row.month] ?? 0) + amount
   schedule.provenance.locations.push(row.location)
-  if (oracle) (schedule.provenance.periodLocations ??= {})[row.month] = row.location
+  if (exactCells) (schedule.provenance.periodLocations ??= {})[row.month] = row.location
   schedules.set(scheduleKey,schedule)
  }
- for (const [key,value] of schedules) add('schedule',key,value)
+ for (const [key,value] of schedules) add('schedule',key,value,provider === 'liveplan' ? value.provenance.locations[0] : key)
  const calculations = [...scenarios].map(([version, scenario]) => ({ version, scenario, calculation: calculate(model(state,scenario)) }))
- if (oracle) {
+ if (exactCells) {
   const nativeTotals = new Map(calculations.flatMap(({version,calculation}) => calculation.cells.map(cell => [JSON.stringify([version,cell.line,cell.department,cell.month]),cell.amount] as const)))
   const reconciliation = [...expected].map(([key,exported]) => {
    const [version,account,level,month] = JSON.parse(key) as string[]
