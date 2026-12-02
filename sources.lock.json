@@ -6263,7 +6263,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "9c5e5f148a8e2e3f2ea4d3f096c98d5ee2028e644ebe9330f31ca00b6f4ae4c1",
+      "sha256": "2413bf3233dcb8c4618f62fa292e625ac7d4c6b2b122c81c4a024e8830644b21",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
