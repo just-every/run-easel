@@ -1,0 +1,36 @@
+{
+  "provider": "liveplan",
+  "files": [
+    {
+      "name": "Operating plan-Revenue.csv",
+      "version": "Operating plan"
+    },
+    {
+      "name": "Operating plan-Expenses.csv",
+      "version": "Operating plan"
+    },
+    {
+      "name": "Operating plan-Direct Costs.csv",
+      "version": "Operating plan"
+    },
+    {
+      "name": "Operating plan-Personnel.csv",
+      "version": "Operating plan"
+    },
+    {
+      "name": "Downside-Revenue.csv",
+      "version": "Downside"
+    },
+    {
+      "name": "Downside-Expenses.csv",
+      "version": "Downside"
+    },
+    {
+      "name": "Downside-Direct Costs.csv",
+      "version": "Downside"
+    }
+  ],
+  "options": {
+    "currency": "USD"
+  }
+}

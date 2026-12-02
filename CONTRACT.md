@@ -947,6 +947,16 @@ The Oracle **Export Data** ZIP or extracted comma-delimited CSV parts import mon
 
 *Status:* done.
 
+#### MOVE-006 — Move in from LivePlan.
+
+An owner or native finance operator with Pay detail can preview LivePlan Premium Forecast Only CSVs in the reporting currency. The buyer identifies the scenario of each original. In the Revenue, Direct Costs and Expenses sections, visible monthly amounts become schedules with their original labels, signed amounts and exact cell locations. Section totals must reconcile to the cent before acceptance. A receipt counts exported rows and value slots by disposition, gives the location and reason for each omitted record or slot, and names data outside the export. An accepted fingerprint is journaled with the originals and is safe to replay. Undo removes the forecast import through the existing journal.
+
+The owner can supply a separate, reviewed access roster and use Easel's SCIM provisioning and existing identity provider to carry active members. Pending and removed access stays inactive, duplicate observations are counted and no invitations are sent. The owner explicitly chooses the contributor department. Contributors and guests require reviewed access to actual results. An eligible LivePlan guest maps to an Easel viewer. CSV contents confer no access, and an existing destination role conflict is reported for owner review.
+
+*Acceptance:* `tests/liveplan-import.test.mjs` exercises the original CSV shape through the HTTP preview and commit, including exact reconciliation, explicit omissions, stale acceptance refusal, replay and undo. `tests/liveplan-browser.mjs` runs the built Worker and D1, checks five rows through the owner and imported contributor, verifies an imported guest's read-only view, and confirms active roster replay changes no memberships and issues no invitations.
+
+*Status:* done for these Forecast CSVs and the separately supplied roster. This format supplies no source drivers, ID-provider associations, actuals, archived or deleted records, or collaborator states.
+
 #### PORT-001 — An export a buyer can open without Easel.
 Besides the `rer export` archive (`EASEL-016`), finance can download the whole plan as open files: one CSV per table, an .xlsx per scenario with formulas (`SHEET-004`), the model definition as JSON, and every snapshot and original file, with a manifest of digests.
 
@@ -1429,8 +1439,8 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 17 | 0 | 0 | 17 |
-| Target and push further | 66 | 30 | 5 | 101 |
-| All | 83 | 30 | 5 | 118 |
+| Target and push further | 67 | 30 | 5 | 102 |
+| All | 84 | 30 | 5 | 119 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1524,6 +1534,7 @@ Judged from the code and tests at commit `2f6274c485ec86e514899f029856e7138e2ab1
 | `MOVE-003` | Move in from Anaplan, Runway and Pigment | target | done | `tests/workbook-undo.test.mjs` (Anaplan, Runway and Pigment original configurable exports retain structure, reconciled personnel, filtered previews and journal undo); `tests/payroll-erasure.test.mjs` (Explicit incumbent employee associations erase positions, provider originals and retained journals without changing costs or defeating undo); `tests/move-browser.mjs` (anaplan, runway, pigment: native original-file preview/reconciliation, accepted positions, viewer and undo at 1440/390) | None; each documented fixture proves metadata/versions, unmapped items, exact account/payroll costs, five positions/two to hire, viewer previews/reads/Excel, erasure/restore and undo |
 | `MOVE-004` | A parallel month against the old tool | target | done | `tests/parallel-month.test.mjs` `tests/parallel-month-browser.mjs` |  |
 | `MOVE-005` | Move in from Oracle Cloud EPM Planning | target | done | `tests/oracle-planning-move.test.mjs` `tests/oracle-planning-browser.mjs` |  |
+| `MOVE-006` | Move in from LivePlan | target | done | `tests/liveplan-import.test.mjs` `tests/liveplan-browser.mjs` | Values-only forecast CSVs and a separate reviewed access roster |
 | `PORT-001` | An export a buyer can open without Easel | target | done | `src/easel/open-export.ts`, `tests/open-export.test.mjs`, `tests/open-export-browser-journey.mjs` | Finance downloads product and import-journal table CSVs, scenario formula workbooks, model JSON, every immutable snapshot and retained original, with digest manifest; existing credential exclusions preserved |
 | `MOBILE-001` | Review and approve at phone width | target | done | `tests/mobile.mjs` and `tests/browser-journey.mjs` (MOBILE-001): complete planning/review journeys at 390, persisted exact-revision approval/promotion, dashboard cash equals API, page overflow checks |  |
 | `MOBILE-002` | Native iOS and Android apps | target | partial | `native/android/app/src/androidTest/java/com/runeditrun/easel/NativeJourney.java` (NativeJourney.journey), run by `tests/native-mobile-journey.mjs` at 390 and 1440, proves Android native sign-in, dashboards, alerts, calendar tasks, proposal review and exact-revision promotion, comments, cash-alert push receipt, viewer filtering, background erasure and sign-out wiping memory, notifications and persistent storage. `tests/native-mobile-fixture.mjs` (proveEndState) asserts the promoted proposal and exact resulting cash through public reads. `tests/notifications.test.mjs`, “Native push consent binds the exact session, delivers generic Apple and Firebase events once and suppresses stale authority, revoked sessions and devices”, proves alert, calendar and metric-task, approval and mention delivery, both provider signatures, consent refusal, live authority, revocation, durable deduplication, unknown outcomes and archive exclusions. | the iOS client is held outside this candidate pending its required 1440-point native proof; the single permitted resumed run stopped before sign-in at a 750-point floating window, and the prepared fullscreen correction needs another authorized native run; ct approval of the adopted mobile policy: explicit audited opt-in, exact native-session binding, current record authority, generic notices without financial data, zero provider offline retention, sealed archive-excluded device custody, and unconditional local erasure on sign-out. |

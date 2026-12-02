@@ -99,3 +99,17 @@ export function visibleInput(x: Access, kind: string, input: Data) {
 }
 export const seesPayDetail = (x: Access, department: string) => x.payDetail === true && x.role !== 'viewer' && seesDepartmentDetail(x, department)
 export function requirePayDetail(x: Access) { requireThat(x.payDetail === true, 'Pay detail permission is required for this complete record or export', 403) }
+
+// These independent grants survive a member edit. A plain roster mapping
+// cannot certify the resulting access while any of them apply.
+export function membersWithAdditionalGrants(s: State) {
+ const emails = new Set<string>()
+ for (const group of all(s, 'access-group')) for (const email of group.members) emails.add(email)
+ for (const grant of all(s, 'pay-grant')) if (grant.granted) emails.add(grant.id)
+ for (const member of all(s, 'member')) if (Object.keys(member.dimensionMembers ?? {}).length) emails.add(member.email)
+ for (const scenario of all(s, 'scenario')) if (scenario.sandbox) {
+  emails.add(scenario.createdBy)
+  for (const email of Object.keys(scenario.sandbox.grants ?? {})) emails.add(email)
+ }
+ return emails
+}

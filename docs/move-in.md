@@ -24,6 +24,89 @@ Press **Preview**. Easel shows how many rows it read, how many can be accepted a
 
 A file can hold up to 5,000 rows and 2 MB; split larger exports by month.
 
+## LivePlan
+
+In LivePlan Premium choose the company and scenario. In **Forecast**, use the
+monthly **Forecast Only** view and the section’s CSV download button. Download
+Revenue, Direct Costs and Expenses for the months in the Easel plan. Expand
+built-in section categories only as needed to expose their child rows. Collapse
+item details and custom groups, or identify subtotal rows by their physical
+CSV line number before accepting. The first column is named for the section,
+month headings look like `Jan '27`, and the final row in each supported
+section is `Totals`.
+[LivePlan’s export instructions and spreadsheet example](https://help.liveplan.com/understanding-the-numbers/forecasting-financing-taxes-advanced-topics/moving-your-forecast-figures-into-excel)
+
+In Easel open **Actuals → Move in an existing planning model**, choose
+**LivePlan**, and attach the originals and a buyer mapping like
+`fixtures/liveplan/manifest.json`. Set `options.currency` to the source
+currency and give each original file a `version` naming its source scenario.
+Use a calendar-month plan. By default the import creates the **LivePlan
+forecast** department. To use a department that already exists, set
+`mapping.levels.company` to its ID. For a new name, use
+`{"name":"My forecast department"}` there. If needed, set
+`options.subtotalRows` to an object of filenames and arrays of original line
+numbers. Set `options.decimalSeparator` to `","` if the exported amounts use
+comma decimals. Use the full section and review the resulting totals. If a section spans
+several CSVs for one scenario, their monthly columns must be disjoint.
+
+Preview is read-only. It counts source rows and value slots, with a reason
+and location for each value that stays out. Blank slots stay absent, zeroes
+are booked, and duplicate labels keep distinct schedules. A section total
+must equal the detail before you can accept. Annual columns and months
+outside the plan remain in the original only. Personnel and other sections
+outside the three supported P&L sections are listed as uncarried. In Direct
+Costs, Easel carries an exported Direct Labor total and reports individual
+compensation rows under it as uncarried. The CSV
+holds visible values and carries no underlying formulas, assumptions, notes,
+identity, permission, archive or deletion history. An exported label
+containing a link stays plain text. Use a general-ledger export for actuals
+and a separate owner-reviewed source for reference files or plan documents.
+
+After reviewing the count and any omissions, use **Accept reviewed planning
+model**. The source files stay in the journal and each source scenario has
+its own working plan. Open **Plan → Schedules** to see the original labels
+and source locations. Review opening cash and timing assumptions before
+using it as an official forecast. Repeat the same request to get the
+existing receipt. Undo uses **Undo model import**. Save a restore point with
+`rer export` first if loading into an installation that already holds data.
+
+### People and access
+
+Have the LivePlan owner record the people and status shown in LivePlan’s
+account and company access settings. Forecast CSVs have no roster. Use
+`fixtures/liveplan/access-roster.json` as the format for this *separate*
+reviewed inventory. Give each row a stable ID, email, display name, source
+role and status. Scope the roster to people entitled to the company being
+moved. Map the active owner to the matching, already claimed Easel owner,
+contributors to the named Easel department, and guests with reviewed access
+to actual results to viewers. Record `actualsAccess: true` only when the
+LivePlan collaborator can view actuals. The script reports contributors and
+guests without that reviewed permission because both Easel roles can see
+financial results. It also reports conflicting source IDs and independent
+destination grants for owner review. Contributor administration permissions and guest comments in the
+written plan have no equivalent in this roster mapping.
+[LivePlan collaborator permissions](https://help.liveplan.com/sharing-your-ideas/collaborating-with-others/adding-and-removing-contributors-and-guests)
+
+Use
+the company’s existing identity provider with the reviewed subject
+associations and the [SCIM setup](https://github.com/just-every/run-easel/blob/main/docs/enterprise-identity.md#scim-20). The
+script neither sends invitations nor contacts the identity provider.
+An imported collaborator uses their existing sign-in.
+
+```sh
+node scripts/move-liveplan-access.mjs preview BASE ROSTER DEPARTMENT_ID SESSION_COOKIE_FILE SCIM_BEARER_FILE
+node scripts/move-liveplan-access.mjs commit BASE ROSTER DEPARTMENT_ID SESSION_COOKIE_FILE SCIM_BEARER_FILE REVIEWED_FINGERPRINT
+```
+
+Review the preview, verify each active person’s target scope and keep both
+credential files private. Pass the fingerprint from that preview when committing.
+A changed roster, destination or eligibility requires a new review. The receipt reports counts, source IDs and
+reasons. Pending or removed people are excluded. An already-matching
+identity is counted once and does not need another grant. A conflicting
+destination identity needs owner review. Undoing a forecast leaves the
+independently provisioned roster in place. Use the usual SCIM deprovisioning
+door for access changes.
+
 ## SAP Analytics Cloud
 
 In the SAP planning account model, open **Data Management → Export Model As File → Create New Schedule**. Export **Fact Data Only** to a local comma-separated CSV. Select booked monthly data for leaf P&L accounts, one company and one reporting currency. Include the version, account, month, amount and cost center fields. Use calendar months as `YYYYMM` or `YYYY-MM` within Easel's current plan horizon, and unformatted decimal amounts. Use one fact per version, account, cost center and month. [SAP model export instructions](https://help.sap.com/docs/SAP_ANALYTICS_CLOUD/00f68c2e08b941f081002fd3691d86a7/be55df472f9d4a31b94f5dda47300e81.html)

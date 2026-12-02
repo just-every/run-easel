@@ -68,12 +68,12 @@ const optionalEnd = (s: State, v: unknown, start: string, label: string) => {
 }
 
 /** Validates one input against the model's lines and departments. Returns the stored value. */
-export function validateInput(s: State, kind: InputKind, b: Data, scenario: string): Data {
+export function validateInput(s: State, kind: InputKind, b: Data, scenario: string, prior?: Data): Data {
  const dimensions = entityDimensions(s, scenario, validateDimensions(s, b.dimensions))
- return { ...validateBaseInput(s, kind, b, scenario), dimensions }
+ return { ...validateBaseInput(s, kind, b, scenario, prior), dimensions }
 }
 
-function validateBaseInput(s: State, kind: InputKind, b: Data, scenario: string): Data {
+function validateBaseInput(s: State, kind: InputKind, b: Data, scenario: string, prior?: Data): Data {
  if (kind === 'workbook-model') { requireThat(false, 'Workbook source graphs are created through the reviewed import door',409) }
  if (kind === 'tax-policy') return taxInput(s,b,scenario)
  if(b.line)requireThat(!all(s,'tax-policy').some(p=>p.scenario===scenario&&p.line===b.line),'This line is reserved for the income-tax estimate',409)
@@ -138,7 +138,10 @@ function validateBaseInput(s: State, kind: InputKind, b: Data, scenario: string)
   const values: Record<string, number> = {}
   for (const [m, v] of Object.entries(b.values)) if (v !== '' && v !== null && v !== undefined) values[month(m)] = cents(v, `Value for ${m}`, { negative: true })
   requireThat(Object.keys(values).length > 0, 'Enter at least one monthly value')
-  return { name: text(b.name, 'Schedule name'), line: get(s, 'line', b.line, 'line').id, department: department(s, b.department), values, ...(b.provenance ? { provenance: b.provenance } : {}) }
+  const source = prior?.provenance?.sourceFile ? prior : undefined
+  const name = source && b.name === source.name ? source.name : text(b.name, 'Schedule name')
+  const provenance = source?.provenance ?? b.provenance
+  return { name, line: get(s, 'line', b.line, 'line').id, department: department(s, b.department), values, ...(provenance ? { provenance } : {}) }
  }
  // allocation
  const sourceDepartment = department(s, b.sourceDepartment, 'shared department')

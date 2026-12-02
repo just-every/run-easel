@@ -1,0 +1,8 @@
+[
+  {"id":"lp-access-01","email":"owner@example.com","name":"Amélie Chen","role":"owner","status":"active"},
+  {"id":"lp-access-02","email":"maia@example.com","name":"Maia Raukawa","role":"contributor","status":"active","actualsAccess":true},
+  {"id":"lp-access-03","email":"ren@example.com","name":"Ren Sato","role":"guest","status":"active","actualsAccess":true},
+  {"id":"lp-access-04","email":"ren@example.com","name":"Ren Sato","role":"guest","status":"active","actualsAccess":true},
+  {"id":"lp-access-05","email":"ines@example.com","name":"Inês Silva","role":"guest","status":"pending"},
+  {"id":"lp-access-06","email":"jo@example.com","name":"Jo Díaz","role":"contributor","status":"removed"}
+]

@@ -159,6 +159,12 @@
       ]
     },
     {
+      "id": "liveplan-move-in",
+      "clauses": [
+        "MOVE-006"
+      ]
+    },
+    {
       "id": "metric-triggered-tasks",
       "clauses": [
         "CYCLE-002"

@@ -45,6 +45,7 @@
       "commands": [
         "pnpm exec rer build",
         "node tests/sap-planning-browser.mjs",
+        "node tests/liveplan-browser.mjs",
         "node tests/approval-chains-browser.mjs",
         "node tests/oracle-planning-browser.mjs",
         "node tests/connectors-browser.mjs --existing-build",
@@ -197,6 +198,8 @@
     "tests/long-range.test.mjs": [],
     "tests/mapping-rules.test.mjs": [],
     "tests/mcp.test.mjs": [],
+    "tests/liveplan-browser.mjs": [],
+    "tests/liveplan-import.test.mjs": [],
     "tests/metric-tasks-browser.mjs": [],
     "tests/metric-tasks.test.mjs": [],
     "tests/mobile.mjs": [],

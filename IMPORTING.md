@@ -86,5 +86,6 @@ that needs mapping and values that need rounding).
 
 ## Planning exports from other products
 
-See the move-in profiles for [Oracle Cloud EPM Planning](docs/move-in.md#oracle-cloud-epm-planning)
+See the move-in profiles for [LivePlan](docs/move-in.md#liveplan),
+[Oracle Cloud EPM Planning](docs/move-in.md#oracle-cloud-epm-planning)
 and [Adaptive Planning, Planful, Anaplan, Runway and Pigment](docs/move-in.md#adaptive-planning-planful-anaplan-runway-and-pigment).
