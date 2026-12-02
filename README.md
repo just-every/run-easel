@@ -57,10 +57,10 @@ Setup creates a working budget with the company’s revenue lines, departments,
 operating expenses and payroll lines. Without offers or departments, the first
 lines and departments are Revenue and Operations. Without a first fiscal month,
 the budget begins in January of the current year in the company’s time zone.
-Supply the fiscal month when known. Finance can correct the start month or
-accounting calendar in Settings while the initial budget is untouched. Easel
-uses US, UK and Australian English date conventions, with US English as the
-default for other regions. Repeated names receive numeric suffixes so each
+Supply the fiscal month when known. While the initial budget is untouched,
+finance can correct the start month in Settings or change the accounting
+calendar through the [workspace command](API.md). Easel uses US, UK and
+Australian English date conventions, with US English as the default for other regions. Repeated names receive numeric suffixes so each
 supplied offer and department has its own record.
 
 The public lobby identifies the private workspace and offers staff sign-in.
