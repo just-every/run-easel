@@ -162,7 +162,8 @@ export function Plan({ state, refresh }: Shared) {
 
   {me.role === 'finance' && sc && <section className="card">
    <h2>Opening cash and timing</h2>
-   <p className="muted">Opening cash is {sc.cash.basis === 'imported' ? `imported from ${sc.cash.importedFrom?.rows ?? 0} accepted actuals rows mapped to the cash balance` : 'an estimate'}: {money(sc.cash.openingCents, currency)}.</p>
+   {sc.cash.openingPlaceholder ? <p className="notice">Opening cash is a zero placeholder. Enter an estimate or import a balance before relying on cash figures.</p> :
+    <p className="muted">Opening cash is {sc.cash.basis === 'imported' ? `imported from ${sc.cash.importedFrom?.rows ?? 0} accepted actuals rows mapped to the cash balance` : 'an estimate'}: {money(sc.cash.openingCents, currency)}.</p>}
    <Form key={`cash-${sc.revision}`} submit="Save cash settings" onSubmit={v => save('scenario-cash', v)}>
     <Field label="Opening cash basis" name="basis" options={[{ value: 'estimate', label: 'Estimate I enter' }, { value: 'imported', label: 'Imported from actuals' }]} defaultValue={sc.cash.basis} hint="Imported cash uses the mapped cash balance account before the first plan month." />
     <Field label="Opening cash (estimate)" name="opening" required={false} defaultValue={decimalText(sc.cash.openingCents)} />

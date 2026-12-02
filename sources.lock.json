@@ -2555,7 +2555,7 @@
       "executable": false
     },
     "src/easel/first-run.ts": {
-      "sha256": "08d77102922f972689a28fe82fcab9209b1a6a8949f3e18f414dc383f718f482",
+      "sha256": "c558597ec7a3a2fffb24695ba9848148bbaae568d131e22117c194ecdf54832e",
       "executable": false
     },
     "src/easel/fiscal-calendar.ts": {
@@ -6095,7 +6095,7 @@
       "executable": false
     },
     "src/ui/plan.tsx": {
-      "sha256": "525ec8947d8d87dc54dafbfc3c0943ee6697fce32ae25ee668c366753a6e1bf0",
+      "sha256": "39bc6ae4b844fc3aecd8fb36ed7c5b614ccfe4431fef260e367ecf203068373d",
       "executable": false
     },
     "src/ui/planning-grid.css": {
@@ -6611,7 +6611,7 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "52146e08abaeea25f0e2d35592ca78ed0ae666053f65daedc30e7cb1cb3bf44b",
+      "sha256": "35ae65c3dd385471bce3015b567203f4beac44b6b0e703c8c6f0a7ef791fd837",
       "executable": false
     },
     "tests/fiscal-calendar-browser.mjs": {

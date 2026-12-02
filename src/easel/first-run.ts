@@ -6,8 +6,6 @@ import { setup } from './setup'
 import { firstRunInstaller, modelIsFresh, saveFirstRun } from './store'
 import { all, put, requireThat, text, type State } from './types'
 
-const missingOpeningCash = 'Opening cash was not supplied during setup. Replace the zero placeholder with a finance estimate or an imported balance before relying on cash figures.'
-
 function names(value: unknown, key: string, defaultName: string): string[] {
  if (value === undefined) return [defaultName]
  requireThat(Array.isArray(value) && value.length <= 50, `company.${key} must list up to 50 objects with names`)
@@ -52,7 +50,7 @@ export async function applyFirstRun({ DB: db }: { DB: D1Database }, content: Fir
  })!
  put(state, 'workspace', 'main', { ...workspace, firstRun: true })
  const [budget] = all(state, 'scenario')
- put(state, 'scenario', budget.id, { ...budget, cash: { ...budget.cash, note: missingOpeningCash } })
+ put(state, 'scenario', budget.id, { ...budget, cash: { ...budget.cash, openingPlaceholder: true } })
  for (const name of departments) setup(context, 'department', { name })
  for (const name of revenueLines) setup(context, 'line', { name, type: 'revenue' })
  const usedLineNames = new Set(revenueLines.map(name => name.toLowerCase()))

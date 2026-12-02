@@ -81,3 +81,16 @@ test('Finance can correct the initial fiscal calendar before using the seeded bu
  await h.command('workspace', { ...workspace, planStart: '2027-07', retailStartDate: '2027-07-04' }, h.owner, 409)
  assert.equal((await h.get(`/api/easel/scenario/${budget.id}`)).scenario.cash.openingCents, 12525)
 })
+
+test('A finance opening balance replaces the setup placeholder without leaving a stale note', async t => {
+ const h = await companyHarness()
+ t.after(() => h.close())
+ const [budget] = (await h.get('/api/easel/state')).scenarios
+ const updated = await h.command('scenario-cash', {
+  scenario: budget.id, basis: 'estimate', opening: '125.25', note: budget.cash.note,
+ })
+ assert.equal(updated.cash.openingCents, 12525)
+ assert.equal(updated.cash.note, '', 'Keeping the note field untouched must not claim that a supplied balance is still missing')
+ assert.equal(budget.cash.openingPlaceholder, true)
+ assert.equal(updated.cash.openingPlaceholder, undefined)
+})
