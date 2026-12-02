@@ -19,7 +19,7 @@ published package using bare `rer` verbs. They are not byte-equal Base copies.
 Dependency linking is not enabled. Signed owner claims use the existing module when trusted claim bindings are provisioned.
 
 The CLI and onboarding implementation come from the published `@runeditrun/rer`
-package, pinned exactly to `0.2.140` in `package.json` and `pnpm-lock.yaml`. The Base
+package, pinned exactly to `0.2.174` in `package.json` and `pnpm-lock.yaml`. The Base
 `--to-package` converter removed the vendored CLI and onboarding implementation
 and rewrote their callers to package exports. `rer check` verifies the command
 contract and operator-auth copy. `scripts/installer` contains only Easel adapters,
@@ -38,7 +38,9 @@ migrations add refreshed module schema without rewriting installed data.
 Easel owns `src/easel`, `src/ui`, `src/routes`, `src/site`, `src/identity.ts`,
 `docs/`, migration `0007_easel.sql`, the fixtures, tests, theme and fonts. The
 installed `/` uses an acknowledged adaptation of Base's Lobby that displays
-the installation name in its wordmark and retains the seed credit. It uses the shared lobby flow and the existing `oa_first_run` owner
+the installation name in its wordmark and retains the seed credit. Easel adapts
+the lobby and owner confirmation to open a preconfigured working budget after
+native sign-in. Manual installations use the existing `oa_first_run` owner
 confirmation record. `rer build --site` builds the run site (run-easel.com) from
 `src/site/pages.tsx`: Easel's own landing, Base's shared Run page from
 `src/base/run-site.ts`, and the docs rendered from `docs/site.json` and

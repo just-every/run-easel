@@ -61,6 +61,7 @@ export function Plan({ state, refresh }: Shared) {
 
   <section className="card">
    <h2>Revenue drivers</h2>
+   {me.role === 'finance' && state.workspace.firstRun && sc?.kind === 'budget' && sc.revision === 1 && <p className="muted">Your working budget has planning lines and departments ready to use. Enter volumes and rates here, or bring in a ledger from Actuals.</p>}
    <Table caption="Revenue models" heads={['Name', 'Driver', 'Line', 'Department', 'From', '']}>
     {(inputs.revenue ?? []).map((r: D) => <tr key={r.id}><td>{r.name}</td><td><RevenueSummary row={r} currency={currency} /><CollectionSummary row={r} /></td><td>{lineName(r.line)}</td><td>{deptName(r.department)}</td><td>{monthLabel(r.start)}</td><td><Action label="Edit" kind="quiet" run={async () => edit('revenue', r)} /><Action label="Remove" kind="danger" run={() => remove('revenue', r.id)} /></td></tr>)}
    </Table>

@@ -45,6 +45,29 @@ A pre-upgrade export restores only with the release that made it. Keep a private
 
 Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md` describe every flag; `OPERATIONS.md` the effects.
 
+### Start with company information
+
+Run `rer setup --answers answers.json` with `OWNER_EMAIL` and a `company` object,
+then `rer dev`. Include the company name, time zone, locale, currency, and any
+known offers as objects with a `name`. Easel also takes `company.departments`
+as objects with a `name` and `company.planStart` as the first fiscal month in
+`YYYY-MM`. Use a checkout-relative path for the answers file.
+
+Setup creates a working budget with the company’s revenue lines, departments,
+operating expenses and payroll lines. Without offers or departments, the first
+lines and departments are Revenue and Operations. Without a first fiscal month,
+the budget begins in January of the current year in the company’s time zone.
+Set the correct fiscal month before setup. Easel uses US, UK and Australian
+English date conventions, with US English as the default for other regions.
+
+The public lobby identifies the private workspace and offers staff sign-in.
+The owner opens the working budget after signing in. Finance can add
+department access under Settings → People and supply opening cash, planning
+assumptions and reconciled actuals through the normal planning and import
+flows. Offer prices and company directory entries do not become forecasts or
+access grants. The first budget and its setup activity are created together on
+an empty installation. Running setup again preserves the existing plan.
+
 ## Adapt Easel to your business
 
 Use the [adaptation guide](ADAPTING.md) to set the installation brand, add categories to your plan, and route department submissions through your reviewers. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) applies all three to a Portland landscaping company. The [Brightpath Physio runbook](examples/brightpath-physio/RUNBOOK.md) takes a four-clinic group from a sterling ledger export through reconciliation, clinic review and a filtered Excel download.

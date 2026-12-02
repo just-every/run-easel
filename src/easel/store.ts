@@ -71,10 +71,28 @@ export async function sha256Bytes(bytes: Uint8Array) {
 }
 export const sha256 = (text: string) => sha256Bytes(new TextEncoder().encode(text))
 
+export const firstRunInstaller = { id: 'installer', email: 'installer', name: 'Installer', installer: true, session: '', version: 0, baseRole: 'owner' } satisfies Actor
+
+export async function modelIsFresh(db: D1Database): Promise<boolean> {
+ return !!await db.prepare('SELECT 1 FROM e_meta WHERE id=1 AND revision=0').first()
+}
+
+export async function saveFirstRun(db: D1Database, state: State, activity: Activity[], at: string) {
+ try {
+  await saveState(db, firstRunInstaller, new Map(), state, 0, activity, [], { sql: '1', params: [] }, [], at)
+ } catch (error) {
+  // A concurrent first run or native write won the empty-database fence.
+  if (!(error instanceof Fault) || error.status !== 409 || await modelIsFresh(db)) throw error
+ }
+}
+
 /** `at` is the save's own time; only the demo seeder passes one, so its story's records carry the story's moments. */
 export async function save(db: D1Database, a: Actor, before: State, after: State, revision: number, activity: Activity[], snapshots: Snapshot[] = [], finance = false, extra: D1PreparedStatement[] = [], at = new Date().toISOString()) {
+ return saveState(db, a, before, after, revision, activity, snapshots, authority(a, finance), extra, at)
+}
+
+async function saveState(db: D1Database, a: Actor, before: State, after: State, revision: number, activity: Activity[], snapshots: Snapshot[], auth: { sql: string; params: unknown[] }, extra: D1PreparedStatement[], at: string) {
  await reconcileApprovalChains({ s: after, x: access(after, a), db, activity, snapshots, now: at })
- const auth = authority(a, finance)
  const guard = (extra = '') => db.prepare(`INSERT INTO e_guard SELECT CASE WHEN (${auth.sql})${extra} THEN 1 ELSE 0 END`)
  const q: D1PreparedStatement[] = [guard(' AND (SELECT revision FROM e_meta WHERE id=1)=?').bind(...auth.params, revision)]
  for (const [k, r] of after) {

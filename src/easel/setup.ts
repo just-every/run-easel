@@ -47,7 +47,7 @@ export function setup(c: Context, op: string, b: Data): Data | undefined {
    put(s, 'scenario', sc.id, { ...sc, revision: sc.revision + 1 })
    c.activity.push({ action: 'horizon-changed', record: sc.id, scenario: sc.id, before: sc.revision, after: sc.revision + 1, detail: { before: existing.horizon, after: horizon } })
   }
-  put(s, 'workspace', 'main', { name: text(b.name, 'Company name'), currency, fiscalYearStart, planStart, horizon, calendar, ...(retailStartDate ? { retailStartDate } : {}), timeZone, locale, dateFormat, ...(existing?.cashAgreement ? { cashAgreement: existing.cashAgreement } : {}) })
+  put(s, 'workspace', 'main', { name: text(b.name, 'Company name'), currency, fiscalYearStart, planStart, horizon, calendar, ...(retailStartDate ? { retailStartDate } : {}), timeZone, locale, dateFormat, ...(existing?.firstRun ? { firstRun: true } : {}), ...(existing?.cashAgreement ? { cashAgreement: existing.cashAgreement } : {}) })
   if (!all(s, 'scenario').some(sc => sc.kind === 'budget')) {
    const id = uid()
    put(s, 'scenario', id, { name: `${fiscalYearLabel(planStart)} budget`, kind: 'budget', status: 'working', revision: 1, createdBy: x.actor.email, createdAt: c.now, actualsThrough: null, cash: { openingCents: 0, basis: 'estimate', note: '', receivablesCents: 0, payablesCents: 0, collectionLag: 1, paymentLag: 1 } })

@@ -2484,7 +2484,7 @@
       },
       "acknowledged": {
         "src/base/lobby.ts": {
-          "sha256": "00932b1dceae6584500c171dfcaa72dbaeefccbbf749be25795a3ed16ac18738",
+          "sha256": "c6646a8332f9d97bcb9d0d8cbc07916104b505b2b95d72a052a082572f10c8fc",
           "mode": "100644"
         }
       }
@@ -2655,7 +2655,16 @@
       },
       "originFiles": [
         "foundation/runtime/setup.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/setup.ts": "f96363bf919ea3e7ed1837daba6894810a50e4a6"
+      },
+      "acknowledged": {
+        "src/base/setup.ts": {
+          "sha256": "de4a64388bfe6051cbc7852673964ea3dd2db76afabf473aac558aa71d8ddce7",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/static-assets.ts",

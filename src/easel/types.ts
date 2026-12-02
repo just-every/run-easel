@@ -20,6 +20,8 @@ export type Actor = {
 
  /** The cron scheduler acting for the owner/admin who configured it. */
  scheduler?: { operator: string; email: string }
+ /** Internal first provisioning, never read from a request. */
+ installer?: true
  session: string
  version: number
  /** Base operator role: owner and admin plan as finance. */
