@@ -55,8 +55,11 @@ export async function assetsBrowserJourney(page, context, origin, evidence, widt
  assert.equal(rows.find(a=>a.month===addMonths(start,3)).closingBookValue,0)
  assert.equal(rows.find(a=>a.month===addMonths(start,3)).disposalProceeds,11000000)
  await page.getByRole('button',{name:'Overview',exact:true}).click()
+ // The tab refresh can replace the first schedule with a recalculated one.
+ await settle(page)
  const schedule=page.locator('section').filter({has:page.getByRole('heading',{name:'Fixed-asset schedule',exact:true})})
- await schedule.waitFor();await schedule.scrollIntoViewIfNeeded()
+ await schedule.waitFor()
+ await schedule.scrollIntoViewIfNeeded()
  await page.screenshot({path:join(evidence,`asset-overview-${width}.png`),fullPage:false})
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
  if (!create) {
