@@ -79,7 +79,7 @@ try {
  assert.deepEqual(await get(owner, '/api/easel/state'), modelState)
  const mailTokens = async () => (await runtime.db.prepare('SELECT count(*) AS count FROM oa_tokens').first()).count
  const beforeMail = await mailTokens()
- const access = await moveLivePlanAccess({ ...rosterOptions, apply: true })
+ const access = await moveLivePlanAccess({ ...rosterOptions, apply: true, fingerprint: rosterPreview.fingerprint })
  assert.deepEqual([access.in, access.carried, access.reportedNotCarried], [6, 3, 3])
  assert.deepEqual(access.rows.filter(row => row.reason).map(row => row.id).sort(), ['lp-access-04', 'lp-access-05', 'lp-access-06'])
  const withPeople = await get(owner, '/api/easel/state')
@@ -128,7 +128,7 @@ try {
  const replayStart = performance.now()
  const replay = await api(owner, runtime.origin, 'import/incumbent/commit', reviewed)
  assert.equal(replay.replayed, true)
- const peopleReplay = await moveLivePlanAccess({ ...rosterOptions, apply: true })
+ const peopleReplay = await moveLivePlanAccess({ ...rosterOptions, apply: true, fingerprint: rosterPreview.fingerprint })
  assert.ok(peopleReplay.rows.every(row => row.reason || row.carried.startsWith('existing')))
  assert.deepEqual(await get(owner, '/api/easel/state'), withPeople)
  assert.equal(await mailTokens(), beforeMail)

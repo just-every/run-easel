@@ -4,7 +4,7 @@ import { balanceTarget } from './balance-targets'
 // Installation-level commands: the planning calendar, departments, planning
 // lines, people and their roles, and how source accounts map to lines.
 import { accountRules } from './account-rules'
-import { requireCapability, requireFinance, requirePayDetail } from './access'
+import { membersWithAdditionalGrants, requireCapability, requireFinance, requirePayDetail } from './access'
 import type { Context } from './context'
 import { cents, hundredths, percentBps } from './units'
 import { fiscalYearLabel, month } from './months'
@@ -116,6 +116,15 @@ export function setup(c: Context, op: string, b: Data): Data | undefined {
   requireThat(email !== x.actor.email, 'You already plan as finance')
   if (b.expectedRevision !== undefined) {
    requireThat(typeof b.expectedRevision === 'string' && s.get(key('member', email))?.revision === b.expectedRevision, 'This membership changed; review it again', 409)
+  }
+  if (b.requirePlainAccess === true) {
+   requireThat(!membersWithAdditionalGrants(s).has(email), 'Additional grants require owner review', 409)
+   const guard = c.db.prepare(`INSERT INTO e_guard SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM oa_operators o JOIN oa_enterprise_scim_users u ON u.operator_id=o.id
+    WHERE o.email=? AND o.role='member' AND o.status='active' AND u.owner_id=?
+   ) THEN 1 ELSE 0 END`).bind(email, x.actor.id)
+   c.extra ??= []
+   c.extra.push(guard)
   }
   const role = choice(b.role, ['finance', 'contributor', 'viewer'] as const, 'a role')
   const depts: string[] = role === 'contributor' ? (Array.isArray(b.departments) ? b.departments : [b.departments]).filter(Boolean).map((d: unknown) => get(s, 'department', d).id) : []

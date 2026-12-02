@@ -92,7 +92,7 @@ export async function plan(c: Context, op: string, b: Data): Promise<Data | unde
   }
   if (prior) { requireEditable(s, x, scenario, inputDepartment(kind, prior)); requireDimensionAccess(s, x, entityDimensions(s, scenario.id, prior.dimensions), inputDepartment(kind, prior) ?? undefined) }
   const originId = prior?.originId ?? uid()
-  const value: Data = { ...validateInput(s, kind, { ...b, dimensions: b.dimensions ?? prior?.dimensions, originId }, scenario.id), scenario: scenario.id, originId }
+  const value: Data = { ...validateInput(s, kind, { ...b, dimensions: b.dimensions ?? prior?.dimensions, originId }, scenario.id, prior), scenario: scenario.id, originId }
   requireEditable(s, x, scenario, inputDepartment(kind, value))
   requireDimensionAccess(s, x, entityDimensions(s, scenario.id, value.dimensions), inputDepartment(kind, value) ?? undefined)
   if (kind === 'revenue' && prior?.kind === 'services' && value.kind === 'services' && prior.gaugeActuals) {

@@ -20,7 +20,8 @@ export const livePlanUnavailable = [
 
 type Count = { in: number; carried: number; reportedNotCarried: number }
 
-export function parseLivePlan(files: MoveArtifact[], options: Data, months: string[], currency: string) {
+export function parseLivePlan(files: MoveArtifact[], options: Data, months: string[], currency: string, existingLines: string[]) {
+ requireThat(typeof options === 'object' && !Array.isArray(options) && Object.keys(options).every(key => ['currency', 'decimalSeparator', 'subtotalRows'].includes(key)), 'Use only LivePlan currency, decimalSeparator and subtotalRows options')
  requireThat(options.currency === currency, `Choose LivePlan exports in the company's reporting currency (${currency})`)
  const separator = options.decimalSeparator ?? '.'
  requireThat(separator === '.' || separator === ',', 'Choose the LivePlan decimal separator (. or ,)')
@@ -29,7 +30,7 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
  const counts: Record<string, Count> = Object.create(null)
  const totals: { location: string; expected: number; actual: number }[] = []
  const mappings: Data = { levels: { company: { name: 'LivePlan forecast' } }, accounts: Object.create(null) }
- const names = new Set<string>()
+ const names = new Set(existingLines.map(name => name.toLowerCase()))
  const fileRows = options.subtotalRows ?? {}
  requireThat(typeof fileRows === 'object' && !Array.isArray(fileRows), 'Describe subtotal rows by original filename')
  requireThat(Object.keys(fileRows).every(name => files.some(file => file.name === name)), 'Attach each LivePlan export referenced by subtotalRows')
@@ -61,7 +62,11 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
   requireThat(headings.length > 0, `${file.name}: the Forecast export needs period columns`)
   allVersions.add(version)
   const type = lineTypes.get(section)
-  const monthsByColumn = headings.map(heading => parseMonthHeader(heading.replaceAll('’', "'")))
+  const monthsByColumn = headings.map(heading => {
+   const label = heading.replaceAll('’', "'")
+   if (!/^(?:\d{4}-\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[\s'-]+(?:\d{2}|\d{4}))$/i.test(label)) return null
+   return parseMonthHeader(label)
+  })
   const monthly = monthsByColumn.filter(Boolean)
   for (const month of monthly) {
    const key = JSON.stringify([version, section, month])
@@ -98,9 +103,12 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
     if (!Object.hasOwn(mappings.accounts, account)) {
      let line = name.trim()
      if (line.length > 200 || names.has(line.toLowerCase())) {
-      const suffix = ` [${section}, row ${row.line}]`
-      line = line.slice(0, 200 - suffix.length) + suffix
-      requireThat(!names.has(line.toLowerCase()), `${location}: choose distinct names for the LivePlan planning lines`)
+      let number = 1
+      do {
+       const suffix = ` [${section}, row ${row.line}${number === 1 ? '' : ', ' + number}]`
+       line = name.trim().slice(0, 200 - suffix.length) + suffix
+       number++
+      } while (names.has(line.toLowerCase()))
       source.unmapped.push({ location, reason: 'A long or repeated label was shortened or disambiguated on the planning line; the schedule keeps the original label' })
      }
      names.add(line.toLowerCase())
@@ -124,9 +132,9 @@ export function parseLivePlan(files: MoveArtifact[], options: Data, months: stri
    }
   }
 
-  if (!mappedRows) continue
+  if (!type || !monthly.some(month => months.includes(month!))) continue
   requireThat(totalRow, `${file.name}: expected the final Totals row. Export the whole section with groups and detail collapsed.`)
-  versions.add(version)
+  if (mappedRows) versions.add(version)
   for (const [i, month] of monthsByColumn.entries()) {
    if (!month || !months.includes(month) || !totalsByColumn.has(i) && !totalRow.cells[i + 1].trim()) continue
    const location = `${file.name}:${totalRow.line}:${headings[i]}`

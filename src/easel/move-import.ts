@@ -61,9 +61,11 @@ export async function previewMove(c: Context, b: Data) {
    requireThat(prior.livePlanIdentity === identity, 'A LivePlan scenario is already in an import; check its status or undo it first',409)
    return { replay: prior, result: { id: prior.id, provider, replayed: true, ready: false, status: prior.status, fingerprint: prior.livePlanFingerprint, receipt: prior.receipt, unmapped: prior.unmapped } }
   }
+  const destination = `incumbent:${sourceIdentity.slice(0,24)}`
+  requireThat(![...c.s.values()].some(row => row.destination === destination), 'Undo preserved independently changed LivePlan records in this destination; review them before importing again', 409)
   const w = workspace(c.s)
   requireThat(!w.calendar || w.calendar === 'calendar-month', 'LivePlan exports use calendar months; choose a calendar-month Easel plan')
-  livePlan = parseLivePlan(files,options,range(w.planStart,w.horizon),w.currency)
+  livePlan = parseLivePlan(files,options,range(w.planStart,w.horizon),w.currency,all(c.s,'line').map(line=>line.name))
   source = livePlan.source
   requireThat(Object.keys(mapping).every(key => key === 'levels') && Object.keys(mapping.levels ?? {}).every(key => key === 'company'), 'LivePlan accepts only an explicit company department under mapping.levels')
   const department = mapping.levels?.company

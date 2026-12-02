@@ -17,7 +17,7 @@ import { restrictDrivers } from './cash-drivers'
 // server, by the reader's role: individual positions, salaries and the rows
 // and traces behind other departments' numbers never leave for people who
 // may not see them.
-import { dimensionAllowed, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
+import { membersWithAdditionalGrants, dimensionAllowed, requireFinance, requireMember, seesDepartmentDetail, seesPayDetail, visibleInput } from './access'
 import { closedImportPeriods, reconciliation } from './actuals'
 import { rowsFor, seesActualDetail } from './actuals-read'
 import { actorNames } from './actor-names'
@@ -84,10 +84,12 @@ export async function stateView(c: Context, includeMemberRevisions = false) {
  const visibleScenarios = new Set(scenarios.map(sc => sc.id))
  const seesDiscussion = (record: Data) => visibleScenarios.has(record.scenario) && (finance || x.departments.includes(record.department))
  const snapshots = (await snapshotList(c.db)).filter(sn => (!sn.scenario || canSeeScenario(x, get(s, 'scenario', sn.scenario))) && ( finance || sn.kind !== 'forecast' || x.role === 'contributor'))
+ const reviewMembers = me.owner && !x.actor.agent && !x.actor.sheetAddon && includeMemberRevisions
+ const additionalGrants = reviewMembers ? membersWithAdditionalGrants(s) : undefined
  const view = {
   accessGroups: finance ? all(s, 'access-group').map(g => ({ id: g.id, name: g.name })) : [],
   me, workspace, lines: lines(s), departments: departments(s), dimensions: all(s, 'dimension'), dimensionMembers: all(s, 'dimension-member').filter(m => x.role === 'finance' || !x.dimensionRead?.[m.dimension] || x.dimensionRead[m.dimension].includes(m.id)), lineGroups: all(s, 'line-group'), dimensionMaps: finance ? all(s, 'dimension-map') : [],
-  members: finance ? all(s, 'member').map((m): Data => ({ ...m, ...(me.owner && includeMemberRevisions ? { revision: s.get(key('member', m.id))!.revision } : {}), payDetail: m.role !== 'viewer' && find(s, 'pay-grant', m.email)?.granted === true })) : [],
+  members: finance ? all(s, 'member').map((m): Data => ({ ...m, ...(additionalGrants ? { revision: s.get(key('member', m.id))!.revision, additionalGrants: additionalGrants.has(m.id) } : {}), payDetail: m.role !== 'viewer' && find(s, 'pay-grant', m.email)?.granted === true })) : [],
   scenarios: await Promise.all(scenarios.map(async (sc): Promise<Data> => sc.status === 'frozen' ? { ...(await frozenModel(c, sc)).scenario, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) } : { ...sc, ...(find(s, 'scenario-designation', sc.id) ? { official: find(s, 'scenario-designation', sc.id)!.official } : {}) })),
   submissions: scopedReader(x) ? [] : all(s, 'submission').filter(seesDiscussion),
   comments: scopedReader(x) ? [] : all(s, 'comment').filter(seesDiscussion).sort((a, b) => a.at.localeCompare(b.at)),

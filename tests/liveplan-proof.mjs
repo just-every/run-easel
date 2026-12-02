@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import ExcelJS from 'exceljs'
 
 // Expected amounts and source locations for five distinct source rows. Zero
 // and missing stay distinct, including when a source label occurs twice.
@@ -14,6 +17,32 @@ export async function proveLivePlan(scenarios, get, expectedCells) {
  const views = await Promise.all(scenarios.map(id => get(`/api/easel/scenario/${id}`)))
  assert.equal(views.flatMap(view => view.inputs.schedule).length, 102)
  assert.equal(views.flatMap(view => view.inputs.schedule).flatMap(row => Object.values(row.values)).length, 1220)
+ // Read the section originals independently of the Worker's CSV reader and
+ // receipt. Match every schedule to its physical row, including booked zeroes.
+ const directory = new URL('../fixtures/liveplan/', import.meta.url)
+ const manifest = JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8'))
+ for (const file of manifest.files) {
+  const sheet = await new ExcelJS.Workbook().csv.readFile(fileURLToPath(new URL(file.name, directory)), { map: value => value })
+  const section = sheet.getCell(1, 1).text
+  const view = views.find(view => view.scenario.name === file.version)
+  const schedules = view.inputs.schedule.filter(row => row.provenance?.sourceFile === file.name)
+  if (section === 'Personnel') {
+   assert.equal(schedules.length, 0)
+   continue
+  }
+  assert.equal(schedules.length, sheet.rowCount - 2)
+  for (let line = 2; line < sheet.rowCount; line++) {
+   const prefix = `${file.name}:${line}:`
+   const schedule = schedules.find(row => row.provenance.locations[0].startsWith(prefix))
+   assert.equal(schedule?.name, sheet.getCell(line, 1).text, prefix)
+   for (let column = 2; column <= sheet.columnCount; column++) {
+    const month = '2027-' + String(column - 1).padStart(2, '0')
+    const raw = sheet.getCell(line, column).text
+    assert.equal(schedule.values[month], raw === '' ? undefined : Math.round(Number(raw) * 100), prefix + month)
+    assert.equal(schedule.provenance.periodLocations[month], raw === '' ? undefined : prefix + sheet.getCell(1, column).text)
+   }
+  }
+ }
  const actualCells = new Map(views.flatMap(view => view.calculation.cells.map(row => [
   JSON.stringify([view.scenario.id, row.line, row.department, row.month]), row.amount,
  ])))

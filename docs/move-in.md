@@ -80,9 +80,10 @@ role and status. Scope the roster to people entitled to the company being
 moved. Map the active owner to the matching, already claimed Easel owner,
 contributors to the named Easel department, and guests with reviewed access
 to actual results to viewers. Record `actualsAccess: true` only when the
-LivePlan guest can view actuals. The script reports guests without that
-permission for review because Easel's ordinary viewer can see financial
-results. Contributor administration permissions and guest comments in the
+LivePlan collaborator can view actuals. The script reports contributors and
+guests without that reviewed permission because both Easel roles can see
+financial results. It also reports conflicting source IDs and independent
+destination grants for owner review. Contributor administration permissions and guest comments in the
 written plan have no equivalent in this roster mapping.
 [LivePlan collaborator permissions](https://help.liveplan.com/sharing-your-ideas/collaborating-with-others/adding-and-removing-contributors-and-guests)
 
@@ -94,11 +95,12 @@ An imported collaborator uses their existing sign-in.
 
 ```sh
 node scripts/move-liveplan-access.mjs preview BASE ROSTER DEPARTMENT_ID SESSION_COOKIE_FILE SCIM_BEARER_FILE
-node scripts/move-liveplan-access.mjs commit BASE ROSTER DEPARTMENT_ID SESSION_COOKIE_FILE SCIM_BEARER_FILE
+node scripts/move-liveplan-access.mjs commit BASE ROSTER DEPARTMENT_ID SESSION_COOKIE_FILE SCIM_BEARER_FILE REVIEWED_FINGERPRINT
 ```
 
 Review the preview, verify each active person’s target scope and keep both
-credential files private. The receipt reports counts, source IDs and
+credential files private. Pass the fingerprint from that preview when committing.
+A changed roster, destination or eligibility requires a new review. The receipt reports counts, source IDs and
 reasons. Pending or removed people are excluded. An already-matching
 identity is counted once and does not need another grant. A conflicting
 destination identity needs owner review. Undoing a forecast leaves the

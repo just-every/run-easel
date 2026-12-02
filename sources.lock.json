@@ -131,7 +131,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "40be989d25d8bdd39f195f687e519cc55ca0d6b335caaed0ae77d38a576348fe",
+      "sha256": "f03d850a3157bb1ae45f6bed5a50f4de3a687d4ae1f274fca4f5a08379e05180",
       "executable": false
     },
     "ADAPTING.md": {
@@ -167,7 +167,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8a9b910a4a62240e2695535cdf3c6b063040e13ae4799eed2d806235f2158ce8",
+      "sha256": "5eb5f949f7e3fdcac5c552ef3134c87fc8045018762d77bcc4bba5c478837d08",
       "executable": false
     },
     "DEMO.md": {
@@ -251,7 +251,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "27ec59b26bb0d96f7990fa24e2248c06e6a3ebfbd3c62b5e8d1ad83f3e564346",
+      "sha256": "f742d94e58adf56073d8005b313178287b69163dd99c62b3b03c1cd95e679829",
       "executable": false
     },
     "docs/move-tabular-formats.md": {
@@ -419,7 +419,7 @@
       "executable": false
     },
     "fixtures/liveplan/access-roster.json": {
-      "sha256": "9c5dcb0057e0ea9c3920bf18cfafb210c9b6eb202c29163595d7b04f16457c4c",
+      "sha256": "4216476c82b5520b34f857d4852e47f30ba593de2d0c71a97834ad084731f784",
       "executable": false
     },
     "fixtures/liveplan/Downside-Direct Costs.csv": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "scripts/move-liveplan-access.mjs": {
-      "sha256": "8d54f17a3f2e36dc8087dda7b9bb82315b09ac063d0325695f1689b29942a0b3",
+      "sha256": "f1a5f1b124fe50bc7f19895e6754127243ebe01e9dbb584481b75f42e508cffe",
       "executable": false
     },
     "scripts/operations-config.mjs": {
@@ -2055,7 +2055,7 @@
       "executable": false
     },
     "src/easel/access.ts": {
-      "sha256": "209fed2fa5191bdfa2b453506c6d78dcafb8767a92cd6f649789d2af79da48c7",
+      "sha256": "f6f5b142c5731775b422f126154651ffcbe702b188af269b89521954bf96db7a",
       "executable": false
     },
     "src/easel/account-rules.ts": {
@@ -2815,7 +2815,7 @@
       "executable": false
     },
     "src/easel/model.ts": {
-      "sha256": "67d09ae937fba20cde80975710fd1925f955d4a347b977a5b8bacc32cb805b3e",
+      "sha256": "cdc20ba30ef67d705f93e1385378896f0ca875ead617f3f7aa06d01586569177",
       "executable": false
     },
     "src/easel/months.ts": {
@@ -2839,7 +2839,7 @@
       "executable": false
     },
     "src/easel/move-import.ts": {
-      "sha256": "3afa699d2e24183bb3193422993ffe67de08dcf58a01fd46ab035aa5072219b4",
+      "sha256": "5a53ed0b72b84114497d9d970a3803f516f3739be7bda732d8edd06b17e35b13",
       "executable": false
     },
     "src/easel/move-journal.ts": {
@@ -2847,7 +2847,7 @@
       "executable": false
     },
     "src/easel/move-liveplan.ts": {
-      "sha256": "41d2ea7b942abfe726514cc1a0dbf600c9f4183dcd260f6ec824a8fb906c19fa",
+      "sha256": "764aec68b5578320383a8782c3a8f3db345fc6dcec6dd98498f969fd4b01011a",
       "executable": false
     },
     "src/easel/move-mapping.ts": {
@@ -3107,7 +3107,7 @@
       "executable": false
     },
     "src/easel/plan.ts": {
-      "sha256": "c285a40a2a04017881bd9a3ea8e9872313c2f5877d1c8767fe0edc985dc8f054",
+      "sha256": "ed39a568057d3fd6324c8e608b23ec7570c769339142d73c92abbe56000347fb",
       "executable": false
     },
     "src/easel/proposal-events.ts": {
@@ -3203,7 +3203,7 @@
       "executable": false
     },
     "src/easel/setup.ts": {
-      "sha256": "dc734e53fc03d38941532acf849d0c3630403f1bfb007a4f4acfa680de0a1432",
+      "sha256": "d34001ca2ebce1d71a39f0fcf11d2e2301287ab7838e597b44112fd4b13ae312",
       "executable": false
     },
     "src/easel/sheet-addon-auth.ts": {
@@ -3311,7 +3311,7 @@
       "executable": false
     },
     "src/easel/views.ts": {
-      "sha256": "61944d74b880db7c8c76e7e6e4dcdaa9339c0b5298fdb50853448e4c56592019",
+      "sha256": "bc060fd67d4317dfeec0151810f79d6e321fb04c9c366a94a1b87fd915b7c105",
       "executable": false
     },
     "src/easel/warehouse-metrics.ts": {
@@ -6311,7 +6311,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "fe1e144a15f366a4a6b2b28b214db636ebb5e182d466a05a90eab67c7c3ff5d3",
+      "sha256": "b27781a0a55c19c3ace25be01ec56c5cd4249cb81c33883b37a50fb58c2de571",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
@@ -6855,15 +6855,15 @@
       "executable": false
     },
     "tests/liveplan-browser.mjs": {
-      "sha256": "d70bca203cf299c86c54b3f60f3c236b0276fdd51fd01af72cacc6e00ec0c1fc",
+      "sha256": "b39e95d2fb3f45523d13fb2adf84d234719ec4f3bb04fea0beaedf32be41f9ba",
       "executable": false
     },
     "tests/liveplan-import.test.mjs": {
-      "sha256": "3e3a7d5687edad845cbaf56004d918cf08d25c0c50ad25bce421210b9cceeb44",
+      "sha256": "1e6e7b17ab8d79ad20e690a45040f3fd5fcfbeb01a3eaf4d20117a45002c1392",
       "executable": false
     },
     "tests/liveplan-proof.mjs": {
-      "sha256": "0552da4c06de5982a10e804aaa990e44f0915fb4935346a063bf463147b81962",
+      "sha256": "6a939c5c4ad71075f8478d921a194f3f29820e9637dee94863ade39c32be575e",
       "executable": false
     },
     "tests/long-range-browser-journey.mjs": {
