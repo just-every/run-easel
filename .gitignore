@@ -18,3 +18,5 @@ exports/
 
 .rer/delivery-candidate/
 delivery-artifact/
+
+.rer-home/

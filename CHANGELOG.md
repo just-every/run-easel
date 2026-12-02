@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 (2 Dec 2026)
+
+- rer 0.2.175: setup finishes inside an agent sandbox that refuses ps
+
 ## 0.2.3 — 2026-12-01
 
 - **Sign-in mail through a Business relay.** Easel no longer ships `Easel <noreply@run-easel.com>` as its `MAIL_FROM` (in `wrangler.jsonc`, `deploy.json` and the deployment specification): the sender comes from the environment, an owned `--env-file` or a Business's `mail.sender` answer. `MAIL_FROM` and `MAIL_RELAY_URL` are switchable deploy settings beside `MAIL_PROVIDER`, and `MAIL_PROVIDER=rer` sends through `MAIL_RELAY_URL`. Before, a first deploy with the relay's settings stopped at "Conflicting MAIL_FROM senders" (exit 4), and the relay was never given its URL. A deploy with Resend still needs a `MAIL_FROM` on your verified domain.

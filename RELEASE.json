@@ -1,6 +1,7 @@
 {
-  "version": "0.2.3",
-  "previousVersion": "0.2.2",
-  "publicReleaseNotes": "A Business relay's sender deploys: Easel ships no fixed MAIL_FROM and sends MAIL_PROVIDER=rer mail through MAIL_RELAY_URL, so the first deploy takes the relay's settings.",
-  "migrations": []
+  "version": "0.2.4",
+  "previousVersion": "0.2.3",
+  "publicReleaseNotes": "rer 0.2.175: setup finishes inside an agent sandbox that refuses ps",
+  "migrations": [],
+  "agentUpdateInstructions": "Back up the installation, update to the tagged source, and rebuild. No database migrations are required."
 }
