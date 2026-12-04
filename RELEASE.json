@@ -1,9 +1,7 @@
 {
-  "version": "0.2.5",
-  "previousVersion": "0.2.4",
-  "publicReleaseNotes": "rer 0.2.191 refreshes the agent door and checks the deployed owner-mail sender with rer smoke. Company setup can open a working budget with company-specific revenue lines and departments. Agent instructions follow Base. Migration 0035 records the original owner’s verified mailbox when they confirm an ordinary sign-in email.",
-  "migrations": [
-    "0035_owner_mailboxes.sql"
-  ],
-  "agentUpdateInstructions": "Back up the installation, merge the 0.2.5 tag into your company branch, and run rer 0.2.191 install and setup. Migration 0035 is additive. The owner can confirm an ordinary sign-in email to qualify the managed relay for smoke."
+  "version": "0.2.6",
+  "previousVersion": "0.2.5",
+  "publicReleaseNotes": "Pins rer 0.2.193 and refreshes the Base agent-door conformance checks. No migrations are added since 0.2.5.",
+  "migrations": [],
+  "agentUpdateInstructions": "Back up the installation, merge the v0.2.6 tag into your company branch, then run rer 0.2.193 install and setup. Keep the v0.2.5 source and its backup together for rollback."
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.6 (4 Dec 2026)
+
+- Pin rer to 0.2.193 and refresh the Base agent-door conformance checks.
+
+### Upgrading
+
+No migrations are added since 0.2.5. Keep a backup made with v0.2.5 and
+retain that release for restore.
+
 ## 0.2.5 (4 Dec 2026)
 
 - Pin rer to 0.2.191 and refresh the Base agent door. Verify that signed agents

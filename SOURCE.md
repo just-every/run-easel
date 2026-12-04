@@ -19,7 +19,7 @@ published package using bare `rer` verbs. They are not byte-equal Base copies.
 Dependency linking is not enabled. Signed owner claims use the existing module when trusted claim bindings are provisioned.
 
 The CLI and onboarding implementation come from the published `@runeditrun/rer`
-package, pinned exactly to `0.2.191` in `package.json` and `pnpm-lock.yaml`. The Base
+package, pinned exactly to `0.2.193` in `package.json` and `pnpm-lock.yaml`. The Base
 `--to-package` converter removed the vendored CLI and onboarding implementation
 and rewrote their callers to package exports. `rer check` verifies the command
 contract and operator-auth copy. `scripts/installer` contains only Easel adapters,
@@ -60,12 +60,12 @@ that immutable source in `base-copies.json`; other copies retain their previous
 origins. The source was acquired as an authenticated archive. Runtime sources
 exclude upstream tests and fixtures. New migrations add Business settings,
 Business person bindings, door state and last-sign-in tracking. Earlier applied
-migrations remain unchanged. The door now tracks Base tag `rer-v0.2.191`
-(`9adaa7ddd1b59e660a05511798ed5ade659ce205`). `base-copies.json` records
+migrations remain unchanged. The door now tracks Base tag `rer-v0.2.193`
+(`8cef83dd4762c378e2e302baf5978967bfd53b93`). `base-copies.json` records
 that refresh. `docs/mcp.md` describes the current surface. Easel mounts the
 package’s owner-mail proof before its native auth dispatcher, using Easel’s
 operator-auth database, effective bindings and ordinary mail sender.
-Easel uses the same release’s additive mailbox schema. Its native confirmation
+Easel uses the additive mailbox schema shipped in v0.2.5. Its native confirmation
 hook records proof only for an ordinary owner email link that created a live session.
 
 Easel adapts the agent-door event tool to share catalogue metadata with the
