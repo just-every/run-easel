@@ -187,7 +187,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "e790f80895617baf81c764a21ba0dc985f1c7dab65522eee13cf55acc7905775",
+      "sha256": "ecc03e5029d8ca62eece5305cf42da4df98ddacb07ffbfe7a5186378e759fbcb",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -239,7 +239,7 @@
       "executable": false
     },
     "docs/mcp.md": {
-      "sha256": "2c1bc2e2cfa47caa9be849f80ad258526b5d91744bf8e853f28f701045dc52b6",
+      "sha256": "5395fc7ea93ff4a9af015fa47970948c7ad078c0069515ebac3434eb8416317c",
       "executable": false
     },
     "docs/monthly-review.md": {
@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "74968288e44cc490f8818704f6223a743d5bcd3a24c7a368a5ee33fc1f19e975",
+      "sha256": "2bd294699874e9e129bb0fbd188364f111d8a5d58a4b714fefa3df40df7f3fcd",
       "executable": false
     },
     "scripts/build-delivery-artifact.mjs": {
@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "SOURCE.md": {
-      "sha256": "0b8020d5510ea648a6ba0985ef8b3eb9f3b86b73730c371a1d91802b00e6aa4c",
+      "sha256": "d85cfe68a31157d50d0012e5437a99bc05dfbb8548074f2966efb9596871455c",
       "executable": false
     },
     "src/agent-door/audit-page.ts": {

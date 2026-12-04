@@ -53,14 +53,16 @@ header contracts while avoiding overlapping regex scans, and carry Base
 outside the byte-equal Base inventory; `edition.json` records their public Easel
 baseline and mappings. The remaining mail files retain their recorded Base pin.
 
-Agent-door adoption uses released `@runeditrun/rer` 0.2.91. Its release tag is
+Easel originally adopted the agent door with rer 0.2.91. Its release tag is
 identical to Base `2135c394939f4a737adabdc8003b0e667b31ac5a`. Agent door, Business
 settings, operator-auth and the settings theme/icon dependency are recorded at
 that immutable source in `base-copies.json`; other copies retain their previous
 origins. The source was acquired as an authenticated archive. Runtime sources
 exclude upstream tests and fixtures. New migrations add Business settings,
 Business person bindings, door state and last-sign-in tracking. Earlier applied
-migrations remain unchanged. `docs/mcp.md` states the declared subset and gaps.
+migrations remain unchanged. The door now tracks Base tag `rer-v0.2.190`
+(`125433419f539aba1f49128403c7529ee4e62c25`). `base-copies.json` records
+that refresh. `docs/mcp.md` describes the current surface.
 
 Easel adapts the agent-door event tool to share catalogue metadata with the
 generated guide, pass current consent to visibility checks, and apply the

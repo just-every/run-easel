@@ -14,8 +14,11 @@ scoped personal/service credential; the original scope and grant ceiling remain.
 Native sessions retain Origin, host and CSRF checks. Provider callbacks, imports,
 spreadsheet and device credentials keep their original purposes.
 
-The owner selects the signed company policy in Business. Standalone owners use
-`/agents`. Unanswered, expired, blocked or paused policy refuses work. Mutations
+The owner selects the signed company policy in Business. An unanswered or expired
+Business policy refuses work. A standalone installation starts with a local
+policy that lets valid scoped credentials use planning tools within the sponsor’s
+current native grants. Standalone owners can change the policy in `/agents`. A
+policy block or Pause refuses work in either installation. Mutations
 need `idempotency_key`; `expected_revision` is the installation's integer model
 revision. A repeated key returns its retained outcome without another effect;
 changed arguments conflict. A policy hold returns a saved summary and a native

@@ -24,7 +24,7 @@ Act only for the sponsoring person under the current company policy. Follow a re
 
 ## Tools by job
 
-This is the complete registered planning catalogue under a complete company policy. An unanswered or unavailable policy can hide tools until a person completes setup. Scopes narrow current native authority; they never replace department, dimension or Pay detail grants.
+This is the complete registered planning catalogue when policy and grants allow it. A paired Business requires a signed company policy. Standalone installations start with a local policy that admits scoped planning tools and can be edited by the owner in /agents. Every call still requires the sponsor’s current native authority, including department, dimension and Pay detail grants.
 
 ### easel.allocations.update
 
