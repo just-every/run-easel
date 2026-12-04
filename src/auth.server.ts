@@ -1,3 +1,4 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { enterpriseAuthConfig, enterpriseAuthHooks, samlConfig } from './easel/enterprise-identity/config'
 import { enterpriseIdentityResponse } from './easel/enterprise-identity/index'
 import { createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
@@ -57,6 +58,7 @@ export interface Bindings {
  RER_MANAGEMENT_ORIGIN?: string
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  OWNER_EMAIL: string
  SESSION_SECRET: string
@@ -74,8 +76,15 @@ export function operatorAuth(env: Bindings) {
  return createOperatorAuth({ hooks: enterpriseAuthHooks(env), db: env.DB, config: authConfig(env), mailSender: env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
+const ownerMail = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env,
+}))
+
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
- const env = runtimeBindings(original), url = new URL(request.url)
+ const env = runtimeBindings(original)
+ const proof = await ownerMail(request, env)
+ if (proof) return proof
+ const url = new URL(request.url)
  if (url.pathname.startsWith('/auth/saml/') || url.pathname === '/scim/v2' || url.pathname.startsWith('/scim/v2/')) {
   const enterprise = await enterpriseIdentityResponse(request, env, operatorAuth(env))
   if (enterprise) return fontDocumentResponse(enterprise)

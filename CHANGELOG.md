@@ -2,8 +2,10 @@
 
 ## 0.2.5 (4 Dec 2026)
 
-- Pin rer to 0.2.190 and refresh the Base agent door. Verify that signed agents
+- Pin rer to 0.2.191 and refresh the Base agent door. Verify that signed agents
   discover Easel's declared tools through MCP.
+- `rer smoke` uses Easel’s deployed sender to check owner mail and report a
+  verifiable acceptance receipt. It reports explicit mail-off as a skipped check.
 - Set up a working budget with the company's name, currency, revenue lines and
   departments. The owner can start planning as soon as they finish sign-in and
   confirm the owner account.

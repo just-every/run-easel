@@ -42,7 +42,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "03e7f06a11cc5e64337a8f9a4d2b68dde8057a17baf1b033e8f497248f3d0306",
+          "sha256": "e3c151c2124a6df391b958495fbad65acd330482b68be878d1296f2bb3a3df68",
           "mode": "100644"
         }
       }
@@ -2767,7 +2767,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "125433419f539aba1f49128403c7529ee4e62c25",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
@@ -5115,6 +5115,11 @@
     }
   ],
   "ignore": [
+    "migrations/core/0026_business_settings.sql",
+    "migrations/core/0027_business_people.sql",
+    "migrations/core/0028_agent_door.sql",
+    "migrations/core/0031_last_signin.sql",
+    "migrations/core/0034_business_retired.sql",
     "scripts/delivery/base/packaging.json",
     "scripts/delivery/base/schema/SETUP.schema.json",
     "scripts/delivery/base/schema/business-field-inputs.mjs",
