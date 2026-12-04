@@ -80,9 +80,11 @@ export async function harness(options = {}) {
    let value; try { value = JSON.parse(text) } catch { value = text }
    return { status: r.status, value, text, cookie: r.headers.get('set-cookie')?.split(';')[0], headers: r.headers }
   }
-  const boot = await send('/auth/bootstrap', { token: 'synthetic-local-test-bootstrap-token-0123456789', displayName: 'Fran Finance' })
-  assert.equal(boot.status, 303, JSON.stringify(boot.value))
-  owner = boot.cookie
+  if (!options.unclaimed) {
+   const boot = await send('/auth/bootstrap', { token: 'synthetic-local-test-bootstrap-token-0123456789', displayName: 'Fran Finance' })
+   assert.equal(boot.status, 303, JSON.stringify(boot.value))
+   owner = boot.cookie
+  }
 
 
   const expect = async (r, status, label) => { assert.equal(r.status, status, `${label}: ${JSON.stringify(r.value)}`); return r.value }

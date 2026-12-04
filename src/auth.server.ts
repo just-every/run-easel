@@ -1,7 +1,7 @@
 import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
+import { createOwnerClaimHandler } from '@runeditrun/rer/modules/owner-claim'
 import { enterpriseAuthConfig, enterpriseAuthHooks, samlConfig } from './easel/enterprise-identity/config'
 import { enterpriseIdentityResponse } from './easel/enterprise-identity/index'
-import { createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
@@ -107,6 +107,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
    db: env.DB, authConfig: authConfig(env), appOrigin: env.AUTH_ORIGIN,
    issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '',
    expectedEmail: env.OWNER_EMAIL, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS),
+   reviewBeforeClaim: true,
    clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',
   })(request)
   if (response) return fontDocumentResponse(response)

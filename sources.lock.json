@@ -155,7 +155,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "96df956fd024fa021179f5d1da75152d9f50e35562d4951d21aa88f2764d5e73",
+      "sha256": "6e09fc1a601a33f9544e1fce2cb3b3fca715cb49ee0c51645e351a63f20e7f1e",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1867,7 +1867,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "3608f3c924ea64c01541195091040750b964c27483abec750d23bd9ba3a5facd",
+      "sha256": "f86202776ac276e311f94ec443e5c112a6a0604450bf2eaaa9c31c38a60c70f0",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -5550,22 +5550,6 @@
       "sha256": "edb09dfeb0b66849cd84b651099d46c6420d1dc3f270446ae96595d91754d3e6",
       "executable": false
     },
-    "src/modules/owner-claim/index.d.mts": {
-      "sha256": "33fc8d1b756cb2c0a4317ea4dbc29ae704dd137f76993278859d98ae5e9ad184",
-      "executable": false
-    },
-    "src/modules/owner-claim/index.mjs": {
-      "sha256": "71e4b0f9f967981146dd1daa5f6b14ab30f577adac4901c8e3d47bb8a5a76991",
-      "executable": false
-    },
-    "src/modules/owner-claim/page.mjs": {
-      "sha256": "98f76844f55e2726654a1ff5030268b4a8327f7cf460a446856964989dfb4542",
-      "executable": false
-    },
-    "src/modules/owner-claim/README.md": {
-      "sha256": "ab3ead07f6a21347c4f084c48acbdd5d62ee9abc711982cc09ffb1c53f239459",
-      "executable": false
-    },
     "src/modules/owner-claim/schema/idp.sql": {
       "sha256": "a870102648a2226b18a2fe8168d096389b698af88333d112fa8137e582fc2b33",
       "executable": false
@@ -6279,7 +6263,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "070da3f8ee25e0f0c9794034bc49d3e810aa773354980d0f4b6eac0088fb5f00",
+      "sha256": "8637b4a98c5941d6f4d9cee8d3f26f2af66e2bdd458bd9b26322482aa1142f57",
       "executable": false
     },
     "tests/agent-attribution-browser.mjs": {
@@ -6743,7 +6727,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "ccf0ba1b1222a90e9598d25bcdc618d5c90f81838888d63fbc0d53bf2a1d3c07",
+      "sha256": "437dd45a9ad9c9b8de469ca03023dc224a88976eb80651c4b3ce855427dfa845",
       "executable": false
     },
     "tests/headcount-browser.mjs": {
@@ -6972,6 +6956,10 @@
     },
     "tests/oracle-planning-move.test.mjs": {
       "sha256": "a596e10ff43fe59fb1921a31e7e313b5073fcee55d88822de31e270ca448db65",
+      "executable": false
+    },
+    "tests/owner-claim.test.mjs": {
+      "sha256": "ecb123ebd7dce732aeaa5bf7020d753388ed455cf1d5442d62067e746ba15f63",
       "executable": false
     },
     "tests/owner-questions-browser.mjs": {
