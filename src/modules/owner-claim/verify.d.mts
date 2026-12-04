@@ -1,5 +1,5 @@
-import type { OwnerClaimConfig } from './index.mjs';
+import type { OwnerClaimConfig } from '@runeditrun/rer/modules/owner-claim';
 
-export type { OwnerClaim, OwnerClaimConfig } from './index.mjs';
-export { OwnerClaimError, verifyOwnerClaim } from './index.mjs';
+export type { OwnerClaim, OwnerClaimConfig } from '@runeditrun/rer/modules/owner-claim';
+export { OwnerClaimError, verifyOwnerClaim } from '@runeditrun/rer/modules/owner-claim';
 export function configureClaim(input: OwnerClaimConfig): Readonly<OwnerClaimConfig>;

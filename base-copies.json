@@ -5103,7 +5103,16 @@
         "modules/owner-claim/transaction.mjs",
         "modules/owner-claim/verify.d.mts",
         "modules/owner-claim/verify.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/owner-claim/verify.d.mts": "2135c394939f4a737adabdc8003b0e667b31ac5a"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/verify.d.mts": {
+          "sha256": "50e45ad9438b5adfd6ae4afd54120de8433746f19e67efb5f0814f82db759ff6",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/router.tsx",

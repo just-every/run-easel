@@ -155,7 +155,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6e09fc1a601a33f9544e1fce2cb3b3fca715cb49ee0c51645e351a63f20e7f1e",
+      "sha256": "e10a1a8c746a915b532086b9cb346fc7a39620bc8647b073f35c6a9a4a1edb0c",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -5563,7 +5563,7 @@
       "executable": false
     },
     "src/modules/owner-claim/verify.d.mts": {
-      "sha256": "2af3697c67421d2105e2f45cedcced5b1ed562978b7007003189f93d0dd597c5",
+      "sha256": "50e45ad9438b5adfd6ae4afd54120de8433746f19e67efb5f0814f82db759ff6",
       "executable": false
     },
     "src/modules/owner-claim/verify.mjs": {
