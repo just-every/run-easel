@@ -20,7 +20,7 @@ Run from the project root, or use `--cwd PATH`. Every new verb accepts `--help`,
 | `reset` | `--yes` | Explicitly confirmed local data, owner, generated settings and installer state removed; no remote effect. |
 | `deploy` | `--environment NAME`, `--dry-run`, `--no-queue` | Base deploy-kit owner-account deployment plus health; dry run validates/builds locally and makes zero provider requests. Default environment is `production`. Both refuse with exit 4, before building, a deploy binding, secret or secret source named `RER_DEV_KEY` or any key the adapter declares in `localOnlyKeys`; deploy-kit's owner plan refuses the same. |
 | `export` | `--target local\|remote`, `--output FILE`, `--origin URL`, `--session-file FILE`, `--no-queue` | Complete supported installation data written to a new owner-only archive, with integrity receipt and explicit exclusions. Default target is local; output is required. A declared `prepareData` hook runs first. |
-| `import` | `--target local\|remote`, `--input FILE`, `--origin URL`, `--session-file FILE`, `--yes`, `--no-queue` | Archive validated and atomically restored into an empty destination under the product's restore policy; input and confirmation are required. A declared `prepareData` hook runs first, so a copy that never ran setup or build can import. |
+| `import` | `--target local\|remote`, `--input FILE`, `--origin URL`, `--session-file FILE`, `--legacy-v1`, `--output FILE`, `--no-queue` | Validates the archive and atomically restores it into an empty destination under the product's restore policy. Local recovery of a v1 archive requires `--legacy-v1` and a new `--output FILE` for the v2 backup. A declared `prepareData` hook runs first, so a copy that never ran setup or build can import. |
 | `doctor` | none | Read-only tool/version, local configuration and state-placement diagnostics, naming missing inputs and their documented sources. No provider request. |
 | `describe` | none | Describes commands, flags, aliases, effects, pins and state without installing or executing project commands. |
 | `check` | `--profile first-party` | Read-only structural contract/operations validation, including required hooks, flags, aliases and pins. No credentials needed for a fresh clone. |
@@ -244,7 +244,7 @@ description commands:
 rer verify
 rer reset --yes
 rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer deploy
 rer describe
 ```

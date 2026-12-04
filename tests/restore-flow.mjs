@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, cp, symlink, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, cp, symlink, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
@@ -29,12 +29,12 @@ async function altered(original, mutate) {
  records.at(-1).archiveHash = integrity.digest()
  return records
 }
-function cli(root, extra = [], confirmed = true) {
+function cli(root, extra = []) {
  return new Promise((resolve, reject) => {
   const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' }
   // This independent checkout must acquire its own local operation lock.
   delete env.RER_LOCAL_OPERATION
-  const child = spawn(join(root, 'node_modules/.bin/rer'), ['import', '--input', 'exports/restore.rer', ...(confirmed ? ['--yes'] : []), '--non-interactive', '--json', '--no-queue', ...extra], {
+  const child = spawn(join(root, 'node_modules/.bin/rer'), ['import', '--input', 'exports/restore.rer', '--non-interactive', '--json', '--no-queue', ...extra], {
    cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''; child.stdout.on('data', b => { log += b }); child.stderr.on('data', b => { log += b })
@@ -57,7 +57,7 @@ function legacy(records) {
  return result
 }
 const writeArchive = (destination, records) => writeFile(join(destination, 'exports/restore.rer'), records.map(JSON.stringify).join('\n') + '\n', { mode: 0o600 })
-const recoveryFlags = ['--legacy-v1', '--acknowledge-unverified-metadata', '--output', 'exports/recovered-v2.rer']
+const recoveryFlags = ['--legacy-v1', '--output', 'exports/recovered-v2.rer']
 
 export async function restoreFlow(h) {
  const original = await archive(h.db), root = process.cwd(), destination = await mkdtemp(join(tmpdir(), 'easel-restore-flow-'))
@@ -78,15 +78,19 @@ export async function restoreFlow(h) {
   const normalLegacy = await cli(destination)
   assert.equal(normalLegacy.code, 4, normalLegacy.log)
   assert.match(normalLegacy.log, /legacy_archive_unverifiable/)
-  const missingAcknowledgement = await cli(destination, ['--legacy-v1', '--output', 'exports/recovered-v2.rer'])
-  assert.equal(missingAcknowledgement.code, 4, missingAcknowledgement.log)
-  assert.match(missingAcknowledgement.log, /acknowledge-unverified-metadata/)
-  const missingLegacy = await cli(destination, ['--acknowledge-unverified-metadata', '--output', 'exports/recovered-v2.rer'])
+  const missingOutput = await cli(destination, ['--legacy-v1'])
+  assert.equal(missingOutput.code, 3, missingOutput.log)
+  assert.match(missingOutput.log, /requires --output FILE for the new v2 backup/)
+  const missingLegacy = await cli(destination, ['--output', 'exports/recovered-v2.rer'])
   assert.equal(missingLegacy.code, 4, missingLegacy.log)
   assert.match(missingLegacy.log, /require --legacy-v1/)
-  const unconfirmed = await cli(destination, recoveryFlags, false)
-  assert.equal(unconfirmed.code, 4, unconfirmed.log)
-  assert.match(unconfirmed.log, /--yes/)
+  const existingOutput = join(destination, 'exports/recovered-v2.rer')
+  await writeFile(existingOutput, 'existing backup\n', { mode: 0o600 })
+  const refusedOverwrite = await cli(destination, recoveryFlags)
+  assert.equal(refusedOverwrite.code, 4, refusedOverwrite.log)
+  assert.match(refusedOverwrite.log, /new output archive path/)
+  assert.equal(await readFile(existingOutput, 'utf8'), 'existing backup\n')
+  await rm(existingOutput)
   let empty
   const mutations = [
    rows => changeBody(rows, 'approval', b => { b.calculation.profit[0].profit += 100 }),

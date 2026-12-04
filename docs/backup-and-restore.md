@@ -19,7 +19,7 @@ Install `rer` using [Run Easel](https://run-easel.com/run), including the printe
 rer install just-every/run-easel --dir ./easel
 cd ./easel
 rer setup --owner-email you@example.com
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer dev
 ```
 
@@ -31,12 +31,12 @@ Run these commands from the checkout that holds the deployment receipt. Set `CLO
 
 ```sh
 rer export --target remote --origin https://your-installation.example --output exports/hosted.rer
-rer import --target remote --origin https://your-empty-installation.example --input exports/hosted.rer --yes
+rer import --target remote --origin https://your-empty-installation.example --input exports/hosted.rer
 ```
 
 Replace each example origin with the exact HTTPS origin recorded for that installation. The origin must select exactly one `.rer/deploy/<environment>.json` receipt in the checkout. The command checks the recorded account, live Worker version, deployment fingerprint, database identity and live `DB` binding before accessing installation data. Missing receipts, ambiguous origins and unsettled deployments refuse the transfer. Keep deployment receipts privately with the deploying checkout. Hosted commands use the Cloudflare control plane; they do not accept an application session file.
 
-The destination must have no plan. Hosted restore uses the same complete archive verification, Easel validation, migration replay and atomic publication as local restore. It retains the same exclusions for sessions, credentials, outbox data and private configuration, and exports apply the same erasure transformations. Use the release whose migration files match the deployed installation; hosted transfer does not apply migrations. Normal v2 archives can move between local and hosted installations. Legacy v1 recovery and a separate later journal remain local operations.
+The destination must have no plan. Hosted restore uses the same complete archive verification, Easel validation, migration replay and atomic publication as local restore. It retains the same exclusions for sessions, credentials, outbox data and private configuration, and exports apply the same erasure transformations. Use the release whose migration files match the deployed installation; hosted transfer does not apply migrations. Normal v2 archives can move between local and hosted installations. Legacy v1 recovery and a separate later journal remain local operations. For v1 recovery, use `--legacy-v1` and set `--output` to a new path for the v2 backup. Rer logs that v1 manifest metadata is unverified and records the recovery in the installation audit.
 
 ## Before you upgrade
 

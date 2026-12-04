@@ -35,7 +35,7 @@ Open the private `RER_OPEN` URL on this computer to sign in as the owner (financ
 ```sh
 rer verify                       # build, typecheck, flow tests, emitted Worker checks
 rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes   # into an empty installation
+rer import --input exports/installation.rer   # into an empty installation
 rer reset --yes                  # removes local data and settings
 rer deploy --dry-run             # builds and validates; deploys nothing
 rer describe                     # every command, flag and effect

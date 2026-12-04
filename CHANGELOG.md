@@ -8,6 +8,8 @@
   departments. The owner can start planning as soon as they finish sign-in and
   confirm the owner account.
 - Follow the Base agent instructions to set up, adapt, verify and take updates.
+- Local v1 backup recovery uses `--legacy-v1` with a new `--output` path for the
+  v2 backup. The recovery audit records that v1 metadata is unverified.
 
 No numbered database migrations are added since 0.2.4.
 

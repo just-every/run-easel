@@ -159,7 +159,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "527a1a97f6bd09c5bb5ce2561e312647e3a22aef7d5c4598f5d17311a31033f6",
+      "sha256": "4d84dcceee0cc4aa40314fc03bce58d2a55065781aa15ad7518171a97acdc43c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -191,7 +191,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df1e385bce69ad2c1b91ebb495bb764dbeb002baa8723075b6f26d27703d13ac",
+      "sha256": "d58e1a53797183a07fb36e4e0c54408b53debfea25e0b6c6a54cbd52b8714d27",
       "executable": false
     },
     "docs/budget-cycle.md": {
@@ -991,7 +991,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d75ffa805ddb3dfac51846963c88ae8e0a5f81496ebfc4af47ef0c586fb728b2",
+      "sha256": "a8e2cb930ba5eab03d256f809b10b5bf628761ba89aef9ffd32fee48bf097fe0",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "e84456dc1b14fdb1a93e8df771329edb9f6a896248488138ecf7da4762bef9ee",
+      "sha256": "07cd56d01c5bacfba10d73fd53872dc98860117416b8d938dcfea09d495ce4ec",
       "executable": false
     },
     "scripts/agent-docs.mjs": {
@@ -1799,7 +1799,7 @@
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
-      "sha256": "e47af79636aa04f02c3250edcbb7d997e1383006f4a67443f6e5cc7eaf392e0e",
+      "sha256": "7b5ceb7055571bfc87e9e101870195ffdaf8d41d5502327455ef55fa71359aa8",
       "executable": false
     },
     "seed.json": {
@@ -7083,7 +7083,7 @@
       "executable": false
     },
     "tests/restore-flow.mjs": {
-      "sha256": "43eb85ada6163c3707054e4d0b1814059b29f24834a805a9032a441c735d4e6a",
+      "sha256": "b728a5b0df93971e77b3a59d9d65ce869b250349f1e297ea931f296d112d1b88",
       "executable": false
     },
     "tests/revenue-drivers-browser.mjs": {

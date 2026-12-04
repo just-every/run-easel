@@ -142,7 +142,7 @@ confirms the restore.
 rer verify
 rer reset --yes
 rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer deploy --dry-run
 rer describe
 ```
