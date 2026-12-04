@@ -13,7 +13,9 @@
 - Local v1 backup recovery uses `--legacy-v1` with a new `--output` path for the
   v2 backup. The recovery audit records that v1 metadata is unverified.
 
-No numbered database migrations are added since 0.2.4.
+Migration `0035_owner_mailboxes` adds installation-local mailbox proof when the
+original owner confirms an ordinary sign-in email. Existing owners can verify
+through `/signin` after upgrading.
 
 ## 0.2.4 (2 Dec 2026)
 

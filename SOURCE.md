@@ -65,6 +65,8 @@ migrations remain unchanged. The door now tracks Base tag `rer-v0.2.191`
 that refresh. `docs/mcp.md` describes the current surface. Easel mounts the
 package’s owner-mail proof before its native auth dispatcher, using Easel’s
 operator-auth database, effective bindings and ordinary mail sender.
+Easel uses the same release’s additive mailbox schema. Its native confirmation
+hook records proof only for an ordinary owner email link that created a live session.
 
 Easel adapts the agent-door event tool to share catalogue metadata with the
 generated guide, pass current consent to visibility checks, and apply the

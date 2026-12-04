@@ -174,6 +174,20 @@
       ]
     },
     {
+      "path": "migrations/core/0035_owner_mailboxes.sql",
+      "originPath": "modules/operator-auth/accounts/schema/owner-mailboxes.sql",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "files": {
+        "migrations/core/0035_owner_mailboxes.sql": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9"
+      },
+      "modes": {
+        "migrations/core/0035_owner_mailboxes.sql": "100644"
+      },
+      "originFiles": [
+        "modules/operator-auth/accounts/schema/owner-mailboxes.sql"
+      ]
+    },
+    {
       "path": "scripts/delivery/base",
       "originPath": "modules/delivery-producer",
       "revision": "2135c394939f4a737adabdc8003b0e667b31ac5a",

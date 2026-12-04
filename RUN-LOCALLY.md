@@ -174,10 +174,12 @@ hosted health or mail delivery.
 
 Run `rer smoke --company-name NAME` from the deploying checkout to check
 deployment identity, signed-out entry and owner mail. The mail check uses the
-deployed sender and bound owner address. A production relay requires a verified
-owner mailbox or completed installation IdP claim. A plain bootstrap does not
-verify the address. Explicit `MAIL_PROVIDER=none` reports the mail check as
-skipped. See [Mount owner-mail proof in an existing Worker](https://github.com/runeditrun/base/blob/rer-v0.2.191/export/EDITION-AUTHORING.md#mount-owner-mail-proof-in-an-existing-worker).
+deployed sender and bound owner address. To qualify the managed relay, the
+installation’s original owner opens `/signin`, requests an email link to the
+configured owner mailbox, opens that link and presses **Confirm**. Easel
+records the verified mailbox with the new session. A signed owner claim opens
+the account. Eligibility for the relay comes from the separate email-link
+confirmation. Explicit `MAIL_PROVIDER=none` reports the mail check as skipped. See [Mount owner-mail proof in an existing Worker](https://github.com/runeditrun/base/blob/rer-v0.2.191/export/EDITION-AUTHORING.md#mount-owner-mail-proof-in-an-existing-worker).
 
 `rer describe` reads the current checkout's actual verbs,
 flags, aliases, pins, effects and local state without installing or running
