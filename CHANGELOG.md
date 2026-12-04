@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.5 (4 Dec 2026)
+
+- Pin rer to 0.2.190 and refresh the Base agent door. Verify that signed agents
+  discover Easel's declared tools through MCP.
+- Set up a working budget with the company's name, currency, revenue lines and
+  departments. The owner can start planning as soon as they finish sign-in and
+  confirm the owner account.
+- Follow the Base agent instructions to set up, adapt, verify and take updates.
+
+No numbered database migrations are added since 0.2.4.
+
 ## 0.2.4 (2 Dec 2026)
 
 - rer 0.2.177: setup finishes inside an agent sandbox that refuses ps

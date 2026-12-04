@@ -7,6 +7,9 @@ import { runSheetSchedules } from './easel/sheet-schedule'
 import { runBiDrops } from './easel/bi-drops'
 import { runSavedReportSchedules } from './easel/saved-report-dispatch'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun } from './easel/first-run'
 import { seedDemo } from './demo'
 import start from '@tanstack/react-start/server-entry'
 import { dispatch } from './base/dispatch'
@@ -21,7 +24,9 @@ import { runCalendarSchedule } from './easel/calendar-dispatch'
 import { runActionChases } from './easel/decision-followup'
 import { runCashAlertSchedule } from './easel/cash-alert-schedule'
 
-export default withDemo({
+const { content } = firstRun as { content?: FirstRunContent }
+
+const worker = {
   async fetch(request, env, execution) {
     const agent = await agentResponse(request, env)
     if (agent) return agent
@@ -45,4 +50,6 @@ export default withDemo({
     await runActionChases(env); await runOwnerQuestionSchedule(env)
     await runSavedReportSchedules(env); await runCashAlertSchedule(env); await runSheetSchedules(env); await runBiDrops(env); await runMissions(env); await runWebhooks(env)
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo(withFirstRun<Bindings, typeof worker>(worker, { content, apply: applyFirstRun }), { seed: seedDemo })

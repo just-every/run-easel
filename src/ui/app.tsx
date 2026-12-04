@@ -36,11 +36,11 @@ const TABS = [
 
 export type Shared = { state: D; refresh: () => Promise<void>; go: (tab: string) => void }
 
-function appLocation(): { tab: string; cycleRecord?: string } {
+function appLocation(): { tab?: string; cycleRecord?: string } {
  // The server renders the loading state without a browser URL.
- if (typeof window === 'undefined') return { tab: 'cash' }
+ if (typeof window === 'undefined') return {}
  const params = new URLSearchParams(window.location.search)
- const tab = params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id ?? 'cash'
+ const tab = params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id
  return { tab, cycleRecord: tab === 'cycle' ? params.get('record') ?? undefined : undefined }
 }
 
@@ -51,7 +51,8 @@ export function App() {
  const [signedOut, setSignedOut] = useState(false)
  const request = useRef(0)
  const [calculation, setCalculation] = useState<D | null>(null)
- const [{ tab, cycleRecord }, setLocation] = useState(appLocation)
+ const [{ tab: requestedTab, cycleRecord }, setLocation] = useState(appLocation)
+ const tab = requestedTab ?? (state?.workspace?.firstRun && ['finance', 'contributor'].includes(state.me.role) ? 'plan' : 'cash')
  const refresh = useCallback(async () => {
   const current = ++request.current
   try { const next = await api('state'); if (current === request.current) { setState(next); setError(''); setSignedOut(false) } }

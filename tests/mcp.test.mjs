@@ -30,17 +30,31 @@ async function pairedSignIn(t) {
  const confirmed = await h.send('/auth/confirm', { token: confirmation.searchParams.get('token') })
  assert.equal(confirmed.status, 303)
  const contributor = confirmed.cookie
- const surface = { specialist: 'finance planner', tools: [{ scope: 'planning:read' }, { scope: 'planning:write' }] }
+ const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
  const contexts = [ownerSub, memberSub].map((sub, i) => ({ signer: { issuer, kid, installationId, privateKey: keys.privateKey }, origin: h.origin, business, person: { sub, email: i ? email : ownerEmail }, agentId: `synthetic-easel-agent-${i}`, surface, consent: randomUUID(), revision: 0, seq: 0 }))
  const signed = await policyEnvelope(contexts[0], autonomousPolicy())
  assert.equal((await h.send('/api/rer/agent-policy', { policy: signed.policy })).status, 200)
  const tokens = await Promise.all(contexts.map(context => accessToken(context)))
+ const requestTools = (token, installation = h) => installation.mf.dispatchFetch(`${installation.origin}/mcp`, {
+  method: 'POST',
+  headers: { origin: installation.origin, ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+ })
+ const challenge = await requestTools()
+ assert.equal(challenge.status, 401)
+ assert.equal(challenge.headers.get('www-authenticate'), `Bearer resource_metadata="${h.origin}/.well-known/oauth-protected-resource/mcp"`)
+ await challenge.body?.cancel()
+ const ownerTools = await requestTools(tokens[0])
+ assert.equal(ownerTools.status, 200, 'The native owner sponsor admits their signed agent')
+ const listed = (await ownerTools.json()).result.tools.map(tool => tool.name)
+ assert.deepEqual(listed.sort(), surface.tools.map(tool => tool.name).sort())
+ console.log(`PROBE /mcp: 401 with OAuth resource metadata; signed bearer tools/list matched all ${listed.length} declared tools`)
  const list = async (token, installation = h) => {
-  const response = await installation.mf.dispatchFetch(`${installation.origin}/mcp`, { method: 'POST', headers: { origin: installation.origin, authorization: `Bearer ${token}`, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) })
+  const response = await requestTools(token, installation)
   await response.body?.cancel()
   return response.status
  }
- for (const token of tokens) assert.equal(await list(token), 200, 'Both native sponsors admit their signed agent before detaching')
+ assert.equal(await list(tokens[1]), 200, 'The native contributor sponsor admits their signed agent')
  assert.equal((await h.send(`/agents/api/agents/${contexts[1].agentId}/revoke`, {}, h.owner)).status, 200)
  assert.equal(await list(tokens[1]), 401, 'Native revocation refuses the next sponsored call')
  tokens[1] = await accessToken({ ...contexts[1], agentId: 'synthetic-easel-agent-2', consent: randomUUID() })

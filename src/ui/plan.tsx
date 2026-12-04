@@ -17,6 +17,11 @@ import { BillingImport } from './billing'
 import { defaultScenario } from './overview'
 import { Action, api, command, decimalText, Field, Form, money, monthLabel, options, ScenarioPicker, Table, type D } from './shared'
 
+function previewNames(choices: { label: string }[]) {
+ const names = choices.slice(0, 3).map(choice => choice.label).join(', ')
+ return choices.length > 3 ? `${names} and ${choices.length - 3} more` : names
+}
+
 /** The assumptions behind a scenario: drivers, positions, expenses, schedules, allocations and cash timing. */
 export function Plan({ state, refresh }: Shared) {
  const me = state.me
@@ -61,6 +66,11 @@ export function Plan({ state, refresh }: Shared) {
 
   <section className="card">
    <h2>Revenue drivers</h2>
+   {state.workspace.firstRun && sc?.kind === 'budget' && sc.revision === 1 && <>
+    {revenueLines.length > 0 && <p style={{ overflowWrap: 'anywhere' }}><strong>Revenue lines</strong> · {previewNames(revenueLines)}</p>}
+    {depts.length > 0 && <p style={{ overflowWrap: 'anywhere' }}><strong>Departments</strong> · {previewNames(depts)}</p>}
+    {me.role === 'finance' && <p className="muted">Enter volumes and rates here, or bring in a ledger from Actuals.</p>}
+   </>}
    <Table caption="Revenue models" heads={['Name', 'Driver', 'Line', 'Department', 'From', '']}>
     {(inputs.revenue ?? []).map((r: D) => <tr key={r.id}><td>{r.name}</td><td><RevenueSummary row={r} currency={currency} /><CollectionSummary row={r} /></td><td>{lineName(r.line)}</td><td>{deptName(r.department)}</td><td>{monthLabel(r.start)}</td><td><Action label="Edit" kind="quiet" run={async () => edit('revenue', r)} /><Action label="Remove" kind="danger" run={() => remove('revenue', r.id)} /></td></tr>)}
    </Table>
@@ -152,7 +162,8 @@ export function Plan({ state, refresh }: Shared) {
 
   {me.role === 'finance' && sc && <section className="card">
    <h2>Opening cash and timing</h2>
-   <p className="muted">Opening cash is {sc.cash.basis === 'imported' ? `imported from ${sc.cash.importedFrom?.rows ?? 0} accepted actuals rows mapped to the cash balance` : 'an estimate'}: {money(sc.cash.openingCents, currency)}.</p>
+   {sc.cash.openingPlaceholder ? <p className="notice">Opening cash is a zero placeholder. Enter an estimate or import a balance before relying on cash figures.</p> :
+    <p className="muted">Opening cash is {sc.cash.basis === 'imported' ? `imported from ${sc.cash.importedFrom?.rows ?? 0} accepted actuals rows mapped to the cash balance` : 'an estimate'}: {money(sc.cash.openingCents, currency)}.</p>}
    <Form key={`cash-${sc.revision}`} submit="Save cash settings" onSubmit={v => save('scenario-cash', v)}>
     <Field label="Opening cash basis" name="basis" options={[{ value: 'estimate', label: 'Estimate I enter' }, { value: 'imported', label: 'Imported from actuals' }]} defaultValue={sc.cash.basis} hint="Imported cash uses the mapped cash balance account before the first plan month." />
     <Field label="Opening cash (estimate)" name="opening" required={false} defaultValue={decimalText(sc.cash.openingCents)} />

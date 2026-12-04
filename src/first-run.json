@@ -1,0 +1,8 @@
+{
+  "opens": "a private financial planning workspace at / and a working budget at /app for signed-in planners",
+  "takes": {
+    "offers": { "label": "offers used as revenue line names", "default": [{ "name": "Revenue" }] },
+    "departments": { "label": "planning departments", "default": [{ "name": "Operations" }] },
+    "planStart": { "label": "first fiscal month (YYYY-MM)" }
+  }
+}

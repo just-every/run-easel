@@ -30,7 +30,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Open the private `RER_OPEN` URL on this computer to sign in as the owner (finance). On a fresh installation, confirm the owner on `/setup`, then choose a blank plan or starter model on `/app`. Keep `RER_OPEN` out of shared logs and reports. `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop`, or Ctrl-C if running in the foreground. No email leaves the computer and no provider account is needed.
+Open the private `RER_OPEN` URL on this computer to sign in as the owner (finance). On a fresh installation, confirm the owner on `/setup`, then open `/app`. Without company answers, choose a blank plan or starter model. Keep `RER_OPEN` out of shared logs and reports. `dev --as sales`, `--as engineering`, `--as board` or `--as finance` start as a dev persona instead. Local dev and demo use one-click sign-in and silently suppress mail. Stop with `rer dev --stop`, or Ctrl-C if running in the foreground. No email leaves the computer and no provider account is needed.
 
 ```sh
 rer verify                       # build, typecheck, flow tests, emitted Worker checks
@@ -44,6 +44,26 @@ rer describe                     # every command, flag and effect
 A pre-upgrade export restores only with the release that made it. Keep a private export and that release before upgrading. To recover, restore into an empty installation of that release, upgrade that installation in place with `rer install` and `rer setup`, then export again with the upgraded release. Do not import a pre-upgrade export directly into a newer release.
 
 Pins: Node 22.20.0, pnpm 10.12.4. `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md` describe every flag; `OPERATIONS.md` the effects.
+
+## Set up with company answers
+
+From the checkout, run `rer setup --answers PATH --non-interactive` with a private
+JSON file inside the checkout and then run `rer dev`. Set `OWNER_EMAIL` and include a
+`company` object with its `name`, `timeZone`, `locale` and `currency`. Supply
+`company.offers` and `company.departments` as lists of objects with a `name`.
+Set `company.planStart` to the first fiscal month in `YYYY-MM` when known.
+
+After sign-in and owner confirmation, Plan shows the working budget and the new
+revenue lines and departments. Omit offers or departments to start with Revenue or
+Operations. With no fiscal month, Easel starts in January of the current year in
+the company's time zone. Finance can correct the initial fiscal calendar before
+using the budget. Repeated names get numeric suffixes. UK and Australian English
+use day-first dates, and other locales use the US English date format.
+
+Finance grants staff access in Settings → People and supplies opening cash and
+planning assumptions or imports actuals. Setup uses offer names as revenue lines
+and leaves financial assumptions and access grants for finance to enter. An
+existing plan stays in place when setup runs again.
 
 ## Adapt Easel to your business
 

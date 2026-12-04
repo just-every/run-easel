@@ -1,7 +1,7 @@
 {
-  "version": "0.2.4",
-  "previousVersion": "0.2.3",
-  "publicReleaseNotes": "rer 0.2.177: setup finishes inside an agent sandbox that refuses ps",
+  "version": "0.2.5",
+  "previousVersion": "0.2.4",
+  "publicReleaseNotes": "rer 0.2.190 refreshes the agent door. Company setup can open a working budget with company-specific revenue lines and departments. Agent instructions follow Base. No numbered database migrations since 0.2.4.",
   "migrations": [],
-  "agentUpdateInstructions": "Back up the installation, update to the tagged source, and rebuild. No database migrations are required."
+  "agentUpdateInstructions": "Back up the installation, merge the 0.2.5 tag into your company branch and rebuild with rer 0.2.190. Existing plans are preserved. No numbered database migrations are required."
 }

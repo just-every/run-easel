@@ -8,6 +8,8 @@ import { runBiDrops } from '../src/easel/bi-drops'
 import { runSavedReportSchedules } from '../src/easel/saved-report-dispatch'
 // The deployed request path (auth, then Easel's Hono API) for the flow tests.
 import { authResponse } from '../src/auth.server'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from '../src/easel/first-run'
 import { agentResponse } from '../src/agent-door/index.ts'
 import { api } from '../src/easel/api'
 import { runCalendarSchedule } from '../src/easel/calendar-dispatch'
@@ -36,6 +38,13 @@ function readBoundary(db: D1Database, barrier: Fetcher): D1Database {
  } })
 }
 
-export default { async fetch(request: Request, env: any, ctx: ExecutionContext) {
+const worker = { async fetch(request: Request, env: any, ctx: ExecutionContext) {
  if (env.TEST_READ_FENCE && new URL(request.url).pathname === '/mcp') env = { ...env, DB: readBoundary(env.DB, env.TEST_READ_FENCE) }
  return await agentResponse(request, env) ?? await authResponse(request, env) ?? api.fetch(request, env, ctx) }, async scheduled(_controller: ScheduledController, env: any) { await runGaugeSchedule(env); await runPantrySchedule(env); await runCalendarSchedule(env); await runActionChases(env); await runOwnerQuestionSchedule(env); await runSavedReportSchedules(env); await runCashAlertSchedule(env); await runSheetSchedules(env); await runBiDrops(env); await runMissions(env); await runWebhooks(env) } }
+
+let firstRunWorker: typeof worker | undefined
+export default { ...worker, fetch(request: Request, env: any, ctx: ExecutionContext) {
+ if (!env.TEST_COMPANY) return worker.fetch(request, env, ctx)
+ firstRunWorker ??= withFirstRun(worker, { content: JSON.parse(env.TEST_COMPANY) as FirstRunContent, apply: applyFirstRun })
+ return firstRunWorker.fetch(request, env, ctx)
+} }
