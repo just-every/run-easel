@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fresh, freePort, command, start } from './browser-runtime.mjs'
-import { api, noOverflow, session } from './browser-journey.mjs'
+import { api, noOverflow, session, settle } from './browser-journey.mjs'
 
 const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const existing = process.argv.includes('--existing'), root = existing ? process.cwd() : await fresh()
@@ -39,30 +39,48 @@ try {
  for (const width of [1440, 390]) {
   if (width === 390) { await finance.context.close(); finance = await session(browser, root, server.origin, 'owner', 390) }
   const page = finance.page
-  await page.reload(); await page.locator('h1').first().waitFor()
-  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
+  const review = async () => {
+   await page.reload(); await page.locator('h1').first().waitFor(); await settle(page)
+   await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
+   await settle(page)
+  }
+  const submit = async (scope, name, op) => {
+   const result = page.waitForResponse(r => r.url().endsWith('/command/' + op) && r.request().method() === 'POST')
+   await scope.getByRole('button', { name, exact: true }).click()
+   const response = await result
+   assert.equal(response.status(), 200, op)
+   await settle(page)
+   return response.json()
+  }
+  await review()
   const packs = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Review packs', exact: true }) })
   await packs.getByText('Quarter packs and templates', { exact: true }).click()
+  // PackStart replaces the form when the required templates have loaded.
+  const template = packs.getByLabel('Template', { exact: true })
+  await template.locator('option[value="default"]').waitFor({ state: 'attached' })
+  assert.equal(await template.inputValue(), 'default')
   await packs.getByLabel('Month in the quarter', { exact: true }).selectOption('2026-02')
-  await packs.getByRole('button', { name: 'Start the quarter pack', exact: true }).click()
+  const created = await submit(packs, 'Start the quarter pack', 'pack-create')
+  assert.equal(created.label, 'FY2026 Q1')
+  assert.deepEqual(created.months, ['2026-01', '2026-02', '2026-03'])
   const draft = packs.locator('.pack').filter({ has: page.getByRole('button', { name: 'Publish pack', exact: true }) })
   await draft.getByText('Quarter pack · FY2026 Q1', { exact: false }).waitFor()
   await draft.getByText('The numbers are current.', { exact: false }).waitFor()
   await draft.getByLabel('Decision or action', { exact: true }).fill(`Move annual licences to quarterly billing (${width})`)
-  await draft.getByRole('button', { name: 'Record decision', exact: true }).click()
+  await submit(draft, 'Record decision', 'pack-decision')
   await draft.getByText(`Move annual licences to quarterly billing (${width})`, { exact: false }).waitFor()
 
   // A late adjustment lands in a closed month; the pack says so and refreshes with commentary kept.
   await load([['2026-03-30', '461', `${lateAmount}.00`]]); lateAmount += 100
-  await page.reload(); await page.locator('h1').first().waitFor()
-  await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
+  await review()
   await draft.getByRole('alert').getByText('The numbers moved since this pack was generated', { exact: false }).waitFor()
   await noOverflow(page, `REPORT-003 stale quarter pack ${width}`)
   await packs.screenshot({ path: join(evidence, `quarter-pack-stale-${width}.png`) })
-  await draft.getByRole('button', { name: 'Refresh pack', exact: true }).click()
+  await submit(draft, 'Refresh pack', 'pack-refresh')
   await draft.getByText('Refreshed; 1 explanation kept.', { exact: false }).waitFor()
-  await draft.getByRole('button', { name: 'Publish pack', exact: true }).click()
-  const published = packs.locator('.pack').filter({ has: page.getByRole('link', { name: 'Download pack (PDF)' }) }).first()
+  const issued = await submit(draft, 'Publish pack', 'pack-publish')
+  assert.equal(issued.id, created.id)
+  const published = packs.locator('.pack').filter({ has: page.locator('a[href="/api/easel/pack/' + issued.id + '/document.pdf"]') })
   await published.waitFor()
   for (const [name, magic, file] of [['Download pack (PDF)', '%PDF-', `quarter-${width}.pdf`], ['Download pack (PowerPoint)', 'PK', `quarter-${width}.pptx`], ['Download pack (Excel)', 'PK', `quarter-${width}.xlsx`]]) {
    const download = page.waitForEvent('download')
@@ -74,7 +92,7 @@ try {
   await noOverflow(page, `REPORT-003 published quarter pack ${width}`)
   await packs.screenshot({ path: join(evidence, `quarter-pack-published-${width}.png`) })
   const state = await call('state')
-  const pack = state.packs.filter(p => p.period === 'quarter' && p.status === 'published').at(-1)
+  const pack = state.packs.find(p => p.id === issued.id && p.period === 'quarter' && p.status === 'published')
   assert.equal(pack.refreshes.length, 1)
  }
  console.log('REPORT-003: quarter pack generate, late-adjustment refresh with commentary kept, publish and PDF/PowerPoint/Excel downloads at 1440/390 without overflow')
