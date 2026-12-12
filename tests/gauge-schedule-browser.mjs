@@ -31,11 +31,17 @@ try {
  await page.getByLabel('I confirm this owner account is ready to use.', { exact: true }).check()
  await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
  await page.getByRole('navigation', { name: 'Easel' }).waitFor()
+ // The navigation appears before the initial planning reads finish. Let the
+ // tracked requests complete before replacing the document with Settings.
+ await settle(page)
  const panel = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Connections', exact: true }) })
  const action = async (path, click) => { const pending = page.waitForResponse(r => r.url().endsWith(path)); await click(); const response = await pending; assert.equal(response.status(), 200, await response.text()); await settle(page); return response.json() }
  // Assert the flow once at desktop width; capture its changed native screens at both widths.
  await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(runtime.origin + '/app?tab=settings')
- await panel.getByLabel('Gauge read key', { exact: true }).fill(key)
+ const gaugeKey = panel.getByLabel('Gauge read key', { exact: true })
+ await gaugeKey.waitFor()
+ await settle(page)
+ await gaugeKey.fill(key)
  await action('/connections/gauge/connect', () => panel.getByRole('button', { name: 'Connect Gauge', exact: true }).click())
  await panel.getByLabel('Observation cadence', { exact: true }).selectOption('nightly')
  await panel.getByLabel('Scheduled observation month', { exact: true }).fill('2026-01')

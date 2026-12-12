@@ -6779,7 +6779,7 @@
       "executable": false
     },
     "tests/gauge-schedule-browser.mjs": {
-      "sha256": "6a1d3f71aafe4bf536124189b1e421eba8fa21205833eb3b9c6783f10727f2bd",
+      "sha256": "316cc01ad57b2b894980ae81906a630b9bd6016dc742e66e649f53e2a994d3c0",
       "executable": false
     },
     "tests/gauge-utilization.test.mjs": {
