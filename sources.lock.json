@@ -7083,7 +7083,7 @@
       "executable": false
     },
     "tests/pantry-browser.mjs": {
-      "sha256": "f29ef768fa4928538dc104873d3ea7f9f33c3200421a03204af6c9c91bf00b4a",
+      "sha256": "f9b9dcc4792412bc67d399616976e6b64083be602e3e71208fe16358a15d50e0",
       "executable": false
     },
     "tests/pantry-live.mjs": {

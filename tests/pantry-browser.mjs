@@ -117,6 +117,9 @@ try {
   await freshness.getByText('Pantry ledger stale.',{exact:true}).waitFor()
   await freshness.getByText(/HTTP 503/).waitFor()
   assert.ok((await freshness.textContent()).includes(refreshed.lastRefresh))
+  // The freshness label only waits for variance. Finish all parallel review
+  // reads before navigating away and measuring the disconnect on Settings.
+  await settle(page)
   await noOverflow(page,`Pantry stale variance ${width}`)
   provider.status=200
   await page.goto(origin+'/app?tab=settings')
