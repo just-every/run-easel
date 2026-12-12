@@ -6567,7 +6567,7 @@
       "executable": false
     },
     "tests/cash-health-browser-journey.mjs": {
-      "sha256": "d37b6b3a65754ddd99116b60abfc24099fe8df3464db4bb8b3fcbc563fbb2790",
+      "sha256": "5accb8263523b3d8d7e18ddf6ccfaf65c55c71958eafde73d07b6436a97f8958",
       "executable": false
     },
     "tests/cash-health-browser.mjs": {

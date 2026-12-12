@@ -2,10 +2,13 @@
 // reads the same cash checks through scenarios, comparisons and a saved board dashboard.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { api, noOverflow, session } from './browser-journey.mjs'
+import { api, noOverflow, session, settle } from './browser-journey.mjs'
 
 const card = (page, title) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-const tab = (page, name) => page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name, exact: true }).click()
+const tab = async (page, name) => {
+ await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name, exact: true }).click()
+ await settle(page)
+}
 const money = n => `${n < 0 ? '-' : ''}$${(Math.abs(n) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const monthLabel = month => month ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'None'
 const crossings = health => `First below cash floor: ${monthLabel(health.firstFloorBreach)}. First below runway minimum: ${monthLabel(health.firstRunwayBreach)}.`
@@ -33,7 +36,10 @@ async function assertHealth(page, title, health) {
   const crossing = health.months.find(m => m.month === health.firstFloorBreach)
   await scope.getByText(`Runway at cash-floor crossing: ${(crossing.runwayHundredths / 100).toFixed(2)} months.`, { exact: true }).waitFor()
  }
+ // The scenario can refresh between the summary and the table read.
+ await settle(page)
  const rows = scope.getByRole('table').getByRole('row')
+ await rows.nth(health.months.length).waitFor()
  assert.equal(await rows.count(), health.months.length + 1)
  for (let i = 0; i < health.months.length; i++) {
   const actual = await rows.nth(i + 1).getByRole('cell').allInnerTexts(), m = health.months[i]
