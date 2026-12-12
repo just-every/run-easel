@@ -2,7 +2,7 @@
 
 ## 0.2.6 (12 Dec 2026)
 
-- Easel uses rer 0.2.242. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision.
+- Easel uses rer 0.2.243. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision.
 - Migrations 0036–0038 add local mail authority, installer grant storage and token revocations.
 - Preserve settings, applied migrations and unexpired Business access denials. Restore older backups at their original version in an empty installation. Keep Business access closed until later denials are restored or their tokens expire.
 

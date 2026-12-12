@@ -155,11 +155,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "20a9c51f6976f73fa1d50932ef868c23a04bddeb4c45c5359d6995dc0df3014f",
+      "sha256": "ecdb9082d7e2d1e4b795030b7a95131090376d93695e34be96c13e63cf10cde6",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8b2b88c86d17a834c890a3bd5aa411126dfe756789a4477ba20d85fff0bbba73",
+      "sha256": "57b79ed0bc309d4eb36c9dfd56e779b08214ccd30f4e59bfffed5e986823553a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -875,11 +875,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0ac8208e8a1229490fd5e378411966437aed920e94c4c10a2d10eabea976dacc",
+      "sha256": "aa3f762a9fb67c1955e3ef8a424e704344d3a2945d030d956510f2a7c38ddd94",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "51f3d1e608ee4d658456c887bd71d9b23b7e8a466b23f3512b0572decab64000",
+      "sha256": "6855bcc034253b6afc2173c66d30ec2b75933cc49a6155569cfc47a911117e89",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4fd0ff57982d46a6325bf1b34a00f5e6693c48a905e19267bf342cce42011d8d",
+      "sha256": "6fc230a6c32ff82ce4d1fa9b0a440e875a3afb2a9c085036ec4d9b95a98f81f4",
       "executable": false
     },
     "rer-packaging.json": {
@@ -7195,7 +7195,7 @@
       "executable": false
     },
     "tests/restore-flow.mjs": {
-      "sha256": "1b2957ec6c7b28bfd83ce0502a0382f5b3ab677ccf89cfe5ae82bbb68d76fdd9",
+      "sha256": "0a6969a3498983f46f98fc8ef0158bf817a50f02e9e95777f199942e815e2df9",
       "executable": false
     },
     "tests/revenue-drivers-browser.mjs": {

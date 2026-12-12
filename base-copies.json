@@ -2781,7 +2781,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
         "src/modules/agent-door/ADOPTING.md": "3c6df97a1673a9c566704719cb3df24a7a8c9ddd0108f7d936ea2d72c19533f2",
@@ -3184,7 +3184,7 @@
     {
       "path": "src/modules/demo",
       "originPath": "modules/demo",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/demo/declaration.mjs": "5ae8b487b46ac8483594fa96bd93b3ff1bfdaf8bec6c2d6c8ea945b21cd78c3d",
         "src/modules/demo/effects.mjs": "e74d46fec165fdb5eafc62e53d6691e3064d5b9b5257c53f3cd6dd9a40386226",
@@ -4198,7 +4198,7 @@
     {
       "path": "src/modules/mail/.gitignore",
       "originPath": "modules/mail/.gitignore",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/.gitignore": "bac5cb305c3cbf6aa42e50e7f2c0f5331a71d70dac15f239b8ec6746afed0db5"
       },
@@ -4212,7 +4212,7 @@
     {
       "path": "src/modules/mail/doctor.mjs",
       "originPath": "modules/mail/doctor.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/doctor.mjs": "861a2be20c051247d590cc14d173037f648666fc28ac39f826d69e38e5e2f5d9"
       },
@@ -4226,7 +4226,7 @@
     {
       "path": "src/modules/mail/index.mjs",
       "originPath": "modules/mail/index.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/index.mjs": "d6566789f19df114a8d42b3d82ac5f145bc1e8eb3ad8dbaea442e5f024bc2dd6"
       },
@@ -4240,7 +4240,7 @@
     {
       "path": "src/modules/mail/LICENSE",
       "originPath": "modules/mail/LICENSE",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/LICENSE": "2f5076ef027045b9e0e72df8aa61ca8551e54b1877d531656d6e7985b2c32324"
       },
@@ -4254,7 +4254,7 @@
     {
       "path": "src/modules/mail/package.json",
       "originPath": "modules/mail/package.json",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/package.json": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30"
       },
@@ -4268,7 +4268,7 @@
     {
       "path": "src/modules/mail/pnpm-lock.yaml",
       "originPath": "modules/mail/pnpm-lock.yaml",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/pnpm-lock.yaml": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6"
       },
@@ -4282,7 +4282,7 @@
     {
       "path": "src/modules/mail/README.md",
       "originPath": "modules/mail/README.md",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/README.md": "5e88e1a0976266bd7e1c4e2b09fdafa5db88b0c0b499980e407f5cda78d47412"
       },
@@ -4296,7 +4296,7 @@
     {
       "path": "src/modules/mail/src/adapters",
       "originPath": "modules/mail/src/adapters",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/adapters/cloudflare/binding.mjs": "11c8551c843c1a6c149261a8ecf74a593f24fa902d112a0b9a31eb614ed04333",
         "src/modules/mail/src/adapters/cloudflare/headers.mjs": "6bee46c1edb6228b9d3df8b26ca1acbb163c36d94ecbd8e28ace1a6811095f23",
@@ -4379,7 +4379,7 @@
     {
       "path": "src/modules/mail/src/core/errors.mjs",
       "originPath": "modules/mail/src/core/errors.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/core/errors.mjs": "6e41f62527a624817fb1c9e90dc6b36122fcff31154ee8a96911dd6c62e0ce84"
       },
@@ -4393,7 +4393,7 @@
     {
       "path": "src/modules/mail/src/core/transport.mjs",
       "originPath": "modules/mail/src/core/transport.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/core/transport.mjs": "67b721f37bdde8a5f419ca88eda0e88650ffaca06bcbf91eab0e33c879d0e230"
       },
@@ -4407,7 +4407,7 @@
     {
       "path": "src/modules/mail/src/development",
       "originPath": "modules/mail/src/development",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/development/index.d.mts": "c5a98aa45d773ca730dda8a197aa3c9ee3fcf44c7999cfe5fd8365c28f8f2faf",
         "src/modules/mail/src/development/index.mjs": "e4feac5772dd57b02b380584f38395063758905e8c850034f822a3c23ffb2c3f",
@@ -4430,7 +4430,7 @@
     {
       "path": "src/modules/mail/src/doctor",
       "originPath": "modules/mail/src/doctor",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/doctor/common.mjs": "09d55a9065b133ca5e3c64e35a652cac6c5220cd1f130328c9014f994ebd1e23",
         "src/modules/mail/src/doctor/dns.mjs": "dbbd30abedf91cbf041597be0016d8f308f86951685161af89eeee1e99a9450e",
@@ -4462,7 +4462,7 @@
     {
       "path": "src/modules/mail/src/events",
       "originPath": "modules/mail/src/events",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/events/d1-schema.sql": "c18a168f27d6994d2930730e775422d65cb97023f5550cdccc2d95fdf64440b1",
         "src/modules/mail/src/events/d1-storage.mjs": "994d21831a0783e9338e2cc2832c4e4936b4a8b9f962938ed947a32923305fe5",
@@ -4494,7 +4494,7 @@
     {
       "path": "src/modules/mail/src/inbound/bytes.mjs",
       "originPath": "modules/mail/src/inbound/bytes.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/bytes.mjs": "cf6d59fff8c693a2833d0015f134d5c2559ec749aeb69b292b38585be7b7db7f"
       },
@@ -4508,7 +4508,7 @@
     {
       "path": "src/modules/mail/src/inbound/index.mjs",
       "originPath": "modules/mail/src/inbound/index.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/index.mjs": "6defd48ac74f7a267f63d84f5b7cc8c1acfecfb26940df1a200088aa8be9f824"
       },
@@ -4522,7 +4522,7 @@
     {
       "path": "src/modules/mail/src/inbound/mime.mjs",
       "originPath": "modules/mail/src/inbound/mime.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/mime.mjs": "743ae43126ba32aa0cbc00b3be738a7486612b220787c548455c7a778fa1803c"
       },
@@ -4536,7 +4536,7 @@
     {
       "path": "src/modules/mail/src/inbound/multipart.mjs",
       "originPath": "modules/mail/src/inbound/multipart.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/multipart.mjs": "3696b971db5cf7a8c43eae84faca32123645293dcf97304382359be501d19cca"
       },
@@ -4550,7 +4550,7 @@
     {
       "path": "src/modules/mail/src/inbound/README.md",
       "originPath": "modules/mail/src/inbound/README.md",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/README.md": "19f1c3448ae767095f257e2aa0bef8e19e94bd9d00fe0cd7515fb4d0d9f53eff"
       },
@@ -4564,7 +4564,7 @@
     {
       "path": "src/modules/mail/src/inbound/resend-attachment.mjs",
       "originPath": "modules/mail/src/inbound/resend-attachment.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/resend-attachment.mjs": "a2ca74f17f0018c96b12a6bcaadc31c9b20d870687c5a2d7374de50e4c8fbff3"
       },
@@ -4578,7 +4578,7 @@
     {
       "path": "src/modules/mail/src/inbound/resend.mjs",
       "originPath": "modules/mail/src/inbound/resend.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/resend.mjs": "7d279b6dcb1280b0c3902afc05c7356a9fbfcc015051a5c852fbfbb789a41e17"
       },
@@ -4592,7 +4592,7 @@
     {
       "path": "src/modules/mail/src/inbound/sendgrid.mjs",
       "originPath": "modules/mail/src/inbound/sendgrid.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/inbound/sendgrid.mjs": "b599533e99e7912adfd10fc7343ba59e9387d783a623af0c6ac0843314265118"
       },
@@ -4606,7 +4606,7 @@
     {
       "path": "src/modules/mail/src/sender.mjs",
       "originPath": "modules/mail/src/sender.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/sender.mjs": "32a413be1866cd5ca060b72c0e30de2c09ff4d37c87c1c94fbcf3de6f86d1dc6"
       },
@@ -4620,7 +4620,7 @@
     {
       "path": "src/modules/mail/src/sendgrid-email",
       "originPath": "modules/mail/src/sendgrid-email",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/sendgrid-email/index.d.mts": "65efe2ed9647dd24ce7a7c1055cc5d8213ce94061db7597fb0460309baaa48be",
         "src/modules/mail/src/sendgrid-email/index.mjs": "4b0a9132941f0ba7a2f91b86b46b16bb0cdb5d3b9396b19ad13fb060bd02737d"
@@ -4637,7 +4637,7 @@
     {
       "path": "src/modules/mail/src/unsubscribe",
       "originPath": "modules/mail/src/unsubscribe",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/unsubscribe/index.mjs": "5804439f7b5981c73dba442cb33237ba73eedfaf1a71fd1c2f5e5a91cb1b2927"
       },
@@ -4651,7 +4651,7 @@
     {
       "path": "src/modules/operator-auth",
       "originPath": "modules/operator-auth",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/operator-auth/accounts/adapter.mjs": "989fca51e86ecc80cb150661b6d6cb8b6a57f82a85eb408d1fa6286a8372a3aa",
         "src/modules/operator-auth/accounts/admin.mjs": "486708734615e31ec8ddb71570c2288665c38440215140e80904273e046e3dd1",
@@ -5069,7 +5069,7 @@
     {
       "path": "src/modules/owner-claim",
       "originPath": "modules/owner-claim",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/owner-claim/idp.mjs": "edb09dfeb0b66849cd84b651099d46c6420d1dc3f270446ae96595d91754d3e6",
         "src/modules/owner-claim/mail-authority.mjs": "637eca5187047ec3ead6ae81cf21a864479b7ddd2bd1b1590eda737e20f71d56",
@@ -5128,7 +5128,7 @@
     {
       "path": "src/modules/agent-access-revocation/schema.sql",
       "originPath": "modules/agent-access-revocation/schema.sql",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/agent-access-revocation/schema.sql": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe"
       },
@@ -5142,7 +5142,7 @@
     {
       "path": "src/modules/agent-access-revocation/index.ts",
       "originPath": "modules/agent-access-revocation/index.ts",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/agent-access-revocation/index.ts": "ff2fface8cc7ad228bae2e0f6bb0887f664fb9f54ff99ddf7b1ae29ea4f4def0"
       },
@@ -5156,7 +5156,7 @@
     {
       "path": "src/modules/mail/src/sender-test.mjs",
       "originPath": "modules/mail/src/sender-test.mjs",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/src/sender-test.mjs": "8a9b2e8509a39731ba4b4057be4ca4aed7b18ec3380f1af1c351bb3946613d85"
       },
@@ -5170,7 +5170,7 @@
     {
       "path": "src/modules/mail/index.d.mts",
       "originPath": "modules/mail/index.d.mts",
-      "revision": "a42ed233352a547f547abe4cd92c08898c6a5161",
+      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
       "files": {
         "src/modules/mail/index.d.mts": "6d960a678df82b5c814cb96c0433ab7cae2f9483749bb178a6f4a8226d1ed053"
       },

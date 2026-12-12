@@ -61,6 +61,12 @@ const legacyConsent = ['--legacy-v1', '--acknowledge-unverified-metadata']
 const recoveryFlags = [...legacyConsent, '--output', 'exports/recovered-v2.rer']
 
 export async function restoreFlow(h) {
+ const denial = {
+  issuer: 'https://business.example.test', origin: 'https://planning.example.test', business: 'planning',
+  installation_id: crypto.randomUUID(), token_id: crypto.randomUUID(), token_exp: Math.floor(Date.now() / 1000) + 3600,
+ }
+ await h.db.prepare('INSERT INTO agent_door_access_revocations (issuer,origin,business,installation_id,token_id,token_exp) VALUES (?,?,?,?,?,?)')
+  .bind(...Object.values(denial)).run()
  const original = await archive(h.db), root = process.cwd(), destination = await mkdtemp(join(tmpdir(), 'easel-restore-flow-'))
  let recoveryDestination
  const originalRows = original.filter(r => r.kind === 'part').flatMap(p => p.items).filter(i => i.kind === 'row')
@@ -72,7 +78,7 @@ export async function restoreFlow(h) {
   const inspect = async (target = destination) => {
    const proxy = await getPlatformProxy({ configPath: join(target, 'wrangler.jsonc'), persist: { path: join(target, '.wrangler/state/v3') }, remoteBindings: false })
    try {
-    return (await proxy.env.DB.batch(['e_records', 'e_actuals', 'e_snapshots', 'e_activity', 'ik_jobs', 'e_meta'].map(table => proxy.env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`)))).map(r => r.results)
+    return (await proxy.env.DB.batch(['e_records', 'e_actuals', 'e_snapshots', 'e_activity', 'ik_jobs', 'agent_door_access_revocations', 'e_meta'].map(table => proxy.env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`)))).map(r => r.results)
    } finally { await proxy.dispose() }
   }
   await writeArchive(destination, legacy(original))
@@ -147,6 +153,7 @@ export async function restoreFlow(h) {
   const result = await cli(destination)
   assert.equal(result.code, 0, result.log)
   const restored = await inspect()
+  assert.deepEqual(restored[5], [denial], 'restoring a plan retains the unexpired Business token denial')
   assert.deepEqual(restored[2].map(r => [r.id, r.sha256, r.body]).sort(), originalRows.filter(i => i.table === 'e_snapshots').map(i => [i.row.id, i.row.sha256, i.row.body]).sort())
   // AUDIT-001: export/restore retains every actor, value change and sequence.
   assert.deepEqual(restored[3], originalRows.filter(i => i.table === 'e_activity').map(i => i.row))
