@@ -6771,7 +6771,7 @@
       "executable": false
     },
     "tests/gauge-browser.mjs": {
-      "sha256": "eeb2cea2e5b99f80714f4909652c94ff126b6e7d492cb40b765daee847957354",
+      "sha256": "94a0841a9bf3d49f538c9ea8ea570f874e2d69a3244393e833b2f1d02bea8e8c",
       "executable": false
     },
     "tests/gauge-provider.mjs": {
@@ -7011,7 +7011,7 @@
       "executable": false
     },
     "tests/native-formulas-journey.mjs": {
-      "sha256": "ac6e3bc3dd0dc8ff0f72293983fbefd3c8793af8592decea40ead928868c75cd",
+      "sha256": "2c706f5757da8584b648274cce869f07511f5f094512717d7e05b6a80a2f41f2",
       "executable": false
     },
     "tests/native-mobile-fixture.mjs": {

@@ -55,12 +55,27 @@ export async function nativeFormulasJourney({ page, context, origin, budget, dep
  await row('Customers').getByRole('button', { name: 'Edit', exact: true }).click()
  assert.equal(await card.getByLabel('Formula expression', { exact: true }).inputValue(), '120')
  await card.getByLabel('Formula expression', { exact: true }).fill(`DRIVER("${name('Regional support')}")`)
- await card.getByRole('button', { name: 'Save formula driver', exact: true }).click()
- await card.getByRole('alert').waitFor()
- const error = await card.getByRole('alert').innerText()
- assert.match(error, /circular|cycle/i); assert.ok(error.includes(name('Customers')) && error.includes(name('Regional support')))
+ // A 409 refreshes state, which unmounts the formula editor. Keep the
+ // real refresh pending until the error and Cancel action are observed.
+ const refreshUrl = origin + '/api/easel/state'
+ let release
+ const pending = new Promise(resolve => { release = resolve })
+ await page.route(refreshUrl, async route => { await pending; await route.continue() }, { times: 1 })
+ const refreshed = page.waitForResponse(refreshUrl)
+ try {
+  const refusal = page.waitForResponse(origin + '/api/easel/command/formula')
+  await card.getByRole('button', { name: 'Save formula driver', exact: true }).click()
+  await card.getByRole('alert').waitFor()
+  const error = await card.getByRole('alert').innerText()
+  assert.match(error, /circular|cycle/i); assert.ok(error.includes(name('Customers')) && error.includes(name('Regional support')))
+  assert.deepEqual(await api(context, origin, `scenario/${budget.id}`), view)
+  await card.getByRole('button', { name: 'Cancel editing', exact: true }).click()
+  assert.equal((await refusal).status(), 409)
+  await card.getByRole('button', { name: 'Add formula driver', exact: true }).waitFor()
+ } finally { release() }
+ assert.equal((await refreshed).status(), 200)
+ await settle(page)
  assert.deepEqual(await api(context, origin, `scenario/${budget.id}`), view)
- await card.getByRole('button', { name: 'Cancel editing', exact: true }).click()
  await card.getByText('Calculated driver values and traces (read-only)', { exact: true }).click()
  const values = card.getByRole('region', { name: 'Computed formula drivers', exact: true })
  assert.equal(await values.locator('input,textarea,select').count(), 0)

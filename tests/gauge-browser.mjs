@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { appendFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { command, fresh, freePort, start } from './browser-runtime.mjs'
-import { session, api, noOverflow } from './browser-journey.mjs'
+import { session, api, noOverflow, settle } from './browser-journey.mjs'
 import { gaugeProvider } from './gauge-provider.mjs'
 const { chromium } = await import(process.env.EASEL_PLAYWRIGHT_MODULE ?? '@playwright/test')
 const existing = process.argv.includes('--existing'), root = existing ? process.cwd() : await fresh()
@@ -64,12 +64,24 @@ try {
     server = await start(root, port)
     await page.reload(); await nav(page, 'Settings')
    }
-   await nav(page, 'Plan'); await page.getByLabel('Scenario', { exact: true }).selectOption(scenario)
+   // Tab changes refresh state and remount Plan. Fill the form only after
+   // the selected scenario and its saved connection have finished loading.
+   await nav(page, 'Plan')
+   await settle(page)
+   await page.getByLabel('Scenario', { exact: true }).selectOption(scenario)
+   await settle(page)
    const utilization = card(page, 'Gauge utilization actuals')
    await utilization.getByLabel('Services driver', { exact: true }).selectOption(driver.id)
    await utilization.getByLabel('Utilization month', { exact: true }).fill('2026-01')
    const before = await api(finance.context, server.origin, `scenario/${scenario}`)
+   const response = page.waitForResponse(r => r.url().endsWith('/api/easel/gauge/preview') && r.request().method() === 'POST')
    await utilization.getByRole('button', { name: 'Preview Gauge utilization', exact: true }).click()
+   const preview = await response
+   assert.equal(preview.status(), 200, 'Preview must succeed with the saved connection')
+   const result = await preview.json()
+   assert.equal(result.driver, driver.id)
+   assert.equal(result.month, '2026-01')
+   assert.equal(result.amountCents, 120000)
    await utilization.getByRole('table', { name: 'Gauge utilization preview', exact: true }).waitFor()
    assert.deepEqual(await api(finance.context, server.origin, `scenario/${scenario}`), before)
    assert.ok((await utilization.innerText()).includes('28800'))
