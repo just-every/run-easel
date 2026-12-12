@@ -6599,7 +6599,7 @@
       "executable": false
     },
     "tests/constraint-responses-browser.mjs": {
-      "sha256": "8c5d23211b8f4cf5fcea9de6dfd7178ca2d91a841297edbf5ca320e1dbcc40f8",
+      "sha256": "2d299cee428e944b82eb13dd9edd2a22185fe376344cfd95e7a15168ce1a7799",
       "executable": false
     },
     "tests/constraint-responses.test.mjs": {

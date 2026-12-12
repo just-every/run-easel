@@ -13,8 +13,14 @@ const evidence = resolve(process.env.EASEL_EVIDENCE ?? '.cache/easel-constraints
 await mkdir(evidence, { recursive: true })
 let server, browser, finance
 const open = async page => {
- await page.reload(); await page.locator('h1').first().waitFor()
- await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click(); await settle(page)
+ // The heading can render while the fresh phone session is still loading.
+ // Drain both documents' reads before leaving either view.
+ await settle(page)
+ await page.reload()
+ await page.locator('h1').first().waitFor()
+ await settle(page)
+ await page.getByRole('navigation', { name: 'Easel' }).getByRole('button', { name: 'Review', exact: true }).click()
+ await settle(page)
  const card = page.getByRole('region', { name: 'Constraint watch', exact: true }); await card.waitFor(); return card
 }
 try {
