@@ -1,11 +1,11 @@
 {
   "version": "0.2.6",
   "previousVersion": "0.2.5",
-  "publicReleaseNotes": "Easel uses rer 0.2.243. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision.",
+  "publicReleaseNotes": "Easel uses rer 0.2.245. The native owner Open link in preview and demo leads to Easel. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision.",
   "migrations": [
     "0036_local_mail_authority.sql",
     "0037_agent_installer_grants.sql",
     "0038_agent_access_revocations.sql"
   ],
-  "agentUpdateInstructions": "Back up v0.2.5 before upgrading. Run rer 0.2.243 install and setup to apply migrations 0036 through 0038. Preserve settings, applied migrations and unexpired Business access denials. Restore older backups at their original version in an empty installation. Keep Business access closed until later denials are restored or their tokens expire."
+  "agentUpdateInstructions": "Back up v0.2.5 before upgrading. Run rer 0.2.245 install and setup to apply migrations 0036 through 0038. Preserve settings, applied migrations and unexpired Business access denials. Restore older backups at their original version in an empty installation. Keep Business access closed until later denials are restored or their tokens expire."
 }
