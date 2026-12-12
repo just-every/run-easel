@@ -378,17 +378,27 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  await h.send('/api/easel/tokens/revoke', { id: issued.value.id }, contributor).then(r => assert.equal(r.status, 200))
  assert.equal((await read(`easel://scenarios/${forecast.id}`, '', bearer)).status, 401)
 
- // Interleave an ordinary native write between the two awaited resource reads.
+ // Interleave a native write after the resource's native read fence.
+ const forecastUri = `easel://scenarios/${forecast.id}`
+ const forecastPath = `/api/easel/scenario/${forecast.id}`
+ const current = await h.get(forecastPath, contributor)
  afterReadFence = () => cmd('comment', { scenario: forecast.id, department: sales.id, text: 'Synthetic resource boundary note' })
- // Comments are outside scenario contents; an unrelated write still serves only
- // today's consistent native projection without saving the model again.
- contents(await read(`easel://scenarios/${forecast.id}`))
- const current = await h.get(`/api/easel/scenario/${forecast.id}`)
+ assert.deepEqual(contents(await read(forecastUri)), current)
+ assert.deepEqual(await h.get(forecastPath, contributor), current)
+
+ // Base serves the native projection it classified. Only a new call sees
+ // the forecast revision committed after that projection's read fence.
  afterReadFence = () => cmd('forecast-window', { scenario: forecast.id, revision: current.scenario.revision, months: '18' })
- const changed = await read(`easel://scenarios/${forecast.id}`)
- assert.equal(changed.body.error.data.code, 'resource_changed', JSON.stringify(changed.body))
- assert.equal(changed.body.result, undefined)
- console.log('PROBE BASE-AGENT-003 changed-read: native forecast update between /mcp read stages -> resource_changed; no content')
+ const raced = await read(forecastUri)
+ assert.deepEqual(contents(raced), current)
+ assert.ok(!JSON.stringify(raced.body.result).includes('Private Employee'))
+ const updated = await h.get(forecastPath, contributor)
+ assert.equal(updated.scenario.revision, current.scenario.revision + 1)
+ assert.equal(updated.scenario.rollingWindow, 18)
+ assert.equal(updated.calculation.months.length, 19) // One closed month plus 18 ahead.
+ assert.notEqual(updated.calculation.months.length, current.calculation.months.length)
+ assert.deepEqual(contents(await read(forecastUri)), updated)
+ console.log('PROBE BASE-AGENT-003 changed-read: /mcp serves the classified forecast projection; the next read sees the native update')
 
  const policy = rules => h.send('/agents/api/policy', { document: { schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', rules, spend: { none: true } } }, h.owner, 'PUT').then(r => assert.equal(r.status, 200, JSON.stringify(r.value)))
  await policy([{ id: 'all', class: '*', do: 'autonomous' }, { id: 'payroll', class: 'sensitive', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
@@ -413,6 +423,8 @@ test('API-003 BASE-AGENT-003 native MCP resources and proposals preserve role, p
  const nativeSession = await h.db.prepare('SELECT id FROM oa_sessions WHERE operator_id=(SELECT id FROM oa_operators WHERE email=?) AND revoked_at IS NULL').bind(address('other')).first()
  afterReadFence = () => h.send('/auth/signout', {}, other).then(r => assert.ok([200, 303].includes(r.status)))
  const signedOut = await read(`easel://scenarios/${forecast.id}`, other)
+ assert.equal(signedOut.status, 200)
+ assert.equal(signedOut.body.error.data.code, 'insufficient_scope')
  assert.equal(signedOut.body.result, undefined)
  assert.equal((await read(`easel://scenarios/${forecast.id}`, other)).status, 401)
  assert.ok((await h.db.prepare('SELECT revoked_at FROM oa_sessions WHERE id=?').bind(nativeSession.id).first()).revoked_at)
