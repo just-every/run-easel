@@ -57,7 +57,8 @@ function legacy(records) {
  return result
 }
 const writeArchive = (destination, records) => writeFile(join(destination, 'exports/restore.rer'), records.map(JSON.stringify).join('\n') + '\n', { mode: 0o600 })
-const recoveryFlags = ['--legacy-v1', '--output', 'exports/recovered-v2.rer']
+const legacyConsent = ['--legacy-v1', '--acknowledge-unverified-metadata']
+const recoveryFlags = [...legacyConsent, '--output', 'exports/recovered-v2.rer']
 
 export async function restoreFlow(h) {
  const original = await archive(h.db), root = process.cwd(), destination = await mkdtemp(join(tmpdir(), 'easel-restore-flow-'))
@@ -78,7 +79,11 @@ export async function restoreFlow(h) {
   const normalLegacy = await cli(destination)
   assert.equal(normalLegacy.code, 4, normalLegacy.log)
   assert.match(normalLegacy.log, /legacy_archive_unverifiable/)
-  const missingOutput = await cli(destination, ['--legacy-v1'])
+  const missingConsent = await cli(destination, ['--legacy-v1', '--output', 'exports/recovered-v2.rer'])
+  assert.equal(missingConsent.code, 4, missingConsent.log)
+  assert.match(missingConsent.log, /requires --acknowledge-unverified-metadata/)
+  await assert.rejects(readFile(join(destination, 'exports/recovered-v2.rer')), { code: 'ENOENT' })
+  const missingOutput = await cli(destination, legacyConsent)
   assert.equal(missingOutput.code, 3, missingOutput.log)
   assert.match(missingOutput.log, /requires --output FILE for the new v2 backup/)
   const missingLegacy = await cli(destination, ['--output', 'exports/recovered-v2.rer'])
