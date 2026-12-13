@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.7 (13 Dec 2026)
+
+- Upgrade directly from 0.2.5. Version 0.2.6 was tagged but never published.
+- With rer 0.2.245, the owner’s Open link in preview and demo leads to Easel. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled.
+- A concurrent forecast read returns the classified snapshot. The next read reflects the new revision.
+- The Overview test waits for the budget cell to reappear after a refresh before checking the Actual and Prior year amounts. Budget calculations are unchanged.
+- Back up 0.2.5 before upgrading. Run rer install and setup to apply migrations 0036–0038 for local mail authority, installer grant storage and token revocations. Preserve settings, applied migrations and unexpired Business access denials.
+- Restore older backups at their original version in an empty installation. Keep Business access closed until later denials are restored or their tokens expire.
+
 ## 0.2.6 (12 Dec 2026)
 
 - Easel uses rer 0.2.245. The native owner Open link in preview and demo leads to Easel. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision.

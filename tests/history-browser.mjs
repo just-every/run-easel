@@ -59,7 +59,9 @@ async function checkOverlay(page, view) {
    const cell = row.getByRole('cell').nth(index + 1)
    const plan = view.calculation.cells.filter(cell => cell.line === schedule.line && cell.department === schedule.department && cell.month === month).reduce((sum, cell) => sum + cell.amount, 0)
    assert.equal(await cell.locator('span').innerText(), `Scenario: ${money(plan)}`)
-   assert.deepEqual(await cell.locator('small').allInnerTexts(), overlayTexts(view, schedule, month))
+   // A late Overview refresh can unmount the table between reads. Wait for the cell, then read every label together.
+   const labels = await cell.evaluate(td => Array.from(td.querySelectorAll('small'), label => label.innerText))
+   assert.deepEqual(labels, overlayTexts(view, schedule, month))
   }
  }
 }
