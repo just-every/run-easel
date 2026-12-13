@@ -20,8 +20,8 @@ const browser=await chromium.launch({headless:true,...(process.env.EASEL_CHROMIU
 let server,finance
 const card=(page,name)=>page.locator('section.card').filter({has:page.getByRole('heading',{name,exact:true})})
 const settle=page=>page.waitForLoadState('networkidle')
-// SPA screens fetch after the click; wait for the text to render, then assert it.
-const shows=async(scope,text)=>{await scope.getByText(text).first().waitFor();assert.ok((await scope.innerText()).includes(text),text)}
+// A state refresh can replace the view between a separate wait and read.
+const shows=async(scope,text)=>{assert.ok((await scope.getByText(text).filter({visible:true}).first().innerText()).includes(text),text)}
 const shoot=async(page,name)=>{await settle(page);await noOverflow(page,`US-001 ${name}`);await page.screenshot({path:join(evidence,`${name}.png`),fullPage:false})}
 try {
  const port=await freePort();server=await start(root,port)
@@ -55,7 +55,7 @@ try {
   await page.setViewportSize({width,height:1000})
   for(const name of ['Overview','Dashboards','Plan','Actuals','Budget cycle','Scenarios','Review','Settings','Activity']) {
    await page.getByRole('navigation',{name:'Easel'}).getByRole('button',{name,exact:true}).click();await settle(page)
-   if(name==='Overview')await shows(page.locator('main'),'$')
+   if(name==='Overview')await shows(card(page,'Cash health'),'$')
    if(name==='Budget cycle')await shows(page.getByRole('table',{name:'Department submissions',exact:true}),'02/06/2026')
    if(name==='Review')await shows(page.locator('main'),'02/15/2026')
    if(name==='Settings')assert.equal(await page.getByLabel('Company time zone',{exact:true}).inputValue(),'America/New_York')

@@ -159,7 +159,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3a7c9bf17ab456f838963db3e15b10e1db1d59db44b6a5d8f34669490d07cb86",
+      "sha256": "e3d07267afaa7cb982f4c86a36a30ac9b6273e8feea4f9e4bef0e3fa97b25acd",
       "executable": false
     },
     "CLAUDE.md": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "4027cd0f07c2ce0fe3299980b364b0ef5e87e8086592f92e57e747ffd653951e",
+      "sha256": "4d1e3edc6418fcc198feaa12070f63ac93112c96933a87758561c130b05c6077",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -875,7 +875,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "64193363addd8e0892d9238dd0e999fcd29aeb5a66f612c9a9895b8e30b0a732",
+      "sha256": "ca36c28db34e4e62668ae0f5b94224e79fb0c05cad466ff268a42fd154fd7914",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -1019,11 +1019,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1ca1367ecf34ba610c1b10dbf5cb52da1c77d1cb1d3800740971ad32cf25c4ba",
+      "sha256": "15b2e8cc0ae9a05a60b1ab9932e5cda182d3cbc001c49d9daec0bbc6b748eab3",
       "executable": false
     },
     "rer-packaging.json": {
-      "sha256": "dd0bd8eb44980daa8cf9dcf0966c1d46d968d6a36bc798768c90d8b52741bb35",
+      "sha256": "4f25d598420bc7abf1a4406ba962ad940f0591f6d47ea4088096e40582d35e83",
       "executable": false
     },
     "rer-project.json": {
@@ -1123,7 +1123,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "dd0bd8eb44980daa8cf9dcf0966c1d46d968d6a36bc798768c90d8b52741bb35",
+      "sha256": "4f25d598420bc7abf1a4406ba962ad940f0591f6d47ea4088096e40582d35e83",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "4fdd730a37d66088f816a6c1bdb0c59094e9181056021fb0f15bd0d4fb6cdfc6",
+      "sha256": "613f08c11af612b5af4fbc53c714ea7152b44d95b2ad623e65f74eeaba400cb1",
       "executable": false
     },
     "SOURCE.md": {
@@ -7323,7 +7323,7 @@
       "executable": false
     },
     "tests/us-defaults-browser.mjs": {
-      "sha256": "861a59650f4416455a33c38116ff0762d1cc322c1f76d3d2c2f038a237313fb7",
+      "sha256": "bd3e2788168455f5cc1711f9ec45daf8d918d7331e443d59ec385dc037ff1f60",
       "executable": false
     },
     "tests/us-defaults.test.mjs": {

@@ -236,13 +236,12 @@
     "MAIL_RELAY_URL": ""
   },
   "secretNames": [
-    "OWNER_EMAIL",
     "SESSION_SECRET",
-    "SETUP_TOKEN",
-    "MAIL_API_KEY"
+    "SETUP_TOKEN"
   ],
   "optionalSecretNames": [
-    "GAUGE_ORIGIN"
+    "GAUGE_ORIGIN",
+    "MAIL_API_KEY"
   ],
   "schedules": [
     "*/15 * * * *"

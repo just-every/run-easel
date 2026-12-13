@@ -40,13 +40,12 @@
         "AUTH_LOCAL"
       ],
       "secretNames": [
-        "OWNER_EMAIL",
         "SESSION_SECRET",
-        "SETUP_TOKEN",
-        "MAIL_API_KEY"
+        "SETUP_TOKEN"
       ],
       "optionalSecretNames": [
-        "GAUGE_ORIGIN"
+        "GAUGE_ORIGIN",
+        "MAIL_API_KEY"
       ],
       "healthPath": "/health",
       "recovery": "Restore a native Easel export into an empty installation of the same release, then upgrade in place.",

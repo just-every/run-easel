@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.8 (13 Dec 2026)
+
+- Upgrade directly from 0.2.5. Versions 0.2.6 and 0.2.7 were tagged but never published.
+- Repository setup now supplies the prefilled owner email to Easel without asking for a second copy as a secret. The private mail key is optional. Sending email still requires a configured provider and verified sender.
+- Installation checks read the visible Cash health amount and dates even when a refresh replaces the view. The Overview budget check waits for its month cell before comparing Actual and Prior year amounts.
+- With rer 0.2.245 the native Open link leads to Easel in preview and demo. Business can check owner status and revoke a single token. Installer grants remain disabled. Concurrent reads return the classified forecast snapshot and the next read reflects the new revision.
+- Back up 0.2.5 before upgrading. Run rer install and setup to apply migrations 0036–0038. Preserve settings, migration history and unexpired Business access denials. Restore into an empty installation at the backup’s version and keep Business closed until subsequent denials are restored or expire.
+
 ## 0.2.7 (13 Dec 2026)
 
 - Upgrade directly from 0.2.5. Version 0.2.6 was tagged but never published.

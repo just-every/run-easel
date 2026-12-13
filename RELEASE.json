@@ -1,7 +1,7 @@
 {
-  "version": "0.2.7",
+  "version": "0.2.8",
   "previousVersion": "0.2.5",
-  "publicReleaseNotes": "Easel uses rer 0.2.245. The native owner Open link in preview and demo leads to Easel. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision. The Overview test now waits for the budget cell to reappear after a refresh before checking the Actual and Prior year amounts.",
+  "publicReleaseNotes": "Repository setup uses the prefilled owner email and accepts an optional private mail key. Email delivery still requires a configured provider and verified sender. Easel uses rer 0.2.245. The native owner Open link in preview and demo leads to Easel. Business can verify the active owner and revoke one token while other sessions continue. Installer grants remain disabled. Concurrent forecast reads return the classified snapshot. The next read reflects the new revision. Installation checks now read the visible cash amount, budget amounts and dates across Overview refreshes.",
   "migrations": [
     "0036_local_mail_authority.sql",
     "0037_agent_installer_grants.sql",
