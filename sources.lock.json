@@ -159,7 +159,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e3d07267afaa7cb982f4c86a36a30ac9b6273e8feea4f9e4bef0e3fa97b25acd",
+      "sha256": "050a0c90e53dd13751e9f4db29b7bcb5f91b073757b183afe52374f8115704a6",
       "executable": false
     },
     "CLAUDE.md": {
@@ -875,7 +875,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ca36c28db34e4e62668ae0f5b94224e79fb0c05cad466ff268a42fd154fd7914",
+      "sha256": "3fd5a2cfb07cda77759fdff8f5a48f5b3a2f11f31e0827790dfb6b8b1fcd9c1d",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "15b2e8cc0ae9a05a60b1ab9932e5cda182d3cbc001c49d9daec0bbc6b748eab3",
+      "sha256": "9d09870d35658282ed832e5e06ebd062091af022df9b904b9ae93029b4b37b51",
       "executable": false
     },
     "rer-packaging.json": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "613f08c11af612b5af4fbc53c714ea7152b44d95b2ad623e65f74eeaba400cb1",
+      "sha256": "7346e2ccea02b144a06f9fc29b26dd05df565e2cd5638d2ec5c6877b20ece0f2",
       "executable": false
     },
     "SOURCE.md": {
@@ -6203,7 +6203,7 @@
       "executable": false
     },
     "src/ui/plan.tsx": {
-      "sha256": "39bc6ae4b844fc3aecd8fb36ed7c5b614ccfe4431fef260e367ecf203068373d",
+      "sha256": "cac0ecb4bdbf3fba8252f433346faab3d97e018daa89edc253cd6af38d7eb6d5",
       "executable": false
     },
     "src/ui/planning-grid.css": {
@@ -7011,7 +7011,7 @@
       "executable": false
     },
     "tests/native-formulas-journey.mjs": {
-      "sha256": "2c706f5757da8584b648274cce869f07511f5f094512717d7e05b6a80a2f41f2",
+      "sha256": "1ab1cb4b34fac36c5b37f13bed9138749bd1261bbfc393f38c364e9cd482f25a",
       "executable": false
     },
     "tests/native-mobile-fixture.mjs": {

@@ -55,26 +55,23 @@ export async function nativeFormulasJourney({ page, context, origin, budget, dep
  await row('Customers').getByRole('button', { name: 'Edit', exact: true }).click()
  assert.equal(await card.getByLabel('Formula expression', { exact: true }).inputValue(), '120')
  await card.getByLabel('Formula expression', { exact: true }).fill(`DRIVER("${name('Regional support')}")`)
- // A 409 refreshes state, which unmounts the formula editor. Keep the
- // real refresh pending until the error and Cancel action are observed.
- const refreshUrl = origin + '/api/easel/state'
- let release
- const pending = new Promise(resolve => { release = resolve })
- await page.route(refreshUrl, async route => { await pending; await route.continue() }, { times: 1 })
- const refreshed = page.waitForResponse(refreshUrl)
- try {
-  const refusal = page.waitForResponse(origin + '/api/easel/command/formula')
-  await card.getByRole('button', { name: 'Save formula driver', exact: true }).click()
-  await card.getByRole('alert').waitFor()
-  const error = await card.getByRole('alert').innerText()
-  assert.match(error, /circular|cycle/i); assert.ok(error.includes(name('Customers')) && error.includes(name('Regional support')))
-  assert.deepEqual(await api(context, origin, `scenario/${budget.id}`), view)
-  await card.getByRole('button', { name: 'Cancel editing', exact: true }).click()
-  assert.equal((await refusal).status(), 409)
-  await card.getByRole('button', { name: 'Add formula driver', exact: true }).waitFor()
- } finally { release() }
+ const refusal = page.waitForResponse(origin + '/api/easel/command/formula')
+ const refreshed = page.waitForResponse(origin + '/api/easel/state')
+ await card.getByRole('button', { name: 'Save formula driver', exact: true }).click()
+ const response = await refusal
+ assert.equal(response.status(), 409)
  assert.equal((await refreshed).status(), 200)
  await settle(page)
+ const error = await card.getByRole('alert').innerText()
+ assert.equal(error, (await response.json()).error)
+ assert.match(error, /circular|cycle/i); assert.ok(error.includes(name('Customers')) && error.includes(name('Regional support')))
+ assert.equal(await card.getByLabel('Formula expression', { exact: true }).inputValue(), `DRIVER("${name('Regional support')}")`)
+ assert.deepEqual(await api(context, origin, `scenario/${budget.id}`), view)
+ await card.getByRole('button', { name: 'Cancel editing', exact: true }).click()
+ await card.getByRole('button', { name: 'Add formula driver', exact: true }).waitFor()
+ assert.equal(await card.getByRole('alert').count(), 0)
+ await page.reload(); await page.getByRole('navigation', { name: 'Easel' }).waitFor(); await nav('Plan')
+ await page.getByLabel('Scenario', { exact: true }).selectOption(budget.id); await settle(page)
  assert.deepEqual(await api(context, origin, `scenario/${budget.id}`), view)
  await card.getByText('Calculated driver values and traces (read-only)', { exact: true }).click()
  const values = card.getByRole('region', { name: 'Computed formula drivers', exact: true })

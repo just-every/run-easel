@@ -9,13 +9,14 @@ import { GaugeUtilization } from './gauge-utilization'
 import { HistoryInputs } from './history'
 import { PlanningGrid } from './planning-grid'
 import { FinancingInputs } from './financing'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { semanticEqual } from '../easel/semantic'
 import type { Shared } from './app'
 import { AssetInputs } from './assets'
 import { RevenueForm, RevenueSummary } from './revenue'
 import { BillingImport } from './billing'
 import { defaultScenario } from './overview'
-import { Action, api, command, decimalText, Field, Form, money, monthLabel, options, ScenarioPicker, Table, type D } from './shared'
+import { Action, api, ApiError, command, decimalText, Field, Form, money, monthLabel, options, ScenarioPicker, Table, type D } from './shared'
 
 function previewNames(choices: { label: string }[]) {
  const names = choices.slice(0, 3).map(choice => choice.label).join(', ')
@@ -35,10 +36,26 @@ export function Plan({ state, refresh }: Shared) {
  // Only the latest request for the scenario on screen may fill the view.
  const [ticket] = useState({ n: 0 })
  const load = async () => { const mine = ++ticket.n; try { const value = await api(`scenario/${id}`); if (mine === ticket.n) { setView(value); setLoadError('') } } catch (error) { if (mine === ticket.n) { setView(null); setLoadError((error as Error).message) } } }
- useEffect(() => { setView(null); if (id) void load() }, [id, state])
+ const refusedFormula = useRef<{ id: string; state: D } | null>(null)
+ useEffect(() => {
+  // A circular edit triggers the same refresh as a stale write. Keep the
+  // editor and its error mounted while reloading an unchanged plan.
+  const prior = refusedFormula.current
+  refusedFormula.current = null
+  if (!prior || prior.id !== id || !semanticEqual(prior.state, state)) setView(null)
+  if (id) void load()
+ }, [id, state])
  if (loadError && !view) return <section className="card"><h2>Plan unavailable</h2><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Reload plan</button></section>
  if (!editable.length) return <section className="card"><p>There is nothing for you to edit right now. Contributors edit the budget once finance requests their department's submission, and their own proposals.</p></section>
- const save = async (op: string, body: D) => { await command(op, { ...body, ...(!body.id ? { dimensions: body.dimensions ?? newDimensions } : {}), scenario: id }); setEditing(null); setRound(r => r + 1); await load(); await refresh() }
+ const save = async (op: string, body: D) => {
+  try {
+   await command(op, { ...body, ...(!body.id ? { dimensions: body.dimensions ?? newDimensions } : {}), scenario: id })
+  } catch (error) {
+   if (op === 'formula' && body.id && error instanceof ApiError && error.status === 409) refusedFormula.current = { id, state }
+   throw error
+  }
+  setEditing(null); setRound(r => r + 1); await load(); await refresh()
+ }
  const remove = async (kind: string, inputId: string) => { await command('input-delete', { kind, id: inputId }); await load(); await refresh() }
  const currency = view?.workspace.currency ?? state.workspace.currency
  const localState = view ? { ...state, workspace: { ...state.workspace, ...view.workspace } } : state

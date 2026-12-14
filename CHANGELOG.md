@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9 (14 Dec 2026)
+
+- When a formula edit creates a cycle, Plan keeps the draft open and shows which drivers depend on each other. Choose Cancel editing to discard the draft. The saved formula and its calculated values stay intact.
+- Back up v0.2.8 before upgrading. No migrations are required. To roll back, use v0.2.8 with the same data and settings. Preserve migration history and unexpired Business access denials.
+
 ## 0.2.8 (13 Dec 2026)
 
 - Upgrade directly from 0.2.5. Versions 0.2.6 and 0.2.7 were tagged but never published.
