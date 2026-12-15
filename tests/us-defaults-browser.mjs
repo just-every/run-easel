@@ -80,7 +80,15 @@ try {
  assert.deepEqual(await call('actuals'),before)
  assert.ok((await card(page,'Upload actuals (CSV)').innerText()).includes('-$1,234.56'))
  for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await shoot(page,`us-csv-preview-${width}`)}
- await page.getByRole('button',{name:'Accept 1 rows',exact:true}).click();await settle(page)
+ // The page can have reached networkidle before either write starts.
+ const commit=page.waitForResponse(server.origin+'/api/easel/import/actuals/commit')
+ await page.getByRole('button',{name:'Accept 1 rows',exact:true}).click()
+ const imported=await commit
+ assert.equal(imported.status(),200,await imported.text())
+ const {batch}=await imported.json()
+ assert.equal(batch.status,'accepted')
+ assert.equal(batch.accepted,1)
+ assert.deepEqual(batch.periods,['2026-02'])
  assert.equal((await call('actuals')).months.find(m=>m.period==='2026-02').revenue,123456)
  await page.reload();await page.getByRole('navigation',{name:'Easel'}).waitFor()
  assert.equal((await call('state')).workspace.timeZone,'America/New_York')
@@ -89,7 +97,10 @@ try {
  await preferences.getByLabel('Language and region',{exact:true}).selectOption('en-GB')
  await preferences.getByLabel('Date display',{exact:true}).selectOption('DD/MM/YYYY')
  await preferences.getByLabel('Company time zone',{exact:true}).selectOption('America/Chicago')
- await preferences.getByRole('button',{name:'Save plan settings',exact:true}).click();await settle(page)
+ const save=page.waitForResponse(server.origin+'/api/easel/command/workspace')
+ await preferences.getByRole('button',{name:'Save plan settings',exact:true}).click()
+ const saved=await save
+ assert.equal(saved.status(),200,await saved.text())
  await page.reload();await page.getByRole('navigation',{name:'Easel'}).waitFor()
  const changed=(await call('state')).workspace
  assert.equal(changed.locale,'en-GB');assert.equal(changed.dateFormat,'DD/MM/YYYY');assert.equal(changed.timeZone,'America/Chicago')
