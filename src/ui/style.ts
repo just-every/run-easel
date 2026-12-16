@@ -48,7 +48,7 @@ const shell = `
 .tabs{display:flex;align-items:center;justify-content:space-evenly;flex:1;min-width:0;flex-wrap:wrap;row-gap:8px;padding:10px 0}
 .tab-group{display:flex;align-items:center;position:relative;padding:18px 5px 0;gap:2px}
 .tab-group+.tab-group{border-left:1px solid var(--hair-strong)}
-.tab-group>span{position:absolute;top:0;padding-left:6px;font:650 11px/1.4 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.tab-group>span{position:absolute;top:0;padding-left:6px;font:650 13px/16px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .tabs button{min-height:38px;padding:0 6px;border:0;border-radius:10px;background:none;color:var(--text);font:500 14px/1.2 var(--sans);cursor:pointer}
 .tab-group:first-child button{font-size:15px;font-weight:650;color:var(--ink)}
 .tabs button:hover{background:var(--grid)}
