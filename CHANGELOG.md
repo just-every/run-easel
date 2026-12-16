@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.11 (16 Dec 2026)
+
+- Easel groups navigation by task. Find Cash, Overview, Plan and Scenarios together under Forecast. On phones, the other groups sit below the forecast row. Each role keeps its existing access.
+- Back up v0.2.10 before upgrading. No migrations are required. Check navigation from Cash to Scenarios and back. To roll back, use v0.2.10 with the same data and settings. Preserve migration history and unexpired Business access denials.
+
 ## 0.2.10 (15 Dec 2026)
 
 - When a formula edit creates a cycle, Plan keeps the draft open and shows which drivers depend on each other. Choose Cancel editing to discard the draft. The saved formula and its calculated values stay intact. The US setup check waits for the CSV import to finish before it checks February revenue and for settings to save before it reloads.
