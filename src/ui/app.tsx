@@ -11,7 +11,6 @@ import { Pipeline } from './pipeline'
 import { Review } from './review'
 import { Scenarios } from './scenarios'
 import { Settings } from './settings'
-import { useScrollEdges, revealHorizontally } from './scroll'
 import { ClosingCashChart } from './chart'
 import { DateFormatContext, addMonths, api, ApiError, type D } from './shared'
 import { SetupPlan } from './starter-models'
@@ -19,20 +18,44 @@ import { CashDrivers } from './tree/cash-drivers'
 import { TopBar, PageHead } from './top-bar'
 import branding from '../branding.json'
 
-const TABS = [
- { id: 'cash', label: 'Cash', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'overview', label: 'Overview', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'reports', label: 'Reports', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'dashboards', label: 'Dashboards', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'plan', label: 'Plan', roles: ['finance', 'contributor'] },
- { id: 'pipeline', label: 'Pipeline', roles: ['finance'] },
- { id: 'actuals', label: 'Actuals', roles: ['finance'] },
- { id: 'cycle', label: 'Budget cycle', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'scenarios', label: 'Scenarios', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'review', label: 'Review', roles: ['finance', 'contributor', 'viewer'] },
- { id: 'settings', label: 'Settings', roles: ['finance'] },
- { id: 'activity', label: 'Activity', roles: ['finance'] },
+const SECTIONS = [
+ { label: 'Forecast', tabs: [
+   { id: 'cash', label: 'Cash', roles: ['finance', 'contributor', 'viewer'] },
+   { id: 'overview', label: 'Overview', roles: ['finance', 'contributor', 'viewer'] },
+   { id: 'plan', label: 'Plan', roles: ['finance', 'contributor'] },
+   { id: 'scenarios', label: 'Scenarios', roles: ['finance', 'contributor', 'viewer'] },
+ ] },
+ { label: 'Inputs', tabs: [
+   { id: 'actuals', label: 'Actuals', roles: ['finance'] },
+   { id: 'pipeline', label: 'Pipeline', roles: ['finance'] },
+ ] },
+ { label: 'Approvals', tabs: [
+   { id: 'cycle', label: 'Budget cycle', roles: ['finance', 'contributor', 'viewer'] },
+   { id: 'review', label: 'Review', roles: ['finance', 'contributor', 'viewer'] },
+ ] },
+ { label: 'Reporting', tabs: [
+   { id: 'reports', label: 'Reports', roles: ['finance', 'contributor', 'viewer'] },
+   { id: 'dashboards', label: 'Dashboards', roles: ['finance', 'contributor', 'viewer'] },
+ ] },
+ { label: 'Workspace', tabs: [
+   { id: 'activity', label: 'Activity', roles: ['finance'] },
+   { id: 'settings', label: 'Settings', roles: ['finance'] },
+ ] },
 ]
+const TABS = SECTIONS.flatMap(section => section.tabs)
+
+function Navigation({ role, tab, go }: { role: string; tab: string; go: Shared['go'] }) {
+ return <nav className="tabs" aria-label={branding.name}>
+  {SECTIONS.map(section => {
+   const tabs = section.tabs.filter(t => t.roles.includes(role))
+   if (!tabs.length) return null
+   return <div key={section.label} role="group" aria-label={section.label} className="tab-group">
+    <span aria-hidden="true">{section.label}</span>
+    {tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}
+   </div>
+  })}
+ </nav>
+}
 
 export type Shared = { state: D; refresh: () => Promise<void>; go: (tab: string) => void }
 
@@ -45,7 +68,6 @@ function appLocation(): { tab?: string; cycleRecord?: string } {
 }
 
 export function App() {
- const strip = useScrollEdges()
  const [state, setState] = useState<D | null>(null)
  const [error, setError] = useState('')
  const [signedOut, setSignedOut] = useState(false)
@@ -80,10 +102,6 @@ export function App() {
   window.addEventListener('easel-calculation', progress)
   return () => window.removeEventListener('easel-calculation', progress)
  }, [refresh])
- useEffect(() => {
-  const reveal = () => { const selected = strip.ref.current?.querySelector<HTMLElement>('[aria-current]'); if (selected) revealHorizontally(selected); strip.update() }
-  reveal(); window.addEventListener('resize', reveal); return () => window.removeEventListener('resize', reveal)
- }, [tab, state, strip.update])
  if (signedOut) return <main className="shell"><section className="card solo"><h1>Sign in to {branding.name}</h1><p>Your session is needed to open this plan.</p><a href={`/signin?returnTo=${encodeURIComponent(`/app${window.location.search}`)}`}>Sign in</a></section></main>
  if (!state) return <main className="shell"><p className="status" role={error ? 'alert' : 'status'}>{error || 'Loading the plan…'}</p></main>
  const role = state.me.role
@@ -91,9 +109,8 @@ export function App() {
  if (!role) return <main className="shell">{header()}<section className="card solo"><h2 className="lead">Waiting for finance</h2>{cycleRecord && <CycleRecordUnavailable />}<p className="muted">You are signed in, but finance has not added you to this plan yet. Ask them to add you under Settings → People.</p><EmptyYear start={state.workspace?.planStart} /></section></main>
  if (!state.workspace) return <main className="shell">{header()}{cycleRecord && <CycleRecordUnavailable />}{role === 'finance' ? <SetupPlan refresh={refresh} /> : <section className="card solo"><h2 className="lead">Finance is still setting up the plan.</h2><EmptyYear /></section>}</main>
  const shared: Shared = { state, refresh, go }
- const tabs = TABS.filter(t => t.roles.includes(role))
  return <DateFormatContext.Provider value={state.workspace.dateFormat ?? 'MM/DD/YYYY'}><main className="shell" lang={state.workspace.locale ?? 'en-US'}>
-  {header(<div className="scroll-frame tab-frame" data-before={strip.edges.before} data-after={strip.edges.after}><nav ref={strip.ref as any} className="tabs" aria-label={branding.name} onFocusCapture={e => revealHorizontally(e.target as HTMLElement)}>{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}</nav>{strip.edges.before && <span className="scroll-cue scroll-cue-before" aria-hidden="true" />}{strip.edges.after && <span className="scroll-cue" aria-hidden="true" />}</div>)}
+  {header(<Navigation role={role} tab={tab} go={go} />)}
   {state.workspace.calendar && state.workspace.calendar !== 'calendar-month' && <p className="note">{state.workspace.calendar} retail calendar. YYYY-MM inputs and headings are consecutive accounting-period keys, not Gregorian months. See Overview → Fiscal summaries → Accounting periods for dates.</p>}
   {tab !== 'cash' && <PageHead state={state} />}
   {error && <p role="alert" className="error">{error}</p>}

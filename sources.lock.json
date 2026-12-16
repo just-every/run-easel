@@ -5959,7 +5959,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "c1fff8866f7ea9d8340483d878cbd8d5523ff9f8fde05046b7ff6bb1ce350587",
+      "sha256": "37026bb9910db1fbadd7151cc54394803381da5f45117944291506d6b0449592",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -6311,7 +6311,7 @@
       "executable": false
     },
     "src/ui/style.ts": {
-      "sha256": "1f7911d5b4c79b13d80a5a696fab9c3466704f8d46e52bb6ff1096001a0f67e6",
+      "sha256": "99716c0e17a78220ef4ee67a74c39ee1716505fe04ac112f9a7514a9e41378c0",
       "executable": false
     },
     "src/ui/tokens.ts": {
