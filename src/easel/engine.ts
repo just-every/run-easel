@@ -11,7 +11,7 @@ import { compensationSchedule } from './compensation'
 import { commissionEstimates } from './commissions'
 import { payrollTaxes } from './payroll-taxes'
 import { incomeTaxes, salesTaxes } from './tax-calculation'
-import { workingCapital, timedCash, curveContracts, type WorkingCapitalCalculation } from './working-capital'
+import { workingCapital, cashTiming, curveContracts, type WorkingCapitalCalculation } from './working-capital'
 import { contractRevenue, type ContractCalculation } from './contract-revenue'
 import { commercialCosts, type InventoryMonth } from './commercial-costs'
 import { historySchedule } from './history-schedules'
@@ -116,6 +116,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
  const origins = new Set(allInputs.map(input => input.originId))
  for (const allocation of allocations) if (!origins.has(allocation.originId)) throw new Fault(409, 'An allocated schedule origin was removed; review and reallocate its accepted balance before using the forecast')
  const working = workingCapital(model, months, allocations)
+ const timedCash = cashTiming(workspace)
  const taxPolicy=inputs['tax-policy']?.[0], taxableCollections:{month:string;date?:string;amount:number}[]=[]
  const commissions = commissionEstimates(inputs.revenue, inputs.position, currency)
  const employerTaxes=taxPolicy?payrollTaxes(inputs.position,months,taxPolicy,currency,workspace,commissions):null
@@ -154,7 +155,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   const type = definition?.type
   const input = source.id ? timedInputs.get(source.id) : undefined
  if (source.kind === 'position' && input?.payDay) { source.trace += `; ${input.bonusBps ? 'regular payroll, excluding position bonus and its incremental taxes,' : 'payroll'} accrues when earned and settles on ${input.secondPayDay ? `days ${input.payDay} and ${input.secondPayDay} in two equal installments (first receives any cent remainder)` : `day ${input.payDay}`} of the earned period + ${input.payMonthOffset} periods (clamped to period end)${input.bonusBps ? '; the position bonus and its incremental employer taxes settle on the first pay day in the bonus period itself, with no month offset' : ''}; see working-capital pay-date reconciliation`; return }
-  const timing = timedCash(input ?? {}, month, source.amount, type === 'revenue', type === 'revenue' ? lag ?? collectionLag : definition?.payroll ? 0 : lag ?? paymentLag, source.label, workspace)
+  const timing = timedCash(input ?? {}, month, source.amount, type === 'revenue', type === 'revenue' ? lag ?? collectionLag : definition?.payroll ? 0 : lag ?? paymentLag, source.label)
   const estimatedPayroll = type !== 'revenue' && source.kind !== 'financing' && (source.kind === 'position' || definition?.payroll === true)
   const tagged = timing.events.map(e => ({ ...e, line, department, source: source.id, estimatedPayroll }))
   cash.push(...tagged)
@@ -264,7 +265,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
   add(row.line, row.department, row.month, row.source, undefined, row.inventory)
   if (row.inventory) {
    const input = timedInputs.get(row.source.id!)!
-   const timing = timedCash(input, row.month, row.purchases, false, paymentLag, row.source.label, workspace)
+   const timing = timedCash(input, row.month, row.purchases, false, paymentLag, row.source.label)
    cash.push(...timing.events.map(e => ({ ...e, line: row.line, department: row.department, source: row.source.id })))
    if (timing.trace) row.source.trace += `; purchases: ${timing.trace}`
   }
@@ -337,7 +338,7 @@ function* calculationSteps(model: Model, actuals: ActualCell[] = [], ledger?: Le
    if (policies.size > 1) throw new Fault(409, `${a.month}: accepted aggregate rows on line ${lineById.get(a.line)?.name ?? a.line} have drivers with different cash timing. Review this line's timing or supply attributed source data; no receipt or payment allocation is inferred.`)
   }
   const input = candidates.length === 1 || hasDayTiming ? candidates[0] : {}
-  const events=timedCash(input, a.month, a.amount, type === 'revenue', type === 'revenue' ? input.collectionLag ?? collectionLag : lineById.get(a.line)?.payroll || interestLines.has(a.line) ? 0 : paymentLag, 'Actuals', workspace).events.map(e => ({ ...e, line: a.line, department: a.department }))
+  const events=timedCash(input, a.month, a.amount, type === 'revenue', type === 'revenue' ? input.collectionLag ?? collectionLag : lineById.get(a.line)?.payroll || interestLines.has(a.line) ? 0 : paymentLag, 'Actuals').events.map(e => ({ ...e, line: a.line, department: a.department }))
   cash.push(...events);if(type==='revenue')taxableCollections.push(...events)
  }
  for (const key of specialKeys) {

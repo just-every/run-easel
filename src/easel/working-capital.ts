@@ -23,25 +23,38 @@ export const payDate = (month: string, date: number, offset = 0, workspace?: Cal
  }
  return `${target}-${String(Math.min(date, Number(monthEnd(target).slice(8)))).padStart(2, '0')}`
 }
-export function timedCash(input: Data, month: string, amount: number, collection: boolean, legacyLag: number, label: string, workspace?: CalendarWorkspace): { events: TaggedCash[]; trace: string } {
- const method = collection ? input.collectionMethod : input.paymentMethod
- const date = workspace ? periodForKey(workspace, month).endDate : monthEnd(month)
- const period = (date: string) => workspace ? datePeriod(workspace, date) : date.slice(0, 7)
- if (!collection && method === 'date' && month === input.start) {
-  return { events: [{ month, date: input.paymentDate, amount, collection, label }], trace: `One-off planned payment on ${input.paymentDate}; explicit date within the expense accounting period, overriding the scenario monthly lag. Planning estimate, not a payment or provider bill.` }
+
+/** An invoice and its settlement may share a period with thousands of other
+ * events. Resolve each period end once within this calculation's calendar. */
+export function cashTiming(workspace: CalendarWorkspace) {
+ const ends = new Map<string, string>()
+ const endDate = (key: string) => {
+  const known = ends.get(key)
+  if (known !== undefined) return known
+  const end = periodForKey(workspace, key).endDate
+  ends.set(key, end)
+  return end
  }
- if (collection && method === 'curve') {
-  const parts = apportion(amount, input.collectionCurve.map((r: Data) => r.bps))
-  const dates = input.collectionCurve.map((r: Data) => afterDays(date, r.days))
-  return { events: parts.map((n, i) => ({ month: period(dates[i]), date: dates[i], amount: n, collection, label })), trace: `Invoice dated ${date}; collection curve ${input.collectionCurve.map((r: Data, i: number) => `${r.bps} basis points at ${r.days} exact calendar days (${dates[i]}, ${parts[i]} minor units)`).join('; ')}. Cents apportioned by largest remainder, earliest installment wins ties.` }
+ const period = (date: string) => datePeriod(workspace, date)
+ return function timedCash(input: Data, month: string, amount: number, collection: boolean, legacyLag: number, label: string): { events: TaggedCash[]; trace: string } {
+  const method = collection ? input.collectionMethod : input.paymentMethod
+  const date = endDate(month)
+  if (!collection && method === 'date' && month === input.start) {
+   return { events: [{ month, date: input.paymentDate, amount, collection, label }], trace: `One-off planned payment on ${input.paymentDate}; explicit date within the expense accounting period, overriding the scenario monthly lag. Planning estimate, not a payment or provider bill.` }
+  }
+  if (collection && method === 'curve') {
+   const parts = apportion(amount, input.collectionCurve.map((r: Data) => r.bps))
+   const dates = input.collectionCurve.map((r: Data) => afterDays(date, r.days))
+   return { events: parts.map((n, i) => ({ month: period(dates[i]), date: dates[i], amount: n, collection, label })), trace: `Invoice dated ${date}; collection curve ${input.collectionCurve.map((r: Data, i: number) => `${r.bps} basis points at ${r.days} exact calendar days (${dates[i]}, ${parts[i]} minor units)`).join('; ')}. Cents apportioned by largest remainder, earliest installment wins ties.` }
+  }
+  if (method === 'dso' || method === 'dpo' || method === 'terms') {
+   const days = method === 'dso' ? input.dsoDays : method === 'dpo' ? input.dpoDays : input.paymentTermDays
+   const settlement = afterDays(date, days)
+   return { events: [{ month: period(settlement), date: settlement, amount, collection, label }], trace: `Invoice dated ${date}; ${method === 'terms' ? `vendor terms after invoice ${workspace.calendar && workspace.calendar !== 'calendar-month' ? 'accounting period' : 'month'} end` : method.toUpperCase()} ${days} exact calendar days; ${collection ? 'collect' : 'pay'} ${settlement}.` }
+  }
+  const target = addMonths(month, legacyLag)
+  return { events: [{ month: target, assumedDate: true, date: endDate(target), amount, collection, label }], trace: '' }
  }
- if (method === 'dso' || method === 'dpo' || method === 'terms') {
-  const days = method === 'dso' ? input.dsoDays : method === 'dpo' ? input.dpoDays : input.paymentTermDays
-  const settlement = afterDays(date, days)
-  return { events: [{ month: period(settlement), date: settlement, amount, collection, label }], trace: `Invoice dated ${date}; ${method === 'terms' ? `vendor terms after invoice ${workspace?.calendar && workspace.calendar !== 'calendar-month' ? 'accounting period' : 'month'} end` : method.toUpperCase()} ${days} exact calendar days; ${collection ? 'collect' : 'pay'} ${settlement}.` }
- }
- const target = addMonths(month, legacyLag)
- return { events: [{ month: target, assumedDate: true, date: workspace ? periodForKey(workspace, target).endDate : monthEnd(target), amount, collection, label }], trace: '' }
 }
 
 /** A contract curve applies to real planned invoice dates, never revenue dates. */

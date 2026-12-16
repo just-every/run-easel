@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.12 (16 Dec 2026)
+
+- Easel groups navigation by task. Find Cash, Overview, Plan and Scenarios together under Forecast. On phones, the other groups sit below the forecast row. Each role keeps its existing access. Large plans recalculate faster after an edit because Easel resolves each cash period’s end date once per calculation.
+- Upgrade directly from v0.2.10. Version 0.2.11 was tagged but never published. Back up v0.2.10 before upgrading. No migrations are required. Check navigation from Cash to Scenarios and back. Compare payment dates and cash totals on the same plan before and after upgrading. To roll back, use v0.2.10 with the same data and settings. Preserve migration history and unexpired Business access denials.
+
 ## 0.2.11 (16 Dec 2026)
 
 - Easel groups navigation by task. Find Cash, Overview, Plan and Scenarios together under Forecast. On phones, the other groups sit below the forecast row. Each role keeps its existing access.
