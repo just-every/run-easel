@@ -7,6 +7,7 @@ import { workbook, type Sheet, type Cell } from './xlsx-write'
 import type { Data } from './types'
 import { versionComparisonSheet } from './version-comparison-workbook'
 import { monthLabel } from './months'
+import { forecastNote, keptBasis, keptDifference } from './pack-presentation'
 
 const amount = (value: unknown): number => {
  if (!Number.isSafeInteger(value)) throw new Error('Published pack contains an invalid minor-unit amount')
@@ -28,25 +29,22 @@ export function packWorkbook(sn: Data): Uint8Array {
   ['Profit and loss · amounts in integer minor units', '', '', '', ''],
   ['Line / subtotal', 'Actual · minor units', 'Budget · minor units', 'YTD actual · minor units', 'YTD budget · minor units'],
  ]
+ const budget = b.budget.available !== false
+ const fields = ['actual', budget ? 'budget' : null, 'ytdActual', budget && (b.lines ?? []).every((l: Data) => l.ytdBudget != null) ? 'ytdBudget' : null]
+ const columns = ['B', 'C', 'D', 'E']
  const subtotals: Record<string, { row: number; values: number[] }> = {}
 
  for (const type of types) {
   pnl.push([type.label, '', '', '', ''])
   const first = pnl.length + 1
   const items = (b.lines ?? []).filter((line: Data) => line.type === type.key)
-  for (const line of items) pnl.push([line.line, amount(line.actual), amount(line.budget), amount(line.ytdActual), amount(line.ytdBudget)])
+  for (const line of items) pnl.push([line.line, ...fields.map(field => field ? amount(line[field]) : null)])
   const last = pnl.length
-  const values = [
-   items.reduce((total: number, line: Data) => total + amount(line.actual), 0),
-   items.reduce((total: number, line: Data) => total + amount(line.budget), 0),
-   items.reduce((total: number, line: Data) => total + amount(line.ytdActual), 0),
-   items.reduce((total: number, line: Data) => total + amount(line.ytdBudget), 0),
-  ]
+  const values = fields.map(field => field ? items.reduce((total: number, line: Data) => total + amount(line[field]), 0) : 0)
   const row = pnl.length + 1
   pnl.push([
    `${type.label} subtotal`,
-   sum('B', first, last, values[0]), sum('C', first, last, values[1]),
-   sum('D', first, last, values[2]), sum('E', first, last, values[3]),
+   ...fields.map((field, i) => field ? sum(columns[i], first, last, values[i]) : null),
   ])
   subtotals[type.key] = { row, values }
  }
@@ -56,24 +54,25 @@ export function packWorkbook(sn: Data): Uint8Array {
  pnl.push([
   'Profit',
   formula(`=B${revenue.row}-B${cost.row}-B${expense.row}`, amount(b.profit?.month?.profit ?? 0)),
-  formula(`=C${revenue.row}-C${cost.row}-C${expense.row}`, amount(b.profit?.budget?.profit ?? 0)),
+  budget ? formula(`=C${revenue.row}-C${cost.row}-C${expense.row}`, amount(b.profit?.budget?.profit ?? 0)) : null,
   formula(`=D${revenue.row}-D${cost.row}-D${expense.row}`, calcProfit(2)),
-  formula(`=E${revenue.row}-E${cost.row}-E${expense.row}`, calcProfit(3)),
+  fields[3] ? formula(`=E${revenue.row}-E${cost.row}-E${expense.row}`, calcProfit(3)) : null,
  ])
  const variances: Cell[][] = [[
-  'Variances · amounts in integer minor units', '', '', '', '', '', '', '', '',
+  `${b.label ?? monthLabel(b.month)} · ${b.currency} integer minor units · differences are actual minus the indicated version`,
  ], [
   'Line', 'Department', 'Actual · minor units', 'Budget · minor units', 'Variance · minor units',
-  'Prior forecast · minor units', 'Favourable', 'Explanation', 'Status', 'Evidence',
+  'Kept before close · minor units', 'Favourable', 'Explanation', 'Status', 'Evidence', 'Actual − kept · minor units',
  ]]
  for (const v of b.variances ?? []) {
-  const row = variances.length + 1
+  const row = variances.length + 1, difference = keptDifference(v)
   variances.push([
-   v.line, v.department, amount(v.actual), amount(v.budget),
-   formula(`=C${row}-D${row}`, amount(v.variance)),
+   v.line, v.department, amount(v.actual), v.budget == null ? null : amount(v.budget),
+   v.variance == null ? null : formula(`=C${row}-D${row}`, amount(v.variance)),
    v.priorForecast === null || v.priorForecast === undefined ? null : amount(v.priorForecast),
    v.favourable === null ? '' : v.favourable ? 'Favourable' : 'Unfavourable',
    v.explanation?.text ?? '', v.explanation?.status ?? '', (v.evidence ?? []).join('; '),
+   difference === null ? null : formula(`=C${row}-F${row}`, amount(difference)),
   ])
  }
 
@@ -91,7 +90,7 @@ export function packWorkbook(sn: Data): Uint8Array {
  const decisions: Cell[][] = [['Decision and actions'], ['Decision or action', 'Owner', 'Due', 'Status']]
  for (const d of b.decisions ?? []) decisions.push([d.text, d.owner, d.due, d.status ?? 'open'])
 
- const sources: Cell[][] = [['Sources'], ['Accepted import', 'SHA-256', 'Rows', 'Accepted by', 'Accepted at']]
+ const sources: Cell[][] = [['Sources'], ['Accepted import', 'SHA-256', 'Accepted rows in whole file', 'Accepted by', 'Accepted at']]
  for (const source of b.sources ?? []) sources.push([source.file, source.sha256, amount(source.rows), source.acceptedBy, source.acceptedAt])
 
  const metadata: Cell[][] = [
@@ -103,6 +102,9 @@ export function packWorkbook(sn: Data): Uint8Array {
   ['Budget revision', b.budget.revision], ['Budget snapshot SHA-256', b.budget.sha256],
   ['Budget approved by', b.budget.approvedBy?.name ?? ''], ['Budget approved at', b.budget.approvedAt ?? ''],
   ['Forecast name', b.forecast.name], ['Forecast revision', b.forecast.revision], ['Actuals through', b.forecast.actualsThrough],
+  ...(b.forecast.actualsThroughDate ? [['Actuals through date (inclusive)', b.forecast.actualsThroughDate]] : []),
+  ...(b.periodDates ? [['Period start', b.periodDates.from], ['Period end (inclusive)', b.periodDates.through]] : []),
+  ...(b.variances ? [['Kept before close', keptBasis(b)], ['Working forecast', forecastNote]] : []),
   ['Money convention', 'All monetary values are integer minor units (for example, cents).'],
  ]
 

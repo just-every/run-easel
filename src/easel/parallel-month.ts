@@ -19,12 +19,13 @@ async function closedMonth(c: Context, month: unknown) {
  requireThat(typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month), 'Choose a month in YYYY-MM format')
  const v = await variance(c, month)
  requireThat(v.priorForecast, 'This month has no kept pre-close forecast', 409)
+ requireThat(v.budget.available && v.keptForecast?.available, 'Choose a month covered by the budget and kept forecast in the same currency', 409)
  return v
 }
 
 export async function parallelTemplate(c: Context, month: string) {
  const v = await closedMonth(c, month)
- return ['line,department,actual,budget,forecast', ...v.rows.map(r => [r.line, r.department, formatHundredths(r.actual), formatHundredths(r.budget), formatHundredths(r.priorForecast!)].map(quote).join(','))].join('\r\n') + '\r\n'
+ return ['line,department,actual,budget,forecast', ...v.rows.map(r => [r.line, r.department, formatHundredths(r.actual), formatHundredths(r.budget!), formatHundredths(r.priorForecast!)].map(quote).join(','))].join('\r\n') + '\r\n'
 }
 
 async function preview(c: Context, b: Data) {

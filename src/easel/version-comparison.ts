@@ -16,11 +16,14 @@ export async function versionComparison(c: Context, forecast: Data, budget: Data
   { scenario: forecast, calculation: current },
  ]
  for(const e of entries.slice(0,-1))e.calculation=filterCalculation(c.x,e.calculation,all(c.s,'line').filter(l=>l.payroll).map(l=>l.id),c.s)
- const versions = entries.map(e => ({ id: e.scenario.id, name: e.scenario.name, kind: e.scenario.kind, revision: e.scenario.revision, currency: e.calculation.currency, ...('snapshot' in e ? { snapshot: e.snapshot } : {}) }))
+ const versions = entries.map(e => ({
+  id: e.scenario.id, name: e.scenario.name, kind: e.scenario.kind, revision: e.scenario.revision,
+  currency: e.calculation.currency, coversPeriod: e.calculation.months.includes(month), ...('snapshot' in e ? { snapshot: e.snapshot } : {}),
+ }))
  const cells = entries.map(e => new Map(e.calculation.cells.filter(cell => cell.month === month).map(cell => [`${cell.line}|${cell.department}`, cell.amount])))
  const keys = [...new Set(cells.flatMap(map => [...map.keys()]))]
  const comparisons = (key: string, actual: number) => entries.map((e, i) => {
-  const amount = e.calculation.months.includes(month) ? cells[i].get(key) ?? 0 : null
+  const amount = versions[i].coversPeriod ? cells[i].get(key) ?? 0 : null
   return { id: e.scenario.id, amount, variance: amount === null || e.calculation.currency !== current.currency ? null : actual - amount }
  })
  return { versions, comparisons, keys, lines: named.flatMap(m => m.lines), departments: named.flatMap(m => m.departments) }

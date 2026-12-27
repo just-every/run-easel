@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { periodForKey, type CalendarWorkspace } from '../easel/fiscal-calendar'
 import { decimalText, Field, Form, type D, type Option } from './shared'
 
 export function collectionPayload(values: D): D {
@@ -44,22 +45,36 @@ export function PayrollFields({row}:{row:D|null}) {
  </>
 }
 
-export function ExpenseForm({row,lines,depts,onSave}:{row:D|null;lines:Option[];depts:Option[];onSave:(values:D)=>Promise<void>}) {
+export function ExpenseForm({row,lines,depts,workspace,forecast,onSave}:{row:D|null;lines:Option[];depts:Option[];workspace?:CalendarWorkspace;forecast?:D;onSave:(values:D)=>Promise<void>}) {
  const [kind,setKind]=useState(row?.kind??'recurring')
+ const [start, setStart] = useState<string>(row?.start ?? '')
+ const retail = workspace?.calendar === '4-4-5' || workspace?.calendar === '5-4-4'
+ const period = kind === 'one-off' && retail && /^\d{4}-(0[1-9]|1[0-2])$/.test(start) && start >= '1900-01' && start <= '2200-12'
+  ? periodForKey(workspace, start) : null
  return <Form submit={row?'Save expense':'Add expense'} onSubmit={values=>onSave({...values,kind,id:row?.id})}>
+  {forecast && <p className="muted wide">
+   <strong>{forecast.name} · working revision {forecast.revision}</strong>. {forecast.actualsThrough && <>Periods through {forecast.actualsThrough} keep their actuals. </>}
+   {row ? 'Saving updates this expense in the working forecast. The budget and kept forecasts stay unchanged.' : 'To move an expense, choose Edit on its row. Add expense creates a separate entry.'}
+  </p>}
   <Field label="Expense name" name="name" defaultValue={row?.name} />
   <Field label="Expense line" name="line" options={lines} defaultValue={row?.line} />
   <Field label="Department" name="department" options={depts} defaultValue={row?.department} />
   <label>Kind<select aria-label="Kind" value={kind} onChange={e=>setKind(e.target.value)}>{[['recurring','Recurring monthly'],['one-off','One-off'],['prepaid','Prepaid expense'],['bonus','Quarterly bonus accrual']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
   <Field label="Amount" name="amount" defaultValue={decimalText(row?.amountCents)} hint={kind==='prepaid'?'Total amount prepaid.':kind==='bonus'?'Total bonus earned in each three-month quarter.':'Monthly amount, or the one-off amount.'} />
-  <Field label="Start month" name="start" type="month" defaultValue={row?.start} hint={kind==='prepaid'?'First service month; an earlier start can establish an opening estimate.':kind==='bonus'?'First month of bonus accrual.':'First month of the expense.'} />
+  <div className="field" onChange={e => { if (e.target instanceof HTMLInputElement) setStart(e.target.value) }}>
+   <Field label="Start month" name="start" type="month" defaultValue={row?.start} />
+   <small aria-live="polite">
+    {period && <>{period.label} (inclusive). </>}
+    {kind==='one-off'?'The only period for this expense. Change this month to move it.':kind==='prepaid'?'First service month. An earlier start can establish an opening estimate.':kind==='bonus'?'First month of bonus accrual.':'First month of the expense.'}
+   </small>
+  </div>
   {kind==='prepaid'?<>
    <Field label="Amortization months" name="amortizationMonths" type="number" defaultValue={row?.amortizationMonths??12} />
    <Field label="Prepayment month" name="paymentMonth" type="month" required={false} defaultValue={row?.paymentMonth} hint="At or before service starts; blank uses the start month. Equal monthly expense, final month receives the cent remainder." />
   </>:kind==='bonus'?<>
    <Field label="First bonus pay month" name="payMonth" type="month" defaultValue={row?.payMonth} hint="At or after the first quarter ends. Settles at month end and every three months thereafter; final accrual month receives the cent remainder." />
   </>:<>
-   <Field label="End month" name="end" type="month" required={false} defaultValue={row?.end} />
+   {kind==='recurring'&&<Field label="End month" name="end" type="month" required={false} defaultValue={row?.end} />}
    <VendorFields key={kind} row={row} dated={kind==='one-off'} />
   </>}
  </Form>

@@ -3,6 +3,24 @@ import { usDate } from './date-format'
 import { formatHundredths, formatMoney } from './units'
 import type { Data } from './types'
 
+/** Older packs captured both amounts but no separate forecast difference. */
+export function keptDifference(row: Data): number | null {
+ if (row.priorForecast == null) return null
+ return row.forecastVariance === undefined ? row.actual - row.priorForecast : row.forecastVariance
+}
+
+/** A kept revision covers one close. Never infer it from the working revision. */
+export function keptBasis(body: Data): string {
+ const saved = body.keptForecasts?.map((k: Data | null, i: number) =>
+  `${k?.month ?? body.months?.[i] ?? body.month} · ${k?.revision == null ? 'revision unavailable' : `revision ${k.revision}`}`)
+ return saved?.length ? saved.join(' / ') : 'Revision unavailable in this snapshot'
+}
+
+export const forecastCutoff = (forecast: Data) => forecast.actualsThroughDate
+ ? `${forecast.actualsThroughDate} (period ${forecast.actualsThrough})` : monthLabel(forecast.actualsThrough)
+
+export const forecastNote = 'This pack shows the working forecast at publication, including closed actuals. Compare with the forecast kept before close. Each month has its own kept revision, so a rescheduled expense can appear in two revisions.'
+
 /** Format captured dates without changing the evidence stored in the snapshot. */
 export function packDate(body: Data, value?: string | null): string {
  if (!value) return '—'

@@ -142,7 +142,7 @@ export function Plan({ state, refresh }: Shared) {
    <Table caption="Expenses" heads={['Name', 'Line', 'Department', 'Kind', 'Amount', 'From', 'To', '']}>
     {(inputs.expense ?? []).map((e: D) => <tr key={e.id}><td>{e.name}</td><td>{lineName(e.line)}</td><td>{deptName(e.department)}</td><td>{e.kind}</td><td className="num">{['acquisition', 'inventory'].includes(e.kind) ? <CommercialExpenseSummary row={e} currency={currency} /> : money(e.amountCents, currency)}</td><td>{monthLabel(e.start)}</td><td>{e.end ? monthLabel(e.end) : '—'}</td><td><Action label="Edit" kind="quiet" run={async () => edit('expense', e)} /><Action label="Remove" kind="danger" run={() => remove('expense', e.id)} /></td></tr>)}
    </Table>
-   {(() => { const e = form('expense'); return e && ['acquisition', 'inventory'].includes(e.kind) ? <CommercialExpenseForm row={e} view={view!} currency={currency} save={save} /> : <ExpenseForm key={e?.id ?? `new-expense-${round}`} row={e} lines={costLines} depts={depts} onSave={v => save('expense', v)} /> })()}
+   {(() => { const e = form('expense'); return e && ['acquisition', 'inventory'].includes(e.kind) ? <CommercialExpenseForm row={e} view={view!} currency={currency} save={save} /> : <ExpenseForm key={e?.id ?? `new-expense-${round}`} row={e} lines={costLines} depts={depts} workspace={localState.workspace} forecast={sc?.kind === 'forecast' ? sc : undefined} onSave={v => save('expense', v)} /> })()}
   </section>
 
   {(inputs.schedule ?? []).length > 0 && <section className="card">

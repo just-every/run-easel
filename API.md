@@ -162,6 +162,12 @@ Finance calls `POST /api/easel/command/reforecast-save` with `{from, revision, n
 
 `GET /api/easel/variance/:month` adds `versions: [{id,name,kind,revision,currency,snapshot?}]` and row `comparisons: [{id,amount,variance}]`. Values use integer minor units; variance is actual minus version. A month outside a captured horizon returns null amount and variance; a currency mismatch returns null variance. The current forecast uses accepted actuals for closed months. The Excel variance workbook includes a Version comparison sheet. New published packs capture the same version columns and values for immutable HTML, CSV and Excel downloads.
 
+Use a closed `YYYY-MM` period key inside the forecast. `period.startDate` and `period.endDate` are inclusive. `priorForecast` remains the saved snapshot ID. `keptForecast` gives that copy's revision, currency, cutoff and availability, or null if there is no copy. `forecast` identifies the working revision. Each forecast's `actualsThrough` is a period key and `actualsThroughDate` is its inclusive end date, or null before the first close.
+
+For each row, `variance` is actual minus budget and `forecastVariance` is actual minus the kept amount. The main comparison leaves an amount and its difference null when that version does not cover the period in the report currency. In the separate version columns, `coversPeriod` means the version includes every month being compared. A covered line with no input contributes zero. `observation`, `planChanges` and `forecastSources` describe the calculation separately from `hypotheses`.
+
+In pack CSV, the `variance` section adds `prior_forecast`, `forecast_variance`, `kept_revision` and `evidence`. The period keys, inclusive dates and `working_revision_at_publication` describe the frozen report. Amounts are decimal currency units. Unavailable values and metadata absent from older snapshots are blank.
+
 
 ### CYCLE-006 annual strategy
 

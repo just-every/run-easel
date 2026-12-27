@@ -91,6 +91,7 @@ export async function constantCurrencyVariance(c: Context, month: string) {
  const row = state === 'applied' ? table!.rates[month] : undefined
  const unavailable = state !== 'applied' ? `No rate table for ${local}` : [row?.budget === undefined ? `budget rate for ${month}` : '', row?.average === undefined ? `average rate for ${month}` : ''].filter(Boolean).join(' and ')
  const base = { month, status: state, planCurrency: local, reportingCurrency: table?.reporting ?? null, rates: rateText(row), forecast: v.forecast, budget: v.budget }
+ if (!v.budget.available) return { ...base, unavailable: 'No comparable budget for this period in the plan currency', rows: [], totals: null }
  if (state !== 'applied' || row?.budget === undefined || row.average === undefined) return { ...base, unavailable: state === 'applied' ? `Enter the ${unavailable}` : unavailable, rows: [], totals: null }
  const rows = v.rows.map((r: Data) => {
   const sign = r.lineType === 'revenue' ? 1 : -1
