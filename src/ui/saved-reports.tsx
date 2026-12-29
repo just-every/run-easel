@@ -32,10 +32,11 @@ function ReportEditor({ state, definition, saved, cancel }: { state: D; definiti
  const departments = finance ? state.departments : state.departments.filter((d: D) => state.me.departments.includes(d.id))
  const scenarios = state.scenarios.filter((s: D) => !s.sandbox && s.kind !== 'proposal')
  const dimensions = state.dimensions ?? [], members = state.dimensionMembers ?? []
- return <section className="card"><h2>{definition ? 'Edit report' : 'Build report'}</h2><Form submit="Save report" onSubmit={async v => {
+ return <section className="card"><h2>{definition ? 'Edit report' : 'Build report'}</h2><Form submit="Save report" onSubmit={async (v, form) => {
   const result = await command('report-save', { ...(definition ? { id: definition.id, revision: definition.revision } : {}), name: v.name, scenario: v.scenario, department: v.department || '', audience: v.audience,
    report: { row: v.row, dimension: v.dimension || '', dimensions: Object.fromEntries(dimensions.map((d: D) => [d.id, v[`filter:${d.id}`]]).filter(([, value]: any) => value)), period: v.period, through: v.through, lines: v.lines, comparisons: v.comparisons ?? [], comparison: v.comparison || '', highlightBps: v.highlightBps } })
-  await saved(result.id)
+  // The reader may have moved to another report while the save was in flight.
+  if (form.isConnected) await saved(result.id)
  }}>
   <Field label="Report name" name="name" defaultValue={definition?.name} />
   <Field label="Source version" name="scenario" defaultValue={definition?.scenario ?? scenarios[0]?.id} options={options(scenarios)} />
@@ -75,19 +76,54 @@ function ReportSchedules({ state, reports }: { state: D; reports: D[] }) {
  </section>
 }
 
-export function SavedReports({ state, refresh }: Shared) {
- const [reports, setReports] = useState<D[]>([]), [selected, setSelected] = useState(''), [edit, setEdit] = useState<'new' | 'edit' | null>(null), [error, setError] = useState('')
- useEffect(() => { let live = true; api('reports').then(v => { if (live) { setReports(v); setSelected(id => v.some((r: D) => r.id === id) ? id : v[0]?.id ?? ''); setError('') } }, e => { if (live) setError(e.message) }); return () => { live = false } }, [state])
- const definition = reports.find(r => r.id === selected), creator = definition?.createdBy === state.me.email && state.me.role !== 'viewer'
- const saved = async (id: string) => { setSelected(id); setEdit(null); await refresh() }
- return <><section className="card"><h2>Saved reports</h2>{state.me.role !== 'viewer' && <button className="quiet" type="button" onClick={() => setEdit('new')}>Build report</button>}{error && <p role="alert" className="error">{error}</p>}
-  {!!reports.length && <label>Saved report<select aria-label="Saved report" value={selected} onChange={e => { setSelected(e.target.value); setEdit(null) }}>{reports.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-  {!reports.length && <p>No saved reports are available.</p>}
-  {creator && definition && <div className="row"><button className="quiet" type="button" onClick={() => setEdit('edit')}>Edit report</button><Action kind="danger" label="Delete report" confirm={`Delete ${definition.name}?`} run={async () => { await command('report-delete', { id: definition.id, revision: definition.revision }); await saved('') }} /></div>}
+export function SavedReports({ state, refresh, reportId, selectReport }: Shared & { reportId?: string; selectReport: (id: string) => void }) {
+ const [list, setList] = useState<{ state: D; reportId?: string; reports: D[]; error?: string }>()
+ const [edit, setEdit] = useState<'new' | 'edit' | null>(null)
+ useEffect(() => {
+  let live = true
+  api('reports').then(
+   reports => { if (live) setList({ state, reportId, reports }) },
+   e => { if (live) setList({ state, reportId, reports: [], error: e.message }) },
+  )
+  return () => { live = false }
+ }, [state, reportId])
+ useEffect(() => { setEdit(null) }, [reportId])
+ // Keep the picker usable while checking the requested ID against the reader's current list.
+ const reports = list?.reports ?? []
+ const current = list?.state === state && list.reportId === reportId ? list : undefined
+ const selected = reportId === undefined ? reports[0] : reports.find(r => r.id === reportId)
+ const definition = current && selected
+ const version = definition && `${definition.id}:${definition.revision}`
+ const creator = definition && definition.createdBy === state.me.email && state.me.role !== 'viewer'
+ const editing = edit === 'edit' && creator ? definition : undefined
+ const changed = async (id?: string) => {
+  setEdit(null)
+  if (id && id !== reportId) selectReport(id)
+  await refresh()
+ }
+ return <><section className="card"><h2>Saved reports</h2>
+  {state.me.role !== 'viewer' && <button className="quiet" type="button" onClick={() => setEdit('new')}>Build report</button>}
+  {!current && <p role="status">Loading saved reports…</p>}
+  {current?.error && <p role="alert" className="error">{current.error}</p>}
+  {current && !current.error && !definition && (reportId === undefined
+   ? <p>No saved reports are available.</p>
+   : <p role="alert" className="status">This saved report is unavailable. It may have been deleted or your access may have changed. {reports.length ? 'Choose another saved report.' : 'No saved reports are available.'}</p>)}
+  {!!reports.length && <label>Saved report<select aria-label="Saved report" value={selected?.id ?? ''} onChange={e => selectReport(e.target.value)}>
+   {!selected && <option value="" disabled>Choose a saved report…</option>}
+   {reports.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+  </select></label>}
+  {definition && <p className="muted" role="status">{rows.find(r => r.value === definition.report.row)?.label} by {definition.report.period} through {definition.report.through}</p>}
+  {creator && <div className="row">
+   <button className="quiet" type="button" onClick={() => setEdit('edit')}>Edit report</button>
+   <Action kind="danger" label="Delete report" confirm={`Delete ${definition.name}?`} run={async () => {
+    await command('report-delete', { id: definition.id, revision: definition.revision })
+    await changed()
+   }} />
+  </div>}
  </section>
- <OfficeReports report={definition} />
- {edit && <ReportEditor key={`${edit}:${definition?.id}:${definition?.revision}`} state={state} definition={edit === 'new' ? null : definition ?? null} saved={saved} cancel={() => setEdit(null)} />}
- {definition && <section className="card"><h2>{definition.name}</h2><SavedReportPanel key={`${definition.id}:${definition.revision}`} id={definition.id} /></section>}
+ <OfficeReports key={version} report={definition} />
+ {(edit === 'new' || editing) && <ReportEditor key={editing ? `edit:${version}` : 'new'} state={state} definition={editing ?? null} saved={changed} cancel={() => setEdit(null)} />}
+ {definition && <section className="card"><h2>{definition.name}</h2><SavedReportPanel key={version} id={definition.id} /></section>}
  {state.me.role === 'finance' && <ReportSchedules state={state} reports={reports} />}
  </>
 }

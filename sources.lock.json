@@ -5959,7 +5959,7 @@
       "executable": false
     },
     "src/ui/app.tsx": {
-      "sha256": "37026bb9910db1fbadd7151cc54394803381da5f45117944291506d6b0449592",
+      "sha256": "660d3b0dcae44d31ddde69048522e738d7fb48224dd24e3133ce4ca22bc18019",
       "executable": false
     },
     "src/ui/approval-chains.tsx": {
@@ -6251,7 +6251,7 @@
       "executable": false
     },
     "src/ui/saved-reports.tsx": {
-      "sha256": "55814a585de04ad54f875f6a05c7ed01bf6c6c1e19cd94f295ec2eae600ac6a7",
+      "sha256": "00ee137369846f7a59ce526b6d0f52106e50bb754476a105268a0409f36d918b",
       "executable": false
     },
     "src/ui/scenarios.tsx": {
@@ -7228,6 +7228,10 @@
     },
     "tests/sap-planning-import.test.mjs": {
       "sha256": "c488e3412f5cc3d6ab5c150d529bdc669cf9e3c032c818a9bcb99f64bf96e64f",
+      "executable": false
+    },
+    "tests/saved-report-navigation-browser.mjs": {
+      "sha256": "e169bb1ddab32f13836200b82094fdcabe42b599bc82c1b8a787fa2209261b4d",
       "executable": false
     },
     "tests/saved-reports-browser.mjs": {

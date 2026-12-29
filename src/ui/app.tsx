@@ -59,12 +59,14 @@ function Navigation({ role, tab, go }: { role: string; tab: string; go: Shared['
 
 export type Shared = { state: D; refresh: () => Promise<void>; go: (tab: string) => void }
 
-function appLocation(): { tab?: string; cycleRecord?: string } {
+function appLocation(): { tab?: string; cycleRecord?: string; reportId?: string } {
  // The server renders the loading state without a browser URL.
  if (typeof window === 'undefined') return {}
  const params = new URLSearchParams(window.location.search)
  const tab = params.has('departmentStatement') ? 'review' : params.has('calendar') ? 'cycle' : TABS.find(t => t.id === params.get('tab'))?.id
- return { tab, cycleRecord: tab === 'cycle' ? params.get('record') ?? undefined : undefined }
+ // Other tabs remember where to return without carrying the report in their URLs.
+ const reportId = tab === 'reports' ? params.get('report') ?? undefined : window.history.state?.easelReport
+ return { tab, cycleRecord: tab === 'cycle' ? params.get('record') ?? undefined : undefined, reportId }
 }
 
 export function App() {
@@ -73,22 +75,24 @@ export function App() {
  const [signedOut, setSignedOut] = useState(false)
  const request = useRef(0)
  const [calculation, setCalculation] = useState<D | null>(null)
- const [{ tab: requestedTab, cycleRecord }, setLocation] = useState(appLocation)
+ const [{ tab: requestedTab, cycleRecord, reportId }, setLocation] = useState(appLocation)
  const tab = requestedTab ?? (state?.workspace?.firstRun && ['finance', 'contributor'].includes(state.me.role) ? 'plan' : 'cash')
  const refresh = useCallback(async () => {
   const current = ++request.current
   try { const next = await api('state'); if (current === request.current) { setState(next); setError(''); setSignedOut(false) } }
   catch (e) { if (current === request.current) { setError((e as Error).message); setSignedOut(e instanceof ApiError && e.status === 401) } }
  }, [])
- const go = useCallback((next: string) => {
+ const go = useCallback((next: string, report = reportId) => {
   const url = new URL(window.location.href)
   url.searchParams.set('tab', next)
   if (next !== 'review') url.searchParams.delete('departmentStatement')
   if (next !== 'cycle') url.searchParams.delete('calendar')
   url.searchParams.delete('record')
-  window.history.pushState(window.history.state, '', url)
-  setLocation({ tab: next })
- }, [])
+  if (next === 'reports' && report !== undefined) url.searchParams.set('report', report)
+  else url.searchParams.delete('report')
+  window.history.pushState({ ...window.history.state, easelReport: report }, '', url)
+  setLocation(appLocation())
+ }, [reportId])
  useEffect(() => { void refresh() }, [refresh, tab, cycleRecord])
  useEffect(() => {
   const conflict = () => { void refresh() }
@@ -118,7 +122,7 @@ export function App() {
   {!calculation && <>
   {tab === 'cash' && <CashDrivers {...shared} />}
   {tab === 'overview' && <Overview {...shared} />}
-  {tab === 'reports' && <SavedReports {...shared} />}
+  {tab === 'reports' && <SavedReports {...shared} reportId={reportId} selectReport={id => go('reports', id)} />}
   {tab === 'dashboards' && <Dashboards {...shared} />}
   {tab === 'plan' && <Plan {...shared} />}
   {tab === 'pipeline' && <Pipeline {...shared} />}
